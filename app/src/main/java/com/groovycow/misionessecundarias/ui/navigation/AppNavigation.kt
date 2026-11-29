@@ -35,6 +35,7 @@ import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
+import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailScreen
 import com.groovycow.misionessecundarias.ui.profile.ProfileSummaryViewModel
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
@@ -111,6 +112,9 @@ sealed interface AppDestination {
     /** Contexto de una misión denunciada para auditoría. */
     data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
 
+    /** Expediente de un usuario denunciado para auditoría. */
+    data class ReportedUserDetail(val report: ModerationReport) : AppDestination
+
     /**
      * Pantalla de funcionalidad aún no implementada.
      *
@@ -164,7 +168,7 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.ChangePassword) {
         destination = AppDestination.Settings
     }
-    BackHandler(enabled = currentDestination is AppDestination.ReportedMissionDetail) {
+    BackHandler(enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail) {
         destination = AppDestination.ModerationReports
     }
     BackHandler(enabled = currentDestination == AppDestination.EditMission) {
@@ -395,13 +399,25 @@ fun AppNavigation() {
             ModerationReportsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onOpenReport = { report ->
-                    destination = AppDestination.ReportedMissionDetail(report)
+                    destination =
+                        when {
+                            report.targetType.equals("Misión", ignoreCase = true) -> AppDestination.ReportedMissionDetail(report)
+                            report.targetType.equals("Usuario", ignoreCase = true) -> AppDestination.ReportedUserDetail(report)
+                            else -> AppDestination.ModerationReports
+                        }
                 },
             )
         }
 
         is AppDestination.ReportedMissionDetail -> {
             ReportedMissionDetailScreen(
+                report = currentDestination.report,
+                onBack = { destination = AppDestination.ModerationReports },
+            )
+        }
+
+        is AppDestination.ReportedUserDetail -> {
+            ReportedUserDetailScreen(
                 report = currentDestination.report,
                 onBack = { destination = AppDestination.ModerationReports },
             )

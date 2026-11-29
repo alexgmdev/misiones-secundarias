@@ -130,6 +130,20 @@ CREATE TABLE moderation_reports (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Historial de acciones de moderación sobre cuentas de usuario.
+CREATE TABLE moderation_sanctions (
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    user_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+    moderator_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    source_report_id UUID REFERENCES moderation_reports(id) ON DELETE SET NULL,
+    sanction_type TEXT NOT NULL,
+    reason TEXT NOT NULL CONSTRAINT sanction_reason_not_empty CHECK (char_length(btrim(reason)) >= 1),
+    status TEXT DEFAULT 'Activa' NOT NULL CHECK (status IN ('Activa', 'Cumplida', 'Expirada', 'Revocada')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    ends_at TIMESTAMP WITH TIME ZONE
+);
+CREATE INDEX moderation_sanctions_user_created_idx ON moderation_sanctions (user_id, created_at DESC);
+
 -- Calificaciones al publicador (HU-124): un voto por solucionador y misión completada
 CREATE TABLE publisher_ratings (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -153,6 +167,7 @@ ALTER TABLE mission_pauses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mission_logbooks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE publisher_ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE moderation_sanctions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profile_private ENABLE ROW LEVEL SECURITY;
 ALTER TABLE login_attempts ENABLE ROW LEVEL SECURITY; -- sin políticas: solo service role
 
@@ -223,6 +238,9 @@ CREATE POLICY "Moderators update reports" ON moderation_reports FOR UPDATE TO au
     USING (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'moderator'))
     WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'moderator'));
 
+CREATE POLICY "Moderators read sanctions" ON moderation_sanctions FOR SELECT TO authenticated
+    USING (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'moderator'));
+
 CREATE POLICY "Authenticated users create reports" ON moderation_reports FOR INSERT TO authenticated
     WITH CHECK (auth.uid() = reporter_id);
 
@@ -259,6 +277,7 @@ GRANT SELECT, INSERT, UPDATE ON public.mission_logbooks TO authenticated;
 GRANT SELECT ON public.publisher_ratings TO anon, authenticated;
 GRANT INSERT ON public.publisher_ratings TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.moderation_reports TO authenticated;
+GRANT SELECT ON public.moderation_sanctions TO authenticated;
 
 -- Datos privados y intentos de login
 REVOKE ALL ON public.profile_private FROM anon, authenticated;

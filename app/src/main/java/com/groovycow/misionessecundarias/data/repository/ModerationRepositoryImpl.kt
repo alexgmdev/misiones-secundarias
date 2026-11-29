@@ -2,7 +2,10 @@ package com.groovycow.misionessecundarias.data.repository
 
 import com.groovycow.misionessecundarias.domain.model.ModerationError
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
+import com.groovycow.misionessecundarias.domain.model.ModerationSanction
 import com.groovycow.misionessecundarias.domain.model.ModerationValidationException
+import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
+import com.groovycow.misionessecundarias.domain.model.ReportedUserProfile
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
 import com.groovycow.misionessecundarias.domain.model.ReportStatus
@@ -48,6 +51,38 @@ class ModerationRepositoryImpl(
                 LOGGER.log(Level.SEVERE, "Error al consultar los reportes de moderación", exception)
                 throw exception
             }
+        }
+
+    override suspend fun getReportedUserProfile(userId: String): ReportedUserProfile? =
+        withContext(Dispatchers.IO) {
+            supabase.from("profiles")
+                .select(columns = Columns.raw("id,full_name,nickname,description,created_at")) {
+                    filter { eq("id", userId) }
+                }
+                .decodeSingleOrNull<ReportedUserProfile>()
+        }
+
+    override suspend fun getReportsReceivedByUser(userId: String): List<ReceivedUserReport> =
+        withContext(Dispatchers.IO) {
+            supabase.from("moderation_reports")
+                .select(columns = Columns.raw("id,reason,details,status,priority,created_at")) {
+                    filter {
+                        eq("target_type", "Usuario")
+                        eq("target_id", userId)
+                    }
+                    order("created_at", Order.DESCENDING)
+                }
+                .decodeList<ReceivedUserReport>()
+        }
+
+    override suspend fun getSanctionsForUser(userId: String): List<ModerationSanction> =
+        withContext(Dispatchers.IO) {
+            supabase.from("moderation_sanctions")
+                .select(columns = Columns.raw("id,sanction_type,reason,status,created_at,ends_at")) {
+                    filter { eq("user_id", userId) }
+                    order("created_at", Order.DESCENDING)
+                }
+                .decodeList<ModerationSanction>()
         }
 
     private suspend fun fetchReportsInternal(

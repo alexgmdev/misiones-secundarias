@@ -36,6 +36,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedMissionContextUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetReportedUserAuditUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
@@ -110,6 +111,7 @@ val repositoryModule =
         factory { SaveMissionLogbookUseCase(get()) }
         factory { com.groovycow.misionessecundarias.domain.usecase.GetModerationReportsUseCase(get()) }
         factory { GetReportedMissionContextUseCase(get(), get()) }
+        factory { GetReportedUserAuditUseCase(get()) }
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
         factory { MarkOnWayUseCase(get()) }
         factory { MarkArrivedUseCase(get()) }
@@ -140,5 +142,8 @@ val repositoryModule =
         viewModel { com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel(get()) }
         viewModel { parameters ->
             com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel(parameters.get<com.groovycow.misionessecundarias.domain.model.ModerationReport>(), get())
+        }
+        viewModel { parameters ->
+            com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel(parameters.get<com.groovycow.misionessecundarias.domain.model.ModerationReport>(), get())
         }
     }

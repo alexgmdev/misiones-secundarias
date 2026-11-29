@@ -388,7 +388,9 @@ private fun ModerationReportCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick,
-        enabled = report.targetType.equals("Misión", ignoreCase = true),
+        enabled =
+            report.targetType.equals("Misión", ignoreCase = true) ||
+                report.targetType.equals("Usuario", ignoreCase = true),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = ModerationCream),
         border = BorderStroke(2.dp, priorityColor),

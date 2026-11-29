@@ -1,6 +1,9 @@
 package com.groovycow.misionessecundarias.domain.repository
 
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
+import com.groovycow.misionessecundarias.domain.model.ModerationSanction
+import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
+import com.groovycow.misionessecundarias.domain.model.ReportedUserProfile
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
 import com.groovycow.misionessecundarias.domain.model.ReportStatus
@@ -16,4 +19,11 @@ interface ModerationRepository {
         targetTypeFilter: String? = null,
         sortOrder: ReportSortOrder = ReportSortOrder.PRIORITY_HIGH_FIRST,
     ): List<ModerationReport>
+
+    /** Datos públicos y antecedentes de moderación del usuario denunciado. */
+    suspend fun getReportedUserProfile(userId: String): ReportedUserProfile?
+
+    suspend fun getReportsReceivedByUser(userId: String): List<ReceivedUserReport>
+
+    suspend fun getSanctionsForUser(userId: String): List<ModerationSanction>
 }
