@@ -15,8 +15,11 @@ import java.io.IOException
 
 sealed interface ReportedUserDetailUiState {
     data object Loading : ReportedUserDetailUiState
+
     data class Success(val audit: ReportedUserAudit?) : ReportedUserDetailUiState
+
     data object AccessDenied : ReportedUserDetailUiState
+
     data class Error(val error: ModerationError) : ReportedUserDetailUiState
 }
 

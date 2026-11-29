@@ -168,7 +168,9 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.ChangePassword) {
         destination = AppDestination.Settings
     }
-    BackHandler(enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail) {
+    BackHandler(
+        enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
+    ) {
         destination = AppDestination.ModerationReports
     }
     BackHandler(enabled = currentDestination == AppDestination.EditMission) {

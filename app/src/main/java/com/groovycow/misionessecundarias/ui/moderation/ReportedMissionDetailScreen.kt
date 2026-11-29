@@ -87,11 +87,12 @@ fun ReportedMissionDetailScreen(
                 DetailMessage(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     title = "No se pudo cargar la auditoría",
-                    message = if (current.error == com.groovycow.misionessecundarias.domain.model.ModerationError.NoConnection) {
-                        "Revisa tu conexión e inténtalo de nuevo."
-                    } else {
-                        "Ocurrió un error al consultar la misión reportada."
-                    },
+                    message =
+                        if (current.error == com.groovycow.misionessecundarias.domain.model.ModerationError.NoConnection) {
+                            "Revisa tu conexión e inténtalo de nuevo."
+                        } else {
+                            "Ocurrió un error al consultar la misión reportada."
+                        },
                     actionLabel = "Reintentar",
                     onAction = viewModel::load,
                 )
@@ -155,7 +156,10 @@ private fun PublishedMissionCard(mission: Mission) {
 }
 
 @Composable
-private fun ContextCard(title: String, content: @Composable () -> Unit) {
+private fun ContextCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = ModerationCream),
@@ -169,7 +173,10 @@ private fun ContextCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DetailField(label: String, value: String?) {
+private fun DetailField(
+    label: String,
+    value: String?,
+) {
     value?.takeIf(String::isNotBlank)?.let {
         Column(modifier = Modifier.padding(bottom = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = ModerationBrown, fontWeight = FontWeight.Bold)
@@ -191,7 +198,13 @@ private fun DetailMessage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = ModerationForest, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = ModerationForest,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = ModerationBrown, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))

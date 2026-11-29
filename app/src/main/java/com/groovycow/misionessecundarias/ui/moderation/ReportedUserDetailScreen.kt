@@ -88,11 +88,12 @@ fun ReportedUserDetailScreen(
                 UserAuditMessage(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     title = "No se pudo cargar el expediente",
-                    message = if (current.error == com.groovycow.misionessecundarias.domain.model.ModerationError.NoConnection) {
-                        "Revisa tu conexión e inténtalo de nuevo."
-                    } else {
-                        "Ocurrió un error al consultar las denuncias y sanciones."
-                    },
+                    message =
+                        if (current.error == com.groovycow.misionessecundarias.domain.model.ModerationError.NoConnection) {
+                            "Revisa tu conexión e inténtalo de nuevo."
+                        } else {
+                            "Ocurrió un error al consultar las denuncias y sanciones."
+                        },
                     actionLabel = "Reintentar",
                     onAction = viewModel::load,
                 )
@@ -157,17 +158,30 @@ private fun UserAuditContent(
 }
 
 @Composable
-private fun ReportedProfileCard(audit: ReportedUserAudit, reportId: String) {
+private fun ReportedProfileCard(
+    audit: ReportedUserAudit,
+    reportId: String,
+) {
     AuditCard {
         Text("Perfil investigado", style = MaterialTheme.typography.titleMedium, color = UserAuditForest, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(10.dp))
-        Text(audit.profile.fullName ?: audit.profile.nickname ?: "Usuario", style = MaterialTheme.typography.titleLarge, color = UserAuditForest, fontWeight = FontWeight.Bold)
+        Text(
+            audit.profile.fullName ?: audit.profile.nickname ?: "Usuario",
+            style = MaterialTheme.typography.titleLarge,
+            color = UserAuditForest,
+            fontWeight = FontWeight.Bold,
+        )
         AuditField("Alias", audit.profile.nickname)
         AuditField("Descripción pública", audit.profile.description)
         AuditField("Miembro desde", audit.profile.createdAt?.take(10))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Reporte investigado #${reportId.takeLast(8)}", style = MaterialTheme.typography.labelMedium, color = UserAuditBrown)
-            Text("${audit.reports.size} denuncias · ${audit.sanctions.size} sanciones", style = MaterialTheme.typography.labelMedium, color = UserAuditForest, fontWeight = FontWeight.Bold)
+            Text(
+                "${audit.reports.size} denuncias · ${audit.sanctions.size} sanciones",
+                style = MaterialTheme.typography.labelMedium,
+                color = UserAuditForest,
+                fontWeight = FontWeight.Bold,
+            )
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -182,7 +196,13 @@ private fun ReportedProfileCard(audit: ReportedUserAudit, reportId: String) {
 private fun ReceivedReportCard(report: ReceivedUserReport) {
     AuditCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(report.reason, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = UserAuditForest, fontWeight = FontWeight.Bold)
+            Text(
+                report.reason,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = UserAuditForest,
+                fontWeight = FontWeight.Bold,
+            )
             Text(report.status, style = MaterialTheme.typography.labelSmall, color = UserAuditForest, fontWeight = FontWeight.Bold)
         }
         report.details?.takeIf(String::isNotBlank)?.let {
@@ -192,7 +212,11 @@ private fun ReceivedReportCard(report: ReceivedUserReport) {
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Prioridad ${report.priority}", style = MaterialTheme.typography.labelSmall, color = UserAuditBrown)
-            Text(report.createdAt?.take(16)?.replace('T', ' ') ?: "Fecha no disponible", style = MaterialTheme.typography.labelSmall, color = UserAuditBrown)
+            Text(
+                report.createdAt?.take(16)?.replace('T', ' ') ?: "Fecha no disponible",
+                style = MaterialTheme.typography.labelSmall,
+                color = UserAuditBrown,
+            )
         }
     }
 }
@@ -201,21 +225,36 @@ private fun ReceivedReportCard(report: ReceivedUserReport) {
 private fun SanctionCard(sanction: ModerationSanction) {
     AuditCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(sanction.sanctionType, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = UserAuditForest, fontWeight = FontWeight.Bold)
+            Text(
+                sanction.sanctionType,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = UserAuditForest,
+                fontWeight = FontWeight.Bold,
+            )
             Text(sanction.status, style = MaterialTheme.typography.labelSmall, color = UserAuditForest, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
         Text(sanction.reason, style = MaterialTheme.typography.bodyMedium, color = UserAuditBrown)
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Registrada · ${sanction.createdAt.take(16).replace('T', ' ')}", style = MaterialTheme.typography.labelSmall, color = UserAuditBrown)
-            sanction.endsAt?.let { Text("Hasta · ${it.take(16).replace('T', ' ')}", style = MaterialTheme.typography.labelSmall, color = UserAuditBrown) }
+            Text(
+                "Registrada · ${sanction.createdAt.take(16).replace('T', ' ')}",
+                style = MaterialTheme.typography.labelSmall,
+                color = UserAuditBrown,
+            )
+            sanction.endsAt?.let {
+                Text("Hasta · ${it.take(16).replace('T', ' ')}", style = MaterialTheme.typography.labelSmall, color = UserAuditBrown)
+            }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String, subtitle: String) {
+private fun SectionHeader(
+    title: String,
+    subtitle: String,
+) {
     Column(modifier = Modifier.padding(top = 4.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = UserAuditForest, fontWeight = FontWeight.ExtraBold)
         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = UserAuditBrown)
@@ -230,7 +269,10 @@ private fun EmptyAuditSection(message: String) {
 }
 
 @Composable
-private fun AuditField(label: String, value: String?) {
+private fun AuditField(
+    label: String,
+    value: String?,
+) {
     value?.takeIf(String::isNotBlank)?.let {
         Column(modifier = Modifier.padding(top = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = UserAuditBrown, fontWeight = FontWeight.Bold)
@@ -254,8 +296,18 @@ private fun UserAuditMessage(
     actionLabel: String,
     onAction: () -> Unit,
 ) {
-    Column(modifier = modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = UserAuditForest, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = UserAuditForest,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = UserAuditBrown, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))

@@ -8,6 +8,7 @@ import com.groovycow.misionessecundarias.data.repository.MissionRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ModerationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
+import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
 import com.groovycow.misionessecundarias.domain.repository.ChecklistRepository
@@ -34,8 +35,8 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseC
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
-import com.groovycow.misionessecundarias.domain.usecase.GetReportedMissionContextUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetReportedMissionContextUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedUserAuditUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
@@ -67,6 +68,8 @@ import com.groovycow.misionessecundarias.ui.missions.live.StartMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import java.time.Clock
@@ -141,9 +144,9 @@ val repositoryModule =
         viewModel { MissionLogbookViewModel(get()) }
         viewModel { com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel(get()) }
         viewModel { parameters ->
-            com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel(parameters.get<com.groovycow.misionessecundarias.domain.model.ModerationReport>(), get())
+            ReportedMissionDetailViewModel(parameters.get<ModerationReport>(), get())
         }
         viewModel { parameters ->
-            com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel(parameters.get<com.groovycow.misionessecundarias.domain.model.ModerationReport>(), get())
+            ReportedUserDetailViewModel(parameters.get<ModerationReport>(), get())
         }
     }
