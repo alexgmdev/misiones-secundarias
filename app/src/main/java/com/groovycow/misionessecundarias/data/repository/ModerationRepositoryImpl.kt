@@ -98,6 +98,22 @@ class ModerationRepositoryImpl(
             ReportStatus.fromDbValue(result)
         }
 
+    override suspend fun setReportedMissionHidden(
+        reportId: String,
+        hidden: Boolean,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest
+                .rpc(
+                    "set_reported_mission_hidden",
+                    buildJsonObject {
+                        put("p_report_id", reportId)
+                        put("p_hidden", hidden)
+                    },
+                )
+                .decodeAs<Boolean>()
+        }
+
     private suspend fun fetchReportsInternal(
         priorityFilter: ReportPriority?,
         statusFilter: ReportStatus?,

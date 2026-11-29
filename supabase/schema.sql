@@ -66,6 +66,7 @@ CREATE TABLE missions (
     reward TEXT NULL,
     max_participants INTEGER DEFAULT 2,
     status TEXT DEFAULT 'Publicada' CHECK (status IN ('Borrador', 'Publicada', 'Asignada', 'En progreso', 'Completada', 'Cancelada', 'Reportada', 'Suspendida')),
+    moderation_hidden BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
 
     CONSTRAINT check_location_by_modality CHECK (
@@ -193,7 +194,8 @@ CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.
 CREATE POLICY "Owner can read own private data" ON profile_private FOR SELECT TO authenticated USING (auth.uid() = id);
 
 -- Misiones
-CREATE POLICY "Published missions viewable" ON missions FOR SELECT USING (status != 'Borrador');
+CREATE POLICY "Published missions viewable" ON missions FOR SELECT
+    USING (status != 'Borrador' AND (NOT moderation_hidden OR auth.uid() = publisher_id));
 CREATE POLICY "Publishers can view own drafts" ON missions FOR SELECT TO authenticated USING (auth.uid() = publisher_id AND status = 'Borrador');
 CREATE POLICY "Moderators can view all missions" ON missions FOR SELECT TO authenticated
     USING (EXISTS (SELECT 1 FROM profiles p WHERE p.id = auth.uid() AND p.role = 'moderator'));
@@ -283,6 +285,8 @@ CREATE POLICY "Ratings viewable by everyone" ON publisher_ratings FOR SELECT USI
 -- configuración para evitar problemas de permisos
 -- Permisos explícitos para la Data API (necesario desde Nov 2026)
 GRANT SELECT ON public.missions TO anon, authenticated;
+REVOKE UPDATE ON public.missions FROM anon, authenticated;
+GRANT UPDATE (status, title, description, requirements, category, reward) ON public.missions TO authenticated;
 GRANT SELECT ON public.profiles TO anon, authenticated;
 GRANT SELECT ON public.applications TO anon, authenticated;
 GRANT INSERT ON public.applications TO authenticated;
@@ -339,6 +343,49 @@ $$;
 
 REVOKE ALL ON FUNCTION public.mark_moderation_report_in_review(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.mark_moderation_report_in_review(UUID) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.set_reported_mission_hidden(p_report_id UUID, p_hidden BOOLEAN)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_role TEXT;
+    v_target_id TEXT;
+    v_report_status TEXT;
+    v_hidden BOOLEAN;
+BEGIN
+    SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
+    IF v_role IS DISTINCT FROM 'moderator' THEN
+        RAISE EXCEPTION 'Solo un moderador puede ocultar misiones reportadas.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT target_id, status INTO v_target_id, v_report_status
+      FROM public.moderation_reports
+     WHERE id = p_report_id AND target_type = 'Misión';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No se encontró un reporte de misión válido.' USING ERRCODE = 'P0002';
+    END IF;
+    IF p_hidden AND v_report_status NOT IN ('Pendiente', 'En revisión') THEN
+        RAISE EXCEPTION 'Solo se pueden ocultar misiones con reportes activos.' USING ERRCODE = '22023';
+    END IF;
+    IF v_target_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        RAISE EXCEPTION 'El reporte no contiene un identificador de misión válido.' USING ERRCODE = '22023';
+    END IF;
+
+    UPDATE public.missions SET moderation_hidden = p_hidden
+     WHERE id = v_target_id::UUID
+     RETURNING moderation_hidden INTO v_hidden;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'La misión reportada ya no existe.' USING ERRCODE = 'P0002';
+    END IF;
+    RETURN v_hidden;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_reported_mission_hidden(UUID, BOOLEAN) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.set_reported_mission_hidden(UUID, BOOLEAN) TO authenticated;
 
 -- Datos privados y intentos de login
 REVOKE ALL ON public.profile_private FROM anon, authenticated;

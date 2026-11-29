@@ -29,4 +29,10 @@ interface ModerationRepository {
 
     /** Cambia un reporte pendiente a revisión y genera la notificación al denunciante. */
     suspend fun markReportInReview(reportId: String): ReportStatus
+
+    /** Oculta o restaura la misión asociada a un reporte, sin cambiar su estado operativo. */
+    suspend fun setReportedMissionHidden(
+        reportId: String,
+        hidden: Boolean,
+    ): Boolean
 }

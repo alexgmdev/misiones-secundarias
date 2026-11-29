@@ -50,6 +50,7 @@ import com.groovycow.misionessecundarias.domain.usecase.RatePublisherUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetChecklistItemDoneUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetMissionPauseUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SetReportedMissionVisibilityUseCase
 import com.groovycow.misionessecundarias.domain.usecase.StartMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
@@ -74,6 +75,7 @@ import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewM
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionVisibilityViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -123,6 +125,7 @@ val repositoryModule =
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
         factory { MarkReportInReviewUseCase(get()) }
+        factory { SetReportedMissionVisibilityUseCase(get()) }
         factory { GetMyNotificationsUseCase(get()) }
         factory { MarkNotificationReadUseCase(get()) }
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
@@ -163,4 +166,11 @@ val repositoryModule =
             com.groovycow.misionessecundarias.ui.moderation.ReportStatusActionViewModel(parameters.get<ModerationReport>(), get())
         }
         viewModel { NotificationsViewModel(get(), get()) }
+        viewModel { parameters ->
+            ReportedMissionVisibilityViewModel(
+                parameters.get<ModerationReport>(),
+                parameters.get<Boolean>(),
+                get(),
+            )
+        }
     }

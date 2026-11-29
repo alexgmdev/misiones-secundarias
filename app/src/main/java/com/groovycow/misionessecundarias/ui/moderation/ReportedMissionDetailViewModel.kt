@@ -30,10 +30,6 @@ class ReportedMissionDetailViewModel(
     private val _uiState = MutableStateFlow<ReportedMissionDetailUiState>(ReportedMissionDetailUiState.Loading)
     val uiState: StateFlow<ReportedMissionDetailUiState> = _uiState.asStateFlow()
 
-    init {
-        load()
-    }
-
     fun load() {
         _uiState.value = ReportedMissionDetailUiState.Loading
         viewModelScope.launch {

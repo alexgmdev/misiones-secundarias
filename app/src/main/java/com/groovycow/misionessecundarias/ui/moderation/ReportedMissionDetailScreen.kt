@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,7 @@ fun ReportedMissionDetailScreen(
     viewModel: ReportedMissionDetailViewModel = koinViewModel(key = "reported-mission-${report.id}") { parametersOf(report) },
 ) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(report.id) { viewModel.load() }
 
     Scaffold(
         containerColor = ModerationSand,
@@ -114,6 +116,14 @@ fun ReportedMissionDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item { ReportContextCard(report) }
+                        item {
+                            ContextCard(title = "Acción preventiva") {
+                                ReportedMissionVisibilityAction(
+                                    report = report,
+                                    isHidden = mission.moderationHidden,
+                                )
+                            }
+                        }
                         item { PublishedMissionCard(mission) }
                     }
                 }

@@ -18,6 +18,7 @@ data class Mission(
     val reward: String? = null,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("moderation_hidden") val moderationHidden: Boolean = false,
     @SerialName("profiles") val publisherProfile: PublisherProfile? = null,
 )
 
