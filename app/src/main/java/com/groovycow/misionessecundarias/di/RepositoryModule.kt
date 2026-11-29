@@ -52,6 +52,7 @@ import com.groovycow.misionessecundarias.domain.usecase.SetChecklistItemDoneUseC
 import com.groovycow.misionessecundarias.domain.usecase.SetMissionPauseUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetReportedMissionVisibilityUseCase
 import com.groovycow.misionessecundarias.domain.usecase.StartMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SuspendReportedMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
@@ -75,6 +76,7 @@ import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewM
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionSuspensionViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionVisibilityViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
@@ -126,6 +128,7 @@ val repositoryModule =
         factory { GetReportedUserAuditUseCase(get()) }
         factory { MarkReportInReviewUseCase(get()) }
         factory { SetReportedMissionVisibilityUseCase(get()) }
+        factory { SuspendReportedMissionUseCase(get()) }
         factory { GetMyNotificationsUseCase(get()) }
         factory { MarkNotificationReadUseCase(get()) }
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
@@ -170,6 +173,12 @@ val repositoryModule =
             ReportedMissionVisibilityViewModel(
                 parameters.get<ModerationReport>(),
                 parameters.get<Boolean>(),
+                get(),
+            )
+        }
+        viewModel { parameters ->
+            ReportedMissionSuspensionViewModel(
+                parameters.get<ModerationReport>(),
                 get(),
             )
         }

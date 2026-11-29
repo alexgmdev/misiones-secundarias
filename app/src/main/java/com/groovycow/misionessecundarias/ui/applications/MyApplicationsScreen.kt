@@ -408,6 +408,7 @@ private fun ApplicationStatusCard(
         when (application.status) {
             "Aceptado" -> StatusStyle(LeafGreen, LightLeaf, "¡Aceptado!")
             "Rechazado" -> StatusStyle(AlertCoral, LightCoral, "No seleccionado")
+            "Cancelada por moderación" -> StatusStyle(AlertCoral, LightCoral, "Misión suspendida")
             else -> StatusStyle(EarthOrange, LightEarth, "Esperando respuesta")
         }
 

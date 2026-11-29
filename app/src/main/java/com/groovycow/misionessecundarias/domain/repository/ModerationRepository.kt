@@ -35,4 +35,10 @@ interface ModerationRepository {
         reportId: String,
         hidden: Boolean,
     ): Boolean
+
+    /** Suspende definitivamente la misión reportada, cancela sus postulaciones activas y registra el motivo. */
+    suspend fun suspendReportedMission(
+        reportId: String,
+        reason: String,
+    ): Boolean
 }

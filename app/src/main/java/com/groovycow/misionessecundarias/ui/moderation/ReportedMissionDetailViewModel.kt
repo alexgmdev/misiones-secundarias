@@ -53,6 +53,12 @@ class ReportedMissionDetailViewModel(
         }
     }
 
+    fun markMissionSuspended() {
+        val current = _uiState.value as? ReportedMissionDetailUiState.Success ?: return
+        val mission = current.mission ?: return
+        _uiState.value = ReportedMissionDetailUiState.Success(mission.copy(status = "Suspendida", moderationHidden = true))
+    }
+
     private fun hasIOExceptionCause(exception: Throwable): Boolean {
         var current: Throwable? = exception
         while (current != null) {

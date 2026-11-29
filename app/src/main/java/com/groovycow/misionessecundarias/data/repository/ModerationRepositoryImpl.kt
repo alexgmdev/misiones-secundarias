@@ -114,6 +114,22 @@ class ModerationRepositoryImpl(
                 .decodeAs<Boolean>()
         }
 
+    override suspend fun suspendReportedMission(
+        reportId: String,
+        reason: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest
+                .rpc(
+                    "suspend_reported_mission",
+                    buildJsonObject {
+                        put("p_report_id", reportId)
+                        put("p_reason", reason.trim())
+                    },
+                )
+                .decodeAs<Boolean>()
+        }
+
     private suspend fun fetchReportsInternal(
         priorityFilter: ReportPriority?,
         statusFilter: ReportStatus?,

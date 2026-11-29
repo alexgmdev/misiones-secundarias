@@ -8,7 +8,7 @@ COMMENT ON COLUMN public.missions.moderation_hidden IS
 DROP POLICY IF EXISTS "Published missions viewable" ON public.missions;
 CREATE POLICY "Published missions viewable" ON public.missions FOR SELECT
     USING (
-        status <> 'Borrador'
+        status NOT IN ('Borrador', 'Suspendida')
         AND (NOT moderation_hidden OR auth.uid() = publisher_id)
     );
 
@@ -31,7 +31,8 @@ SELECT id,
        ST_AsText(ST_SnapToGrid(location::geometry, 0.01)) AS location,
        reward,
        moderation_hidden
-FROM public.missions;
+FROM public.missions
+WHERE status <> 'Suspendida';
 
 GRANT SELECT ON public.public_missions TO anon, authenticated;
 

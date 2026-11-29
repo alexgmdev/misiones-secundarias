@@ -116,12 +116,23 @@ fun ReportedMissionDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item { ReportContextCard(report) }
-                        item {
-                            ContextCard(title = "Acción preventiva") {
-                                ReportedMissionVisibilityAction(
-                                    report = report,
-                                    isHidden = mission.moderationHidden,
-                                )
+                        if (mission.status != "Suspendida") {
+                            item {
+                                ContextCard(title = "Acción preventiva") {
+                                    ReportedMissionVisibilityAction(
+                                        report = report,
+                                        isHidden = mission.moderationHidden,
+                                    )
+                                }
+                            }
+                            item {
+                                ContextCard(title = "Resolución de moderación") {
+                                    ReportedMissionSuspensionAction(
+                                        report = report,
+                                        isSuspended = false,
+                                        onSuspended = viewModel::markMissionSuspended,
+                                    )
+                                }
                             }
                         }
                         item { PublishedMissionCard(mission) }

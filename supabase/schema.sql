@@ -82,7 +82,7 @@ CREATE TABLE applications (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
     solver_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
-    status TEXT DEFAULT 'Postulado' CHECK (status IN ('Postulado', 'Aceptado', 'Rechazado')),
+    status TEXT DEFAULT 'Postulado' CHECK (status IN ('Postulado', 'Aceptado', 'Rechazado', 'Cancelada por moderación')),
     applied_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     CONSTRAINT unique_application UNIQUE (mission_id, solver_id)
 );
@@ -157,6 +157,18 @@ CREATE TABLE user_notifications (
 );
 CREATE INDEX user_notifications_user_created_idx ON user_notifications (user_id, created_at DESC);
 
+-- Bitácora inmutable de decisiones de moderación sobre misiones.
+CREATE TABLE moderation_audit_log (
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    moderator_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    report_id UUID REFERENCES moderation_reports(id) ON DELETE SET NULL,
+    mission_id UUID REFERENCES missions(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    reason TEXT NOT NULL CONSTRAINT moderation_audit_reason_length CHECK (char_length(btrim(reason)) BETWEEN 1 AND 500),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+CREATE INDEX moderation_audit_log_mission_created_idx ON moderation_audit_log (mission_id, created_at DESC);
+
 -- Calificaciones al publicador (HU-124): un voto por solucionador y misión completada
 CREATE TABLE publisher_ratings (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -182,6 +194,7 @@ ALTER TABLE publisher_ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_sanctions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_notifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE moderation_audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE profile_private ENABLE ROW LEVEL SECURITY;
 ALTER TABLE login_attempts ENABLE ROW LEVEL SECURITY; -- sin políticas: solo service role
 
@@ -195,7 +208,15 @@ CREATE POLICY "Owner can read own private data" ON profile_private FOR SELECT TO
 
 -- Misiones
 CREATE POLICY "Published missions viewable" ON missions FOR SELECT
-    USING (status != 'Borrador' AND (NOT moderation_hidden OR auth.uid() = publisher_id));
+    USING (status NOT IN ('Borrador', 'Suspendida') AND (NOT moderation_hidden OR auth.uid() = publisher_id));
+CREATE POLICY "Applicants can view their suspended missions" ON missions FOR SELECT TO authenticated
+    USING (
+        status = 'Suspendida'
+        AND EXISTS (
+            SELECT 1 FROM applications a
+             WHERE a.mission_id = missions.id AND a.solver_id = auth.uid()
+        )
+    );
 CREATE POLICY "Publishers can view own drafts" ON missions FOR SELECT TO authenticated USING (auth.uid() = publisher_id AND status = 'Borrador');
 CREATE POLICY "Moderators can view all missions" ON missions FOR SELECT TO authenticated
     USING (EXISTS (SELECT 1 FROM profiles p WHERE p.id = auth.uid() AND p.role = 'moderator'));
@@ -256,6 +277,9 @@ CREATE POLICY "Moderators update reports" ON moderation_reports FOR UPDATE TO au
 CREATE POLICY "Moderators read sanctions" ON moderation_sanctions FOR SELECT TO authenticated
     USING (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'moderator'));
 
+CREATE POLICY "Moderators read moderation audit log" ON moderation_audit_log FOR SELECT TO authenticated
+    USING (EXISTS (SELECT 1 FROM profiles WHERE id = auth.uid() AND role = 'moderator'));
+
 CREATE POLICY "Users read own notifications" ON user_notifications FOR SELECT TO authenticated
     USING (auth.uid() = user_id);
 CREATE POLICY "Users mark own notifications read" ON user_notifications FOR UPDATE TO authenticated
@@ -302,6 +326,8 @@ GRANT INSERT ON public.publisher_ratings TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.moderation_reports TO authenticated;
 REVOKE ALL ON public.moderation_sanctions FROM anon, authenticated;
 GRANT SELECT ON public.moderation_sanctions TO authenticated;
+REVOKE ALL ON public.moderation_audit_log FROM anon, authenticated;
+GRANT SELECT ON public.moderation_audit_log TO authenticated;
 REVOKE ALL ON public.user_notifications FROM anon, authenticated;
 GRANT SELECT ON public.user_notifications TO authenticated;
 GRANT UPDATE (read_at) ON public.user_notifications TO authenticated;
@@ -386,6 +412,81 @@ $$;
 
 REVOKE ALL ON FUNCTION public.set_reported_mission_hidden(UUID, BOOLEAN) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.set_reported_mission_hidden(UUID, BOOLEAN) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.suspend_reported_mission(p_report_id UUID, p_reason TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_role TEXT;
+    v_target_id TEXT;
+    v_report_status TEXT;
+    v_mission_id UUID;
+    v_publisher_id UUID;
+    v_title TEXT;
+    v_reporter_id UUID;
+    v_reason TEXT := btrim(coalesce(p_reason, ''));
+BEGIN
+    SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
+    IF v_role IS DISTINCT FROM 'moderator' THEN
+        RAISE EXCEPTION 'Solo un moderador puede suspender misiones reportadas.' USING ERRCODE = '42501';
+    END IF;
+    IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
+        RAISE EXCEPTION 'El motivo debe contener entre 1 y 500 caracteres.' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT target_id, status, reporter_id INTO v_target_id, v_report_status, v_reporter_id
+      FROM public.moderation_reports
+     WHERE id = p_report_id AND target_type = 'Misión';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No se encontró un reporte de misión válido.' USING ERRCODE = 'P0002';
+    END IF;
+    IF v_report_status NOT IN ('Pendiente', 'En revisión') THEN
+        RAISE EXCEPTION 'Solo se pueden suspender misiones con reportes activos.' USING ERRCODE = '22023';
+    END IF;
+    IF v_target_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        RAISE EXCEPTION 'El reporte no contiene un identificador de misión válido.' USING ERRCODE = '22023';
+    END IF;
+
+    v_mission_id := v_target_id::UUID;
+    UPDATE public.missions
+       SET status = 'Suspendida', moderation_hidden = true
+     WHERE id = v_mission_id AND status NOT IN ('Suspendida', 'Completada', 'Cancelada')
+     RETURNING publisher_id, title INTO v_publisher_id, v_title;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'La misión no existe, ya está suspendida o ya fue completada/cancelada.' USING ERRCODE = 'P0002';
+    END IF;
+
+    INSERT INTO public.moderation_audit_log (moderator_id, report_id, mission_id, action, reason)
+    VALUES (auth.uid(), p_report_id, v_mission_id, 'Misión suspendida', v_reason);
+
+    INSERT INTO public.user_notifications (user_id, title, message, source_report_id)
+    SELECT recipients.user_id,
+           'Misión suspendida por moderación',
+           'La misión «' || v_title || '» fue suspendida. Las postulaciones activas se cancelaron. Motivo: ' || v_reason,
+           p_report_id
+      FROM (
+          SELECT v_publisher_id AS user_id
+          UNION
+          SELECT v_reporter_id AS user_id
+          UNION
+          SELECT solver_id FROM public.applications
+           WHERE mission_id = v_mission_id AND status IN ('Postulado', 'Aceptado')
+      ) AS recipients
+     WHERE recipients.user_id IS NOT NULL;
+
+    UPDATE public.applications
+       SET status = 'Cancelada por moderación'
+     WHERE mission_id = v_mission_id AND status IN ('Postulado', 'Aceptado');
+
+    RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.suspend_reported_mission(UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.suspend_reported_mission(UUID, TEXT) TO authenticated;
 
 -- Datos privados y intentos de login
 REVOKE ALL ON public.profile_private FROM anon, authenticated;
