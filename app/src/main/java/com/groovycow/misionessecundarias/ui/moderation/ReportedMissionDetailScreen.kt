@@ -131,8 +131,8 @@ private fun ReportContextCard(report: ModerationReport) {
         Spacer(Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Reporte #${report.id.takeLast(8)}", style = MaterialTheme.typography.labelMedium, color = ModerationBrown)
-            Text(report.status, style = MaterialTheme.typography.labelMedium, color = ModerationForest, fontWeight = FontWeight.Bold)
         }
+        ReportStatusAction(report)
     }
 }
 

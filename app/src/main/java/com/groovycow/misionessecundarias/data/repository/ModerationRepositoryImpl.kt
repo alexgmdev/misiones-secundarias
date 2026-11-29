@@ -13,11 +13,15 @@ import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -83,6 +87,15 @@ class ModerationRepositoryImpl(
                     order("created_at", Order.DESCENDING)
                 }
                 .decodeList<ModerationSanction>()
+        }
+
+    override suspend fun markReportInReview(reportId: String): ReportStatus =
+        withContext(Dispatchers.IO) {
+            val result =
+                supabase.postgrest
+                    .rpc("mark_moderation_report_in_review", buildJsonObject { put("p_report_id", reportId) })
+                    .decodeAs<String>()
+            ReportStatus.fromDbValue(result)
         }
 
     private suspend fun fetchReportsInternal(

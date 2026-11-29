@@ -8,6 +8,7 @@ import com.groovycow.misionessecundarias.data.repository.MissionRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ModerationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.UserNotificationRepositoryImpl
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
@@ -17,6 +18,7 @@ import com.groovycow.misionessecundarias.domain.repository.MissionRepository
 import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import com.groovycow.misionessecundarias.domain.repository.PauseRepository
 import com.groovycow.misionessecundarias.domain.repository.RatingRepository
+import com.groovycow.misionessecundarias.domain.repository.UserNotificationRepository
 import com.groovycow.misionessecundarias.domain.usecase.AddChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CanAccessAdminPanelUseCase
@@ -35,11 +37,14 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseC
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyNotificationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedMissionContextUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedUserAuditUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
+import com.groovycow.misionessecundarias.domain.usecase.MarkNotificationReadUseCase
+import com.groovycow.misionessecundarias.domain.usecase.MarkReportInReviewUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.RatePublisherUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
@@ -70,6 +75,7 @@ import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationV
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import java.time.Clock
@@ -86,6 +92,7 @@ val repositoryModule =
         single<LogbookRepository> { LogbookRepositoryImpl(get()) }
         single<RatingRepository> { RatingRepositoryImpl(get()) }
         single<ModerationRepository> { ModerationRepositoryImpl(get()) }
+        single<UserNotificationRepository> { UserNotificationRepositoryImpl(get()) }
 
         // Casos de Uso
         factory { GetMissionsUseCase(get()) }
@@ -115,6 +122,9 @@ val repositoryModule =
         factory { com.groovycow.misionessecundarias.domain.usecase.GetModerationReportsUseCase(get()) }
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
+        factory { MarkReportInReviewUseCase(get()) }
+        factory { GetMyNotificationsUseCase(get()) }
+        factory { MarkNotificationReadUseCase(get()) }
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
         factory { MarkOnWayUseCase(get()) }
         factory { MarkArrivedUseCase(get()) }
@@ -149,4 +159,8 @@ val repositoryModule =
         viewModel { parameters ->
             ReportedUserDetailViewModel(parameters.get<ModerationReport>(), get())
         }
+        viewModel { parameters ->
+            com.groovycow.misionessecundarias.ui.moderation.ReportStatusActionViewModel(parameters.get<ModerationReport>(), get())
+        }
+        viewModel { NotificationsViewModel(get(), get()) }
     }

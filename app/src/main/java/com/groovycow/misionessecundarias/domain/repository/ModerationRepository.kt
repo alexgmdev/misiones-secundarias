@@ -26,4 +26,7 @@ interface ModerationRepository {
     suspend fun getReportsReceivedByUser(userId: String): List<ReceivedUserReport>
 
     suspend fun getSanctionsForUser(userId: String): List<ModerationSanction>
+
+    /** Cambia un reporte pendiente a revisión y genera la notificación al denunciante. */
+    suspend fun markReportInReview(reportId: String): ReportStatus
 }

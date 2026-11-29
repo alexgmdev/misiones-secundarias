@@ -63,6 +63,8 @@ enum class MainMenuDestination(
 @Composable
 fun MainMenuScreen(
     onNavigate: (MainMenuDestination) -> Unit,
+    onOpenNotifications: () -> Unit = {},
+    unreadNotifications: Int = 0,
     username: String? = null,
     avatar: (@Composable () -> Unit)? = null,
     showAdminPanel: Boolean = false,
@@ -82,6 +84,8 @@ fun MainMenuScreen(
                 avatar = avatar,
                 showAdminPanel = showAdminPanel,
                 onNavigate = onNavigate,
+                onOpenNotifications = onOpenNotifications,
+                unreadNotifications = unreadNotifications,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -153,6 +157,8 @@ private fun MainMenuContent(
     avatar: (@Composable () -> Unit)?,
     showAdminPanel: Boolean,
     onNavigate: (MainMenuDestination) -> Unit,
+    onOpenNotifications: () -> Unit,
+    unreadNotifications: Int,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -174,7 +180,7 @@ private fun MainMenuContent(
                 color = ForestGreen,
                 fontWeight = FontWeight.ExtraBold,
             )
-            NotificationButton()
+            NotificationButton(onClick = onOpenNotifications, unreadCount = unreadNotifications)
         }
 
         Text(
@@ -229,10 +235,10 @@ private fun MainMenuContent(
 }
 
 @Composable
-private fun NotificationButton() {
+private fun NotificationButton(onClick: () -> Unit, unreadCount: Int) {
     Box(contentAlignment = Alignment.TopEnd) {
         IconButton(
-            onClick = { },
+            onClick = onClick,
             modifier =
                 Modifier
                     .size(52.dp)
@@ -245,13 +251,23 @@ private fun NotificationButton() {
                 modifier = Modifier.size(31.dp),
             )
         }
-        Box(
-            modifier =
-                Modifier
-                    .size(13.dp)
-                    .background(AlertCoral, CircleShape)
-                    .border(2.dp, CreamSurface, CircleShape),
-        )
+        if (unreadCount > 0) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(18.dp)
+                        .background(AlertCoral, CircleShape)
+                        .border(2.dp, CreamSurface, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = unreadCount.coerceAtMost(9).toString(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 

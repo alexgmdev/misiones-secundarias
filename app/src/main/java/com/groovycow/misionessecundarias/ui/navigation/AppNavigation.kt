@@ -37,6 +37,9 @@ import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailScreen
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsScreen
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsUiState
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
 import com.groovycow.misionessecundarias.ui.profile.ProfileSummaryViewModel
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
@@ -73,6 +76,9 @@ sealed interface AppDestination {
 
     /** Menú principal (`menu-principal`). */
     data object MainMenu : AppDestination
+
+    /** Bandeja de notificaciones personales. */
+    data object Notifications : AppDestination
 
     /** Lista de misiones. */
     data object MissionList : AppDestination
@@ -182,6 +188,9 @@ fun AppNavigation() {
     }
     BackHandler(enabled = currentDestination == AppDestination.RequestCode) {
         destination = AppDestination.Login
+    }
+    BackHandler(enabled = currentDestination == AppDestination.Notifications) {
+        destination = AppDestination.MainMenu
     }
 
     AppNavigationDestinationHost(
@@ -295,7 +304,12 @@ private fun AppNavigationDestinationHost(
         }
 
         AppDestination.MainMenu ->
-            MainMenuDestinationScreen { menuDestination -> destination = menuDestination.toAppDestination() }
+            MainMenuDestinationScreen(
+                onNavigate = { menuDestination -> destination = menuDestination.toAppDestination() },
+                onOpenNotifications = { destination = AppDestination.Notifications },
+            )
+
+        AppDestination.Notifications -> NotificationsScreen(onBack = { destination = AppDestination.MainMenu })
 
         AppDestination.MissionList -> {
             MissionListScreen(
@@ -511,18 +525,30 @@ private fun ResetPasswordDestination(
 }
 
 @Composable
-private fun MainMenuDestinationScreen(onNavigate: (MainMenuDestination) -> Unit) {
+private fun MainMenuDestinationScreen(
+    onNavigate: (MainMenuDestination) -> Unit,
+    onOpenNotifications: () -> Unit,
+) {
     val profileSummaryViewModel: ProfileSummaryViewModel = koinViewModel()
     val summary by profileSummaryViewModel.uiState.collectAsState()
     val adminMenuViewModel: AdminMenuViewModel = koinViewModel()
     val canShowAdminPanel by adminMenuViewModel.canShowAdminPanel.collectAsState()
+    val notificationsViewModel: NotificationsViewModel = koinViewModel()
+    val notificationsState by notificationsViewModel.uiState.collectAsState()
     LaunchedEffect(Unit) { profileSummaryViewModel.refresh() }
     LaunchedEffect(adminMenuViewModel) { adminMenuViewModel.refreshAccess() }
+    LaunchedEffect(notificationsViewModel) { notificationsViewModel.load() }
     DisposableEffect(adminMenuViewModel) {
         onDispose(adminMenuViewModel::hideAdminPanelEntry)
     }
     MainMenuScreen(
         onNavigate = onNavigate,
+        onOpenNotifications = onOpenNotifications,
+        unreadNotifications =
+            (notificationsState as? NotificationsUiState.Success)
+                ?.notifications
+                ?.count { it.readAt == null }
+                ?: 0,
         username = summary.nickname,
         showAdminPanel = canShowAdminPanel,
         avatar =

@@ -109,7 +109,12 @@ fun ReportedUserDetailScreen(
                         onAction = onBack,
                     )
                 } else {
-                    UserAuditContent(audit = audit, reportId = report.id, modifier = Modifier.fillMaxSize().padding(padding))
+                    UserAuditContent(
+                        audit = audit,
+                        report = report,
+                        onReportStatusChanged = viewModel::load,
+                        modifier = Modifier.fillMaxSize().padding(padding),
+                    )
                 }
             }
         }
@@ -119,7 +124,8 @@ fun ReportedUserDetailScreen(
 @Composable
 private fun UserAuditContent(
     audit: ReportedUserAudit,
-    reportId: String,
+    report: ModerationReport,
+    onReportStatusChanged: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -127,7 +133,8 @@ private fun UserAuditContent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { ReportedProfileCard(audit, reportId) }
+        item { ReportedProfileCard(audit, report) }
+        item { ReportStatusAction(report, onStatusUpdated = onReportStatusChanged) }
         item {
             SectionHeader(
                 title = "Denuncias recibidas",
@@ -135,7 +142,7 @@ private fun UserAuditContent(
             )
         }
         if (audit.reports.isEmpty()) {
-            item { EmptyAuditSection("No hay otras denuncias registradas para este usuario.") }
+            item { EmptyAuditSection("No se encontraron denuncias asociadas a este perfil.") }
         } else {
             items(audit.reports, key = { it.id }) { receivedReport ->
                 ReceivedReportCard(receivedReport)
@@ -160,7 +167,7 @@ private fun UserAuditContent(
 @Composable
 private fun ReportedProfileCard(
     audit: ReportedUserAudit,
-    reportId: String,
+    report: ModerationReport,
 ) {
     AuditCard {
         Text("Perfil investigado", style = MaterialTheme.typography.titleMedium, color = UserAuditForest, fontWeight = FontWeight.ExtraBold)
@@ -175,7 +182,7 @@ private fun ReportedProfileCard(
         AuditField("Descripción pública", audit.profile.description)
         AuditField("Miembro desde", audit.profile.createdAt?.take(10))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Reporte investigado #${reportId.takeLast(8)}", style = MaterialTheme.typography.labelMedium, color = UserAuditBrown)
+            Text("Reporte investigado #${report.id.takeLast(8)}", style = MaterialTheme.typography.labelMedium, color = UserAuditBrown)
             Text(
                 "${audit.reports.size} denuncias · ${audit.sanctions.size} sanciones",
                 style = MaterialTheme.typography.labelMedium,
