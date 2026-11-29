@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,6 +81,12 @@ fun PostulantesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val startState by startViewModel.uiState.collectAsState()
+    val strikeState by viewModel.strikeState.collectAsState()
+    var strikeReload by remember(missionId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(missionId, isMissionCompleted, strikeReload) {
+        if (isMissionCompleted) viewModel.loadStrikeCandidates(missionId)
+    }
 
     var pendingDecision by remember {
         mutableStateOf<Pair<MissionApplicant, ApplicationDecision>?>(null)
@@ -131,7 +138,31 @@ fun PostulantesScreen(
             isStarting = startState.isStarting,
             onStart = { startViewModel.start(missionId) },
             onOpenLivePanel = onOpenLivePanel,
-            completedMissionContent = { CompletedMissionCode(missionId) },
+            completedMissionContent = {
+                CompletedMissionCode(missionId)
+                if (strikeState.missionId == missionId) {
+                    if (strikeState.isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    }
+                    if (strikeState.hasLoadError) {
+                        Text("No pudimos consultar las llegadas para asignar strikes.")
+                        TextButton(onClick = { strikeReload++ }) { Text("Reintentar consulta") }
+                    }
+                }
+            },
+            acceptedApplicantContent = { applicant ->
+                if (isMissionCompleted && strikeState.missionId == missionId) {
+                    strikeState.candidates[applicant.id]?.let { candidate ->
+                        ApplicantStrikeAction(
+                            candidate = candidate,
+                            participantName = applicant.profile.fullName,
+                            state = strikeState,
+                            onAssign = { reason -> viewModel.assignStrike(missionId, applicant.id, reason) },
+                            onDismissError = viewModel::dismissStrikeError,
+                        )
+                    }
+                }
+            },
             isLoading = uiState.isLoading,
             error = uiState.error,
             applicants = uiState.applicants,
@@ -186,6 +217,7 @@ private fun ApplicantsScreenContent(
     onAccept: (MissionApplicant) -> Unit,
     onReject: (MissionApplicant) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
+    acceptedApplicantContent: @Composable (MissionApplicant) -> Unit,
 ) {
     Column(
         modifier =
@@ -230,6 +262,7 @@ private fun ApplicantsScreenContent(
             onAccept = onAccept,
             onReject = onReject,
             onOpenPublicProfile = onOpenPublicProfile,
+            acceptedApplicantContent = acceptedApplicantContent,
         )
     }
 }
@@ -243,6 +276,7 @@ private fun ApplicantsListContent(
     onAccept: (MissionApplicant) -> Unit,
     onReject: (MissionApplicant) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
+    acceptedApplicantContent: @Composable (MissionApplicant) -> Unit,
 ) {
     when {
         isLoading -> {
@@ -277,6 +311,7 @@ private fun ApplicantsListContent(
                 onAccept = onAccept,
                 onReject = onReject,
                 onOpenPublicProfile = onOpenPublicProfile,
+                acceptedApplicantContent = acceptedApplicantContent,
             )
         }
     }
@@ -289,6 +324,7 @@ private fun ApplicantsLazyList(
     onAccept: (MissionApplicant) -> Unit,
     onReject: (MissionApplicant) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
+    acceptedApplicantContent: @Composable (MissionApplicant) -> Unit,
 ) {
     val acceptedApplicants =
         applicants.filter {
@@ -327,6 +363,7 @@ private fun ApplicantsLazyList(
                     isUpdating = false,
                     onAccept = {},
                     onReject = {},
+                    strikeContent = { acceptedApplicantContent(applicant) },
                     onOpenProfile = {
                         onOpenPublicProfile(applicant.solverId)
                     },
@@ -598,6 +635,7 @@ private fun ApplicantCard(
     onAccept: () -> Unit,
     onReject: () -> Unit,
     onOpenProfile: () -> Unit,
+    strikeContent: @Composable () -> Unit = {},
 ) {
     val accent =
         when (applicant.status) {
@@ -649,6 +687,8 @@ private fun ApplicantCard(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
             )
+
+            strikeContent()
 
             if (applicant.status == "Postulado") {
                 ApplicantDecisionButtons(

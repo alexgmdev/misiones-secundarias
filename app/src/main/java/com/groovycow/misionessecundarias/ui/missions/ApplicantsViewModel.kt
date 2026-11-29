@@ -4,11 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.domain.model.MissionStrikeCandidate
+import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStrikeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionStrikeCandidatesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Estado de la gestión de postulantes de una misión propia. */
@@ -21,13 +26,85 @@ data class ApplicantsUiState(
     val isActionError: Boolean = false,
 )
 
+data class MissionStrikeUiState(
+    val missionId: String? = null,
+    val candidates: Map<String, MissionStrikeCandidate> = emptyMap(),
+    val isLoading: Boolean = false,
+    val hasLoadError: Boolean = false,
+    val assigningApplicationId: String? = null,
+    val assignmentError: String? = null,
+)
+
 /** Carga postulantes y registra la decisión del publicador. */
 class ApplicantsViewModel(
     private val getMissionApplicants: GetMissionApplicantsUseCase,
     private val updateApplicationStatus: UpdateApplicationStatusUseCase,
+    private val getStrikeCandidates: GetMissionStrikeCandidatesUseCase,
+    private val assignMissionStrike: AssignMissionLatenessStrikeUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ApplicantsUiState())
     val uiState: StateFlow<ApplicantsUiState> = _uiState.asStateFlow()
+
+    private val _strikeState = MutableStateFlow(MissionStrikeUiState())
+    val strikeState = _strikeState.asStateFlow()
+
+    suspend fun loadStrikeCandidates(missionId: String) {
+        _strikeState.value = MissionStrikeUiState(missionId = missionId, isLoading = true)
+        try {
+            val candidates = getStrikeCandidates(missionId).associateBy { it.applicationId }
+            updateStrikesFor(missionId) { it.copy(candidates = candidates, isLoading = false) }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            updateStrikesFor(missionId) { it.copy(isLoading = false, hasLoadError = true) }
+        }
+    }
+
+    suspend fun assignStrike(
+        missionId: String,
+        applicationId: String,
+        reason: String,
+    ): Boolean {
+        val state = _strikeState.value
+        val candidate = state.candidates[applicationId]
+        val trimmedReason = reason.trim()
+        val isReady = state.missionId == missionId && state.assigningApplicationId == null
+        if (!isReady || candidate?.eligible != true || trimmedReason.isEmpty()) {
+            return false
+        }
+
+        _strikeState.value = state.copy(assigningApplicationId = applicationId, assignmentError = null)
+        return try {
+            val strikeId = assignMissionStrike(missionId, applicationId, trimmedReason)
+            updateStrikesFor(missionId) { current ->
+                if (strikeId == null) {
+                    current.copy(assignmentError = "No se pudo asignar el strike a esta postulación.")
+                } else {
+                    val assigned = candidate.copy(strikeId = strikeId, eligible = false)
+                    current.copy(candidates = current.candidates + (applicationId to assigned))
+                }
+            }
+            strikeId != null
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            updateStrikesFor(missionId) { it.copy(assignmentError = "No pudimos guardar el strike. Inténtalo de nuevo.") }
+            false
+        } finally {
+            updateStrikesFor(missionId) { it.copy(assigningApplicationId = null) }
+        }
+    }
+
+    fun dismissStrikeError() {
+        _strikeState.update { it.copy(assignmentError = null) }
+    }
+
+    private fun updateStrikesFor(
+        missionId: String,
+        transform: (MissionStrikeUiState) -> MissionStrikeUiState,
+    ) {
+        _strikeState.update { if (it.missionId == missionId) transform(it) else it }
+    }
 
     fun loadApplicants(missionId: String) {
         viewModelScope.launch {

@@ -7,6 +7,7 @@ import com.groovycow.misionessecundarias.data.repository.ChecklistRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.LogbookRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionCompletionVerificationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.MissionStrikeRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ModerationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
@@ -17,11 +18,13 @@ import com.groovycow.misionessecundarias.domain.repository.ChecklistRepository
 import com.groovycow.misionessecundarias.domain.repository.LogbookRepository
 import com.groovycow.misionessecundarias.domain.repository.MissionCompletionVerificationRepository
 import com.groovycow.misionessecundarias.domain.repository.MissionRepository
+import com.groovycow.misionessecundarias.domain.repository.MissionStrikeRepository
 import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import com.groovycow.misionessecundarias.domain.repository.PauseRepository
 import com.groovycow.misionessecundarias.domain.repository.RatingRepository
 import com.groovycow.misionessecundarias.domain.usecase.AddChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStrikeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CanAccessAdminPanelUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
@@ -36,6 +39,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetApplicantPublicProfil
 import com.groovycow.misionessecundarias.domain.usecase.GetChecklistUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetLivePanelParticipantsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionStrikeCandidatesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
@@ -85,6 +89,7 @@ val repositoryModule =
     module {
         // Repositorios
         single<MissionRepository> { MissionRepositoryImpl(get()) }
+        single<MissionStrikeRepository> { MissionStrikeRepositoryImpl(get()) }
         single<MissionCompletionVerificationRepository> { MissionCompletionVerificationRepositoryImpl(get()) }
         single<ApplicationRepository> { ApplicationRepositoryImpl(get()) }
         single<ArrivalConfirmationRepository> { ArrivalConfirmationRepositoryImpl(get()) }
@@ -106,6 +111,8 @@ val repositoryModule =
         factory { GetPostMissionSummaryUseCase(get()) }
         factory { CheckMissionOwnershipUseCase(get()) }
         factory { GetMissionApplicantsUseCase(get()) }
+        factory { GetMissionStrikeCandidatesUseCase(get()) }
+        factory { AssignMissionLatenessStrikeUseCase(get()) }
         factory { UpdateApplicationStatusUseCase(get()) }
         factory { GetLivePanelParticipantsUseCase(get()) }
         factory { GetApplicantPublicProfileUseCase(get()) }
@@ -144,7 +151,7 @@ val repositoryModule =
         viewModel { ArrivalConfirmationViewModel(get(), get()) }
         viewModel { MyApplicationsViewModel(get(), get(), get(), get()) }
         viewModel { MissionCompletionVerificationViewModel(get()) }
-        viewModel { ApplicantsViewModel(get(), get()) }
+        viewModel { ApplicantsViewModel(get(), get(), get(), get()) }
         viewModel { PublicProfileViewModel(get()) }
         viewModel { LivePanelViewModel(get()) }
         viewModel { ChecklistViewModel(get(), get(), get(), get()) }
