@@ -2,6 +2,7 @@ package com.groovycow.misionessecundarias.di
 
 import com.groovycow.misionessecundarias.data.repository.AdminRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ApplicationRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.ArrivalConfirmationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ChecklistRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.LogbookRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionRepositoryImpl
@@ -10,6 +11,7 @@ import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
+import com.groovycow.misionessecundarias.domain.repository.ArrivalConfirmationRepository
 import com.groovycow.misionessecundarias.domain.repository.ChecklistRepository
 import com.groovycow.misionessecundarias.domain.repository.LogbookRepository
 import com.groovycow.misionessecundarias.domain.repository.MissionRepository
@@ -22,6 +24,7 @@ import com.groovycow.misionessecundarias.domain.usecase.CanAccessAdminPanelUseCa
 import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompleteMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.ConfirmArrivalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
@@ -34,6 +37,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseC
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
@@ -51,6 +55,7 @@ import com.groovycow.misionessecundarias.ui.admin.AdminPanelViewModel
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsViewModel
 import com.groovycow.misionessecundarias.ui.missions.ApplicantsViewModel
+import com.groovycow.misionessecundarias.ui.missions.ArrivalConfirmationViewModel
 import com.groovycow.misionessecundarias.ui.missions.MissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.PublicProfileViewModel
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionViewModel
@@ -75,6 +80,7 @@ val repositoryModule =
         // Repositorios
         single<MissionRepository> { MissionRepositoryImpl(get()) }
         single<ApplicationRepository> { ApplicationRepositoryImpl(get()) }
+        single<ArrivalConfirmationRepository> { ArrivalConfirmationRepositoryImpl(get()) }
         single<AdminRepository> { AdminRepositoryImpl(get()) }
         single<ChecklistRepository> { ChecklistRepositoryImpl(get()) }
         single<PauseRepository> { PauseRepositoryImpl(get()) }
@@ -111,6 +117,8 @@ val repositoryModule =
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
         factory { MarkOnWayUseCase(get()) }
         factory { MarkArrivedUseCase(get()) }
+        factory { GetPendingArrivalConfirmationsUseCase(get()) }
+        factory { ConfirmArrivalUseCase(get()) }
         factory { UpdateMissionDetailsUseCase(get(), get()) }
         factory { RatePublisherUseCase(get(), get(), get()) }
         factory { GetPublisherReputationUseCase(get()) }
@@ -123,6 +131,7 @@ val repositoryModule =
         viewModel { RatePublisherViewModel(get()) }
         viewModel { PublisherReputationViewModel(get()) }
         viewModel { ApplicationViewModel(get(), get(), get(), get(), get()) }
+        viewModel { ArrivalConfirmationViewModel(get(), get()) }
         viewModel { MyApplicationsViewModel(get(), get(), get()) }
         viewModel { ApplicantsViewModel(get(), get()) }
         viewModel { PublicProfileViewModel(get()) }
