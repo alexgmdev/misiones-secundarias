@@ -90,6 +90,7 @@ fun MyApplicationsScreen(
     }
     var applicationToCancel by remember { mutableStateOf<MyApplication?>(null) }
     var summaryMissionId by remember { mutableStateOf<String?>(null) }
+    var showMyStrikes by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadApplications()
@@ -135,6 +136,10 @@ fun MyApplicationsScreen(
                     .padding(paddingValues)
                     .padding(horizontal = 16.dp),
         ) {
+            TextButton(onClick = { showMyStrikes = true }, modifier = Modifier.align(Alignment.End)) {
+                Text("Mis Strikes", color = RiverTeal)
+            }
+
             when {
                 uiState.isLoading -> {
                     GameStateMessage(
@@ -222,6 +227,7 @@ fun MyApplicationsScreen(
         onDispose { verificationViewModel.clear() }
     }
     MissionCompletionVerificationDialog(verificationViewModel)
+    if (showMyStrikes) MyStrikesDialog(onDismiss = { showMyStrikes = false })
     summaryMissionId?.let { missionId ->
         PostMissionSummaryDialog(missionId, viewModel::loadPostMissionSummary) { summaryMissionId = null }
     }

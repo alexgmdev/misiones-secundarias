@@ -43,6 +43,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionStrikeCandidat
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetOwnMissionStrikesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
@@ -55,6 +56,7 @@ import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCas
 import com.groovycow.misionessecundarias.domain.usecase.SetChecklistItemDoneUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetMissionPauseUseCase
 import com.groovycow.misionessecundarias.domain.usecase.StartMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SubmitMissionStrikeAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.VerifyMissionCompletionUseCase
@@ -64,6 +66,7 @@ import com.groovycow.misionessecundarias.ui.admin.AdminPanelViewModel
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.applications.MissionCompletionVerificationViewModel
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsViewModel
+import com.groovycow.misionessecundarias.ui.applications.MyStrikesViewModel
 import com.groovycow.misionessecundarias.ui.missions.ApplicantsViewModel
 import com.groovycow.misionessecundarias.ui.missions.ArrivalConfirmationViewModel
 import com.groovycow.misionessecundarias.ui.missions.MissionViewModel
@@ -113,6 +116,8 @@ val repositoryModule =
         factory { GetMissionApplicantsUseCase(get()) }
         factory { GetMissionStrikeCandidatesUseCase(get()) }
         factory { AssignMissionLatenessStrikeUseCase(get()) }
+        factory { GetOwnMissionStrikesUseCase(get()) }
+        factory { SubmitMissionStrikeAppealUseCase(get()) }
         factory { UpdateApplicationStatusUseCase(get()) }
         factory { GetLivePanelParticipantsUseCase(get()) }
         factory { GetApplicantPublicProfileUseCase(get()) }
@@ -150,6 +155,7 @@ val repositoryModule =
         viewModel { ApplicationViewModel(get(), get(), get(), get(), get()) }
         viewModel { ArrivalConfirmationViewModel(get(), get()) }
         viewModel { MyApplicationsViewModel(get(), get(), get(), get()) }
+        viewModel { MyStrikesViewModel(get(), get()) }
         viewModel { MissionCompletionVerificationViewModel(get()) }
         viewModel { ApplicantsViewModel(get(), get(), get(), get()) }
         viewModel { PublicProfileViewModel(get()) }
