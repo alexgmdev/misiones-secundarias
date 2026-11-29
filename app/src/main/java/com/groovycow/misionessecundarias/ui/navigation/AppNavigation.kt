@@ -7,6 +7,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,16 +129,19 @@ sealed interface AppDestination {
  * (Welcome sin sesión, MainMenu con sesión) y luego enruta entre destinos.
  */
 @Composable
-@Suppress("CyclomaticComplexMethod")
 fun AppNavigation() {
     val sessionViewModel: SessionViewModel = koinViewModel()
     val startDestination by sessionViewModel.startDestination.collectAsState()
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
     val isSessionResolved by sessionViewModel.isSessionResolved.collectAsState()
-    var selectedMission by remember { mutableStateOf<Mission?>(null) }
-    var detailOrigin by remember { mutableStateOf<AppDestination>(AppDestination.MissionList) }
-    var destination by remember { mutableStateOf<AppDestination?>(null) }
-    var loginNotice by remember { mutableStateOf<String?>(null) }
+    val selectedMissionState = remember { mutableStateOf<Mission?>(null) }
+    var selectedMission by selectedMissionState
+    val detailOriginState = remember { mutableStateOf<AppDestination>(AppDestination.MissionList) }
+    var detailOrigin by detailOriginState
+    val destinationState = remember { mutableStateOf<AppDestination?>(null) }
+    var destination by destinationState
+    val loginNoticeState = remember { mutableStateOf<String?>(null) }
+    var loginNotice by loginNoticeState
 
     LaunchedEffect(startDestination) {
         destination = resolveInitialDestination(destination, startDestination)
@@ -179,6 +183,31 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.RequestCode) {
         destination = AppDestination.Login
     }
+
+    AppNavigationDestinationHost(
+        currentDestination = currentDestination,
+        sessionViewModel = sessionViewModel,
+        selectedMissionState = selectedMissionState,
+        detailOriginState = detailOriginState,
+        destinationState = destinationState,
+        loginNoticeState = loginNoticeState,
+    )
+}
+
+@Composable
+@Suppress("CyclomaticComplexMethod")
+private fun AppNavigationDestinationHost(
+    currentDestination: AppDestination,
+    sessionViewModel: SessionViewModel,
+    selectedMissionState: MutableState<Mission?>,
+    detailOriginState: MutableState<AppDestination>,
+    destinationState: MutableState<AppDestination?>,
+    loginNoticeState: MutableState<String?>,
+) {
+    var selectedMission by selectedMissionState
+    var detailOrigin by detailOriginState
+    var destination by destinationState
+    var loginNotice by loginNoticeState
 
     when (currentDestination) {
         AppDestination.Welcome -> {
