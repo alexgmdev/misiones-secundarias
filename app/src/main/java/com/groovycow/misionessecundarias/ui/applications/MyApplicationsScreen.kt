@@ -397,6 +397,7 @@ private fun GuideAvatar(accentColor: Color) {
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod")
 private fun ApplicationStatusCard(
     application: MyApplication,
     isCancelling: Boolean,
@@ -404,35 +405,9 @@ private fun ApplicationStatusCard(
     onRate: () -> Unit,
     pauseNotice: String? = null,
 ) {
-    val statusStyle =
-        when (application.status) {
-            "Aceptado" -> StatusStyle(LeafGreen, LightLeaf, "¡Aceptado!")
-            "Rechazado" -> StatusStyle(AlertCoral, LightCoral, "No seleccionado")
-            "Cancelada por moderación" -> StatusStyle(AlertCoral, LightCoral, "Misión suspendida")
-            else -> StatusStyle(EarthOrange, LightEarth, "Esperando respuesta")
-        }
-
-    val formattedDate =
-        runCatching {
-            OffsetDateTime.parse(application.mission.dateTime).format(
-                DateTimeFormatter.ofPattern("d 'de' MMMM 'a las' HH:mm", Locale("es", "CO")),
-            )
-        }.getOrDefault(application.mission.dateTime)
-
-    val canCancel =
-        runCatching {
-            val missionHasNotStarted =
-                OffsetDateTime.parse(application.mission.dateTime)
-                    .isAfter(OffsetDateTime.now())
-            val cancellableMission =
-                application.mission.status == "Publicada" ||
-                    application.mission.status == "Asignada"
-            val cancellableApplication =
-                application.status == "Postulado" ||
-                    application.status == "Aceptado"
-            missionHasNotStarted && cancellableMission && cancellableApplication
-        }.getOrDefault(false)
-
+    val statusStyle = resolveStatusStyle(application.status)
+    val formattedDate = formatMissionDate(application.mission.dateTime)
+    val canCancel = isApplicationCancellable(application)
     val canRate = application.status == "Aceptado" && application.mission.status == "Completada"
 
     Card(
@@ -538,6 +513,35 @@ private data class StatusStyle(
     val background: Color,
     val label: String,
 )
+
+private fun resolveStatusStyle(status: String): StatusStyle =
+    when (status) {
+        "Aceptado" -> StatusStyle(LeafGreen, LightLeaf, "¡Aceptado!")
+        "Rechazado" -> StatusStyle(AlertCoral, LightCoral, "No seleccionado")
+        "Cancelada por moderación" -> StatusStyle(AlertCoral, LightCoral, "Misión suspendida")
+        else -> StatusStyle(EarthOrange, LightEarth, "Esperando respuesta")
+    }
+
+private fun formatMissionDate(dateTimeIso: String): String =
+    runCatching {
+        OffsetDateTime.parse(dateTimeIso).format(
+            DateTimeFormatter.ofPattern("d 'de' MMMM 'a las' HH:mm", Locale("es", "CO")),
+        )
+    }.getOrDefault(dateTimeIso)
+
+private fun isApplicationCancellable(application: MyApplication): Boolean =
+    runCatching {
+        val missionHasNotStarted =
+            OffsetDateTime.parse(application.mission.dateTime)
+                .isAfter(OffsetDateTime.now())
+        val cancellableMission =
+            application.mission.status == "Publicada" ||
+                application.mission.status == "Asignada"
+        val cancellableApplication =
+            application.status == "Postulado" ||
+                application.status == "Aceptado"
+        missionHasNotStarted && cancellableMission && cancellableApplication
+    }.getOrDefault(false)
 
 @Composable
 private fun StarSelector(
