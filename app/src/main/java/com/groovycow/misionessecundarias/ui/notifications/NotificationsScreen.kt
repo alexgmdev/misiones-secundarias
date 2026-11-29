@@ -112,14 +112,26 @@ fun NotificationsScreen(
 }
 
 @Composable
-private fun NotificationCard(notification: UserNotification, onMarkRead: () -> Unit) {
+private fun NotificationCard(
+    notification: UserNotification,
+    onMarkRead: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = if (notification.readAt == null) NotificationCream else Color.White),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(notification.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = NotificationForest, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = notification.title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = NotificationForest,
+                    fontWeight = FontWeight.Bold,
+                )
                 if (notification.readAt == null) {
                     Text("Nueva", style = MaterialTheme.typography.labelSmall, color = NotificationCoral, fontWeight = FontWeight.Bold)
                 }
@@ -131,8 +143,16 @@ private fun NotificationCard(notification: UserNotification, onMarkRead: () -> U
                 Text("Reporte #${it.takeLast(8)}", style = MaterialTheme.typography.labelSmall, color = NotificationBrown)
             }
             Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(notification.createdAt.take(16).replace('T', ' '), style = MaterialTheme.typography.labelSmall, color = NotificationBrown)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = notification.createdAt.take(16).replace('T', ' '),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = NotificationBrown,
+                )
                 if (notification.readAt == null) {
                     TextButton(onClick = onMarkRead) { Text("Marcar leída", color = NotificationForest) }
                 } else {
@@ -151,8 +171,18 @@ private fun NotificationMessage(
     action: String,
     onClick: () -> Unit,
 ) {
-    Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(title, style = MaterialTheme.typography.titleLarge, color = NotificationForest, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = NotificationForest,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
         Text(message, style = MaterialTheme.typography.bodyMedium, color = NotificationBrown, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))

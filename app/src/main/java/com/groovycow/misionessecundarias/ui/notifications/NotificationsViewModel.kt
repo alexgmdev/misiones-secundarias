@@ -9,10 +9,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 sealed interface NotificationsUiState {
     data object Loading : NotificationsUiState
+
     data class Success(val notifications: List<UserNotification>) : NotificationsUiState
+
     data object Error : NotificationsUiState
 }
 
@@ -41,7 +44,7 @@ class NotificationsViewModel(
                 _uiState.value =
                     NotificationsUiState.Success(
                         state.notifications.map { current ->
-                            if (current.id == notification.id) current.copy(readAt = java.time.Instant.now().toString()) else current
+                            if (current.id == notification.id) current.copy(readAt = Instant.now().toString()) else current
                         },
                     )
             }

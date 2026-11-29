@@ -235,7 +235,10 @@ private fun MainMenuContent(
 }
 
 @Composable
-private fun NotificationButton(onClick: () -> Unit, unreadCount: Int) {
+private fun NotificationButton(
+    onClick: () -> Unit,
+    unreadCount: Int,
+) {
     Box(contentAlignment = Alignment.TopEnd) {
         IconButton(
             onClick = onClick,
