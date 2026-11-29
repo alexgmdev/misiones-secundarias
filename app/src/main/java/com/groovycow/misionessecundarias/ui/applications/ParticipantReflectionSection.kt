@@ -30,6 +30,7 @@ internal fun ParticipantReflectionSection(
     missionId: String,
     refreshAfterVerification: Boolean,
     onVerify: () -> Unit,
+    onOpenSummary: () -> Unit,
     viewModel: MissionLogbookViewModel = koinViewModel(key = "participant-logbook:$missionId"),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -46,7 +47,7 @@ internal fun ParticipantReflectionSection(
         state.hasParticipantLoadError -> {
             Text("No pudimos consultar tu reflexión.")
             TextButton(onClick = { retry++ }) { Text("Reintentar consulta") }
-            VerifyParticipationButton(onVerify)
+            if (!state.isParticipationVerified) VerifyParticipationButton(onVerify)
         }
 
         !state.isParticipationVerified -> VerifyParticipationButton(onVerify)
@@ -59,6 +60,12 @@ internal fun ParticipantReflectionSection(
             OutlinedButton(onClick = { formOpen = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Añadir palabras")
             }
+    }
+
+    if (state.isParticipationVerified) {
+        OutlinedButton(onClick = onOpenSummary, modifier = Modifier.fillMaxWidth()) {
+            Text("Ver resumen")
+        }
     }
 
     LaunchedEffect(saved?.id) {

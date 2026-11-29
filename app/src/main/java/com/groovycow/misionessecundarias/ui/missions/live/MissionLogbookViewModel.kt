@@ -49,6 +49,7 @@ class MissionLogbookViewModel(
                 it.copy(
                     isLoadingParticipantReflection = false,
                     isParticipationVerified = reflection.isVerified,
+                    hasParticipantLoadError = reflection.hasEntryLoadError,
                     savedLogbook = reflection.entry,
                 )
             }

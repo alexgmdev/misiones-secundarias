@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.model.PauseKind
+import com.groovycow.misionessecundarias.domain.model.PostMissionSummary
 import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,9 +28,12 @@ class MyApplicationsViewModel(
     private val getMyApplicationsUseCase: GetMyApplicationsUseCase,
     private val cancelApplicationUseCase: CancelApplicationUseCase,
     private val getActivePausesUseCase: GetActivePausesUseCase,
+    private val getPostMissionSummaryUseCase: GetPostMissionSummaryUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MyApplicationsUiState())
     val uiState: StateFlow<MyApplicationsUiState> = _uiState.asStateFlow()
+
+    suspend fun loadPostMissionSummary(missionId: String): Result<PostMissionSummary?> = getPostMissionSummaryUseCase(missionId)
 
     fun loadApplications() {
         viewModelScope.launch {

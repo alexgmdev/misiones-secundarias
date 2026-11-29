@@ -89,6 +89,7 @@ fun MyApplicationsScreen(
         }
     }
     var applicationToCancel by remember { mutableStateOf<MyApplication?>(null) }
+    var summaryMissionId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.loadApplications()
@@ -170,6 +171,7 @@ fun MyApplicationsScreen(
                                 onCancel = { applicationToCancel = application },
                                 onRate = { rateViewModel.open(application.missionId) },
                                 onVerify = { verificationViewModel.open(application.missionId) },
+                                onOpenSummary = { summaryMissionId = application.missionId },
                                 refreshAfterVerification = application.missionId in verifiedMissionIds,
                                 pauseNotice = pauseNotice(uiState.activePauses[application.missionId].orEmpty()),
                             )
@@ -220,6 +222,9 @@ fun MyApplicationsScreen(
         onDispose { verificationViewModel.clear() }
     }
     MissionCompletionVerificationDialog(verificationViewModel)
+    summaryMissionId?.let { missionId ->
+        PostMissionSummaryDialog(missionId, viewModel::loadPostMissionSummary) { summaryMissionId = null }
+    }
 
     rateState.missionId?.let {
         AlertDialog(
@@ -471,6 +476,7 @@ private fun ApplicationStatusCard(
     onCancel: () -> Unit,
     onRate: () -> Unit,
     onVerify: () -> Unit,
+    onOpenSummary: () -> Unit,
     refreshAfterVerification: Boolean,
     pauseNotice: String? = null,
 ) {
@@ -589,6 +595,7 @@ private fun ApplicationStatusCard(
                     missionId = application.missionId,
                     refreshAfterVerification = refreshAfterVerification,
                     onVerify = onVerify,
+                    onOpenSummary = onOpenSummary,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(

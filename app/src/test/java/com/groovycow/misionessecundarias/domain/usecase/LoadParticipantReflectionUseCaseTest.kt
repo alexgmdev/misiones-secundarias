@@ -12,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 class LoadParticipantReflectionUseCaseTest {
     private val verificationRepository = mockk<MissionCompletionVerificationRepository>()
@@ -39,6 +40,19 @@ class LoadParticipantReflectionUseCaseTest {
             val result = useCase("m1")
 
             assertTrue(result.isVerified)
+            assertNull(result.entry)
+        }
+
+    @Test
+    fun aReflectionReadFailureKeepsTheVerifiedParticipation() =
+        runTest {
+            coEvery { verificationRepository.hasVerifiedParticipation("m1") } returns true
+            coEvery { logbookRepository.getOwnParticipantLogbook("m1") } throws IOException()
+
+            val result = useCase("m1")
+
+            assertTrue(result.isVerified)
+            assertTrue(result.hasEntryLoadError)
             assertNull(result.entry)
         }
 

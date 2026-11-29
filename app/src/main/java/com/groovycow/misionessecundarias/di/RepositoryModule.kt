@@ -40,6 +40,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.LoadParticipantReflectionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
@@ -102,6 +103,7 @@ val repositoryModule =
         factory { ApplyToMissionUseCase(get()) }
         factory { CancelApplicationUseCase(get()) }
         factory { GetMyApplicationsUseCase(get()) }
+        factory { GetPostMissionSummaryUseCase(get()) }
         factory { CheckMissionOwnershipUseCase(get()) }
         factory { GetMissionApplicantsUseCase(get()) }
         factory { UpdateApplicationStatusUseCase(get()) }
@@ -140,7 +142,7 @@ val repositoryModule =
         viewModel { PublisherReputationViewModel(get()) }
         viewModel { ApplicationViewModel(get(), get(), get(), get(), get()) }
         viewModel { ArrivalConfirmationViewModel(get(), get()) }
-        viewModel { MyApplicationsViewModel(get(), get(), get()) }
+        viewModel { MyApplicationsViewModel(get(), get(), get(), get()) }
         viewModel { MissionCompletionVerificationViewModel(get()) }
         viewModel { ApplicantsViewModel(get(), get()) }
         viewModel { PublicProfileViewModel(get()) }
