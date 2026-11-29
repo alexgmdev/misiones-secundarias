@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.Mission
+import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
 import com.groovycow.misionessecundarias.ui.admin.AdminPanelScreen
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsScreen
@@ -33,6 +34,7 @@ import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
+import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
 import com.groovycow.misionessecundarias.ui.profile.ProfileSummaryViewModel
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
@@ -106,6 +108,9 @@ sealed interface AppDestination {
     /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
     data object ModerationReports : AppDestination
 
+    /** Contexto de una misión denunciada para auditoría. */
+    data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
+
     /**
      * Pantalla de funcionalidad aún no implementada.
      *
@@ -158,6 +163,9 @@ fun AppNavigation() {
     }
     BackHandler(enabled = currentDestination == AppDestination.ChangePassword) {
         destination = AppDestination.Settings
+    }
+    BackHandler(enabled = currentDestination is AppDestination.ReportedMissionDetail) {
+        destination = AppDestination.ModerationReports
     }
     BackHandler(enabled = currentDestination == AppDestination.EditMission) {
         destination = AppDestination.MissionDetail
@@ -386,6 +394,16 @@ fun AppNavigation() {
         AppDestination.ModerationReports -> {
             ModerationReportsScreen(
                 onBack = { destination = AppDestination.MainMenu },
+                onOpenReport = { report ->
+                    destination = AppDestination.ReportedMissionDetail(report)
+                },
+            )
+        }
+
+        is AppDestination.ReportedMissionDetail -> {
+            ReportedMissionDetailScreen(
+                report = currentDestination.report,
+                onBack = { destination = AppDestination.ModerationReports },
             )
         }
 
