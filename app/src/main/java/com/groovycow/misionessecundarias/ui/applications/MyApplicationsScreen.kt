@@ -79,6 +79,15 @@ fun MyApplicationsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val rateState by rateViewModel.uiState.collectAsState()
+    val verificationState by verificationViewModel.uiState.collectAsState()
+    var verifiedMissionIds by remember { mutableStateOf(emptySet<String>()) }
+
+    LaunchedEffect(verificationState.missionId, verificationState.isVerified) {
+        val missionId = verificationState.missionId
+        if (missionId != null && verificationState.isVerified) {
+            verifiedMissionIds = verifiedMissionIds + missionId
+        }
+    }
     var applicationToCancel by remember { mutableStateOf<MyApplication?>(null) }
 
     LaunchedEffect(Unit) {
@@ -161,6 +170,7 @@ fun MyApplicationsScreen(
                                 onCancel = { applicationToCancel = application },
                                 onRate = { rateViewModel.open(application.missionId) },
                                 onVerify = { verificationViewModel.open(application.missionId) },
+                                refreshAfterVerification = application.missionId in verifiedMissionIds,
                                 pauseNotice = pauseNotice(uiState.activePauses[application.missionId].orEmpty()),
                             )
                         }
@@ -461,6 +471,7 @@ private fun ApplicationStatusCard(
     onCancel: () -> Unit,
     onRate: () -> Unit,
     onVerify: () -> Unit,
+    refreshAfterVerification: Boolean,
     pauseNotice: String? = null,
 ) {
     val statusStyle =
@@ -574,9 +585,11 @@ private fun ApplicationStatusCard(
 
             if (canRate) {
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onVerify, modifier = Modifier.fillMaxWidth()) {
-                    Text("Validar participación")
-                }
+                ParticipantReflectionSection(
+                    missionId = application.missionId,
+                    refreshAfterVerification = refreshAfterVerification,
+                    onVerify = onVerify,
+                )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onRate,

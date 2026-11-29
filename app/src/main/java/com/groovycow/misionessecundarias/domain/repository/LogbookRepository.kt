@@ -17,6 +17,9 @@ interface LogbookRepository {
         entry: String,
     ): MissionLogbook
 
+    /** Obtiene la reflexión propia del participante para la misión. */
+    suspend fun getOwnParticipantLogbook(missionId: String): MissionLogbook?
+
     /** Obtiene el historial completo de bitácoras (publicador y participantes) de la misión. */
     suspend fun getLogbooksForMission(missionId: String): List<MissionLogbook>
 }

@@ -96,6 +96,19 @@ class LogbookRepositoryImpl(
             .decodeSingle<MissionLogbook>()
     }
 
+    override suspend fun getOwnParticipantLogbook(missionId: String): MissionLogbook? =
+        withContext(Dispatchers.IO) {
+            val authorId = authenticatedUserId()
+            supabase.from("mission_logbooks")
+                .select {
+                    filter {
+                        eq("mission_id", missionId)
+                        eq("author_id", authorId)
+                        eq("role", "participante")
+                    }
+                }.decodeSingleOrNull<MissionLogbook>()
+        }
+
     override suspend fun getLogbooksForMission(missionId: String): List<MissionLogbook> =
         withContext(Dispatchers.IO) {
             supabase.from("mission_logbooks")

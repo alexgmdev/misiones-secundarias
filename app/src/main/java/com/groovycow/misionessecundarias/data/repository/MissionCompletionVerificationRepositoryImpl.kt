@@ -12,6 +12,13 @@ import kotlinx.serialization.json.put
 class MissionCompletionVerificationRepositoryImpl(
     private val supabase: SupabaseClient,
 ) : MissionCompletionVerificationRepository {
+    override suspend fun hasVerifiedParticipation(missionId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest
+                .rpc("has_mission_participation_verification", buildJsonObject { put("p_mission_id", missionId) })
+                .decodeAs<Boolean>()
+        }
+
     override suspend fun verifyParticipation(
         missionId: String,
         code: String,

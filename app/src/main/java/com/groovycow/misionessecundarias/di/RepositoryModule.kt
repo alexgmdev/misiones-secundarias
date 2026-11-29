@@ -41,6 +41,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
+import com.groovycow.misionessecundarias.domain.usecase.LoadParticipantReflectionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
@@ -119,6 +120,7 @@ val repositoryModule =
         factory { GetAdminMetricsUseCase(get()) }
         factory { CanAccessAdminPanelUseCase(get()) }
         factory { SaveMissionLogbookUseCase(get()) }
+        factory { LoadParticipantReflectionUseCase(get(), get()) }
         factory { com.groovycow.misionessecundarias.domain.usecase.GetModerationReportsUseCase(get()) }
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
         factory { MarkOnWayUseCase(get()) }
@@ -150,6 +152,6 @@ val repositoryModule =
         viewModel { GenerateCodeViewModel(get()) }
         viewModel { AdminPanelViewModel(get()) }
         viewModel { AdminMenuViewModel(get()) }
-        viewModel { MissionLogbookViewModel(get()) }
+        viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel(get()) }
     }
