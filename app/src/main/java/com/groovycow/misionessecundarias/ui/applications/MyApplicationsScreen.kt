@@ -33,12 +33,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -73,6 +75,7 @@ fun MyApplicationsScreen(
     onMyMissions: () -> Unit = {},
     viewModel: MyApplicationsViewModel = koinViewModel(),
     rateViewModel: RatePublisherViewModel = koinViewModel(),
+    verificationViewModel: MissionCompletionVerificationViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val rateState by rateViewModel.uiState.collectAsState()
@@ -157,6 +160,7 @@ fun MyApplicationsScreen(
                                 isCancelling = uiState.cancellingApplicationId == application.id,
                                 onCancel = { applicationToCancel = application },
                                 onRate = { rateViewModel.open(application.missionId) },
+                                onVerify = { verificationViewModel.open(application.missionId) },
                                 pauseNotice = pauseNotice(uiState.activePauses[application.missionId].orEmpty()),
                             )
                         }
@@ -201,6 +205,11 @@ fun MyApplicationsScreen(
             },
         )
     }
+
+    DisposableEffect(verificationViewModel) {
+        onDispose { verificationViewModel.clear() }
+    }
+    MissionCompletionVerificationDialog(verificationViewModel)
 
     rateState.missionId?.let {
         AlertDialog(
@@ -284,6 +293,55 @@ fun MyApplicationsScreen(
             },
         )
     }
+}
+
+@Composable
+private fun MissionCompletionVerificationDialog(viewModel: MissionCompletionVerificationViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    if (state.missionId == null) return
+
+    AlertDialog(
+        onDismissRequest = viewModel::dismiss,
+        title = { Text("Validar participación") },
+        text = {
+            if (state.isVerified) {
+                Text("Tu participación quedó acreditada.")
+            } else {
+                OutlinedTextField(
+                    value = state.code,
+                    onValueChange = viewModel::changeCode,
+                    label = { Text("Código de verificación") },
+                    singleLine = true,
+                    enabled = !state.isSubmitting,
+                    isError = state.error != null,
+                    supportingText = {
+                        when (state.error) {
+                            VerificationError.REJECTED -> Text("No se pudo validar el código para esta misión.")
+                            VerificationError.REQUEST_FAILED -> Text("No se pudo consultar el servidor. Inténtalo de nuevo.")
+                            null -> Unit
+                        }
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            if (state.isVerified) {
+                TextButton(onClick = viewModel::dismiss) { Text("Cerrar") }
+            } else {
+                TextButton(
+                    onClick = viewModel::submit,
+                    enabled = state.code.isNotBlank() && !state.isSubmitting,
+                ) {
+                    Text(if (state.isSubmitting) "Validando…" else "Validar")
+                }
+            }
+        },
+        dismissButton = {
+            if (!state.isVerified) {
+                TextButton(onClick = viewModel::dismiss, enabled = !state.isSubmitting) { Text("Volver") }
+            }
+        },
+    )
 }
 
 @Composable
@@ -402,6 +460,7 @@ private fun ApplicationStatusCard(
     isCancelling: Boolean,
     onCancel: () -> Unit,
     onRate: () -> Unit,
+    onVerify: () -> Unit,
     pauseNotice: String? = null,
 ) {
     val statusStyle =
@@ -514,6 +573,10 @@ private fun ApplicationStatusCard(
             }
 
             if (canRate) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(onClick = onVerify, modifier = Modifier.fillMaxWidth()) {
+                    Text("Validar participación")
+                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onRate,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
@@ -56,6 +57,7 @@ import coil.compose.AsyncImage
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.ui.missions.live.GenerateCodeViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.StartMissionViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.time.OffsetDateTime
@@ -129,6 +131,7 @@ fun PostulantesScreen(
             isStarting = startState.isStarting,
             onStart = { startViewModel.start(missionId) },
             onOpenLivePanel = onOpenLivePanel,
+            completedMissionContent = { CompletedMissionCode(missionId) },
             isLoading = uiState.isLoading,
             error = uiState.error,
             applicants = uiState.applicants,
@@ -175,6 +178,7 @@ private fun ApplicantsScreenContent(
     isStarting: Boolean,
     onStart: () -> Unit,
     onOpenLivePanel: () -> Unit,
+    completedMissionContent: @Composable () -> Unit,
     isLoading: Boolean,
     error: String?,
     applicants: List<MissionApplicant>,
@@ -213,6 +217,8 @@ private fun ApplicantsScreenContent(
             onStart = onStart,
             onOpenLivePanel = onOpenLivePanel,
         )
+
+        if (isMissionCompleted) completedMissionContent()
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -459,6 +465,43 @@ private fun ActionMessageDialog(
                         fontWeight = FontWeight.Bold,
                     )
                 }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CompletedMissionCode(
+    missionId: String,
+    viewModel: GenerateCodeViewModel = koinViewModel(key = "completed-code:$missionId"),
+) {
+    val state by viewModel.uiState.collectAsState()
+    var isOpen by remember(missionId) { mutableStateOf(false) }
+
+    OutlinedButton(
+        onClick = {
+            isOpen = true
+            viewModel.generateCode(missionId)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Mostrar código de cierre")
+    }
+
+    if (isOpen) {
+        AlertDialog(
+            onDismissRequest = { isOpen = false },
+            title = { Text("Código de verificación") },
+            text = {
+                val code = state.verificationCode
+                when {
+                    code != null -> SelectionContainer { Text(code) }
+                    state.isGenerating -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    else -> Text(state.error?.toMessage() ?: "No se pudo recuperar el código.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { isOpen = false }) { Text("Cerrar") }
             },
         )
     }
