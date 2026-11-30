@@ -69,20 +69,28 @@ fun LiveMissionPanelScreen(
     viewModel: LivePanelViewModel = koinViewModel(),
     checklistViewModel: ChecklistViewModel = koinViewModel(),
     pausesViewModel: PausesViewModel = koinViewModel(),
+    moodAlertsViewModel: MoodAlertsViewModel = koinViewModel(),
+    signalsViewModel: ProgressSignalsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val checklistState by checklistViewModel.uiState.collectAsState()
     val pausesState by pausesViewModel.uiState.collectAsState()
+    val moods by moodAlertsViewModel.moods.collectAsState()
+    val signals by signalsViewModel.signals.collectAsState()
 
     LaunchedEffect(missionId) {
         viewModel.load(missionId)
         checklistViewModel.load(missionId)
         pausesViewModel.load(missionId)
+        moodAlertsViewModel.load(missionId)
+        signalsViewModel.load(missionId)
         while (true) {
             delay(REFRESH_INTERVAL_MILLIS)
             viewModel.refresh(missionId)
             checklistViewModel.refresh(missionId)
             pausesViewModel.load(missionId)
+            moodAlertsViewModel.load(missionId)
+            signalsViewModel.load(missionId)
         }
     }
 
@@ -157,6 +165,9 @@ fun LiveMissionPanelScreen(
                     )
                 }
             }
+
+            MoodSection(moods, uiState.participants)
+            ProgressSignalsSection(signals, uiState.participants)
 
             Spacer(modifier = Modifier.height(16.dp))
             PausesSection(
