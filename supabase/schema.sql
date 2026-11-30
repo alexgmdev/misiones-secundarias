@@ -662,94 +662,50 @@ create policy "avatars_update_own_folder" on storage.objects
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
-CREATE POLICY "active_account_required_storage" ON storage.objects
-    AS RESTRICTIVE FOR ALL TO authenticated
-    USING (public.is_active_account())
-    WITH CHECK (public.is_active_account());
+-- Estado de ánimo de los solucionadores en misiones en ejecución (HU-057)
+-- Llave primaria propia: evita que PostgREST infiera una relación muchos a muchos entre missions y profiles.
+CREATE TABLE mission_moods (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
+    solver_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+    is_satisfied BOOLEAN DEFAULT true NOT NULL,
+    CONSTRAINT mission_moods_one_per_solver UNIQUE (mission_id, solver_id)
+);
+ALTER TABLE mission_moods ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Publishers read mission moods" ON mission_moods FOR SELECT TO authenticated
+    USING (auth.uid() IN (SELECT publisher_id FROM missions WHERE id = mission_id));
+CREATE POLICY "Solvers read own mood" ON mission_moods FOR SELECT TO authenticated
+    USING (auth.uid() = solver_id);
+CREATE POLICY "Accepted solvers report mood" ON mission_moods FOR INSERT TO authenticated
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM applications a JOIN missions m ON m.id = a.mission_id
+         WHERE a.mission_id = mission_moods.mission_id AND a.solver_id = auth.uid()
+           AND a.status = 'Aceptado' AND m.status = 'En progreso'));
+CREATE POLICY "Accepted solvers update mood" ON mission_moods FOR UPDATE TO authenticated
+    USING (auth.uid() = solver_id)
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM applications a JOIN missions m ON m.id = a.mission_id
+         WHERE a.mission_id = mission_moods.mission_id AND a.solver_id = auth.uid()
+           AND a.status = 'Aceptado' AND m.status = 'En progreso'));
+GRANT SELECT, INSERT ON public.mission_moods TO authenticated;
+GRANT UPDATE (is_satisfied) ON public.mission_moods TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_my_account_status()
-RETURNS TEXT
-LANGUAGE SQL
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-    SELECT CASE WHEN EXISTS (
-        SELECT 1 FROM public.account_suspensions WHERE user_id = auth.uid()
-    ) THEN 'Suspendida' ELSE 'Activa' END;
-$$;
-REVOKE ALL ON FUNCTION public.get_my_account_status() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.get_my_account_status() TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.submit_account_appeal(p_reason TEXT)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-    v_reason TEXT := btrim(coalesce(p_reason, ''));
-BEGIN
-    IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Debes iniciar sesión para apelar.' USING ERRCODE = '42501'; END IF;
-    IF char_length(v_reason) NOT BETWEEN 10 AND 2000 THEN
-        RAISE EXCEPTION 'La apelación debe contener entre 10 y 2.000 caracteres.' USING ERRCODE = '22023';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.account_suspensions WHERE user_id = auth.uid()) THEN
-        RAISE EXCEPTION 'Solo una cuenta suspendida puede presentar esta apelación.' USING ERRCODE = '42501';
-    END IF;
-    IF EXISTS (SELECT 1 FROM public.user_appeals WHERE user_id = auth.uid() AND status IN ('Pendiente', 'En revisión')) THEN
-        RAISE EXCEPTION 'Ya existe una apelación pendiente de revisión.' USING ERRCODE = '22023';
-    END IF;
-    INSERT INTO public.user_appeals (user_id, reason) VALUES (auth.uid(), v_reason);
-    RETURN TRUE;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.submit_account_appeal(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.submit_account_appeal(TEXT) TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.suspend_reported_user(p_report_id UUID, p_reason TEXT)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-    v_role TEXT;
-    v_target_id TEXT;
-    v_report_status TEXT;
-    v_moderator_id UUID := auth.uid();
-    v_user_id UUID;
-    v_reason TEXT := btrim(coalesce(p_reason, ''));
-BEGIN
-    SELECT role INTO v_role FROM public.profiles WHERE id = v_moderator_id;
-    IF v_role IS DISTINCT FROM 'moderator' OR NOT public.is_active_account() THEN
-        RAISE EXCEPTION 'Solo un moderador activo puede suspender cuentas.' USING ERRCODE = '42501';
-    END IF;
-    IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
-        RAISE EXCEPTION 'El motivo debe contener entre 1 y 500 caracteres.' USING ERRCODE = '22023';
-    END IF;
-    SELECT target_id, status INTO v_target_id, v_report_status
-      FROM public.moderation_reports
-     WHERE id = p_report_id AND target_type = 'Usuario'
-     FOR UPDATE;
-    IF NOT FOUND THEN RAISE EXCEPTION 'No se encontró un reporte de usuario válido.' USING ERRCODE = 'P0002'; END IF;
-    IF v_report_status NOT IN ('Pendiente', 'En revisión') THEN
-        RAISE EXCEPTION 'Solo se pueden sancionar reportes activos.' USING ERRCODE = '22023';
-    END IF;
-    IF v_target_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
-        RAISE EXCEPTION 'El reporte no contiene un identificador de usuario válido.' USING ERRCODE = '22023';
-    END IF;
-    v_user_id := v_target_id::UUID;
-    PERFORM 1 FROM public.profiles WHERE id = v_user_id FOR UPDATE;
-    IF NOT FOUND THEN RAISE EXCEPTION 'No se encontró el usuario denunciado.' USING ERRCODE = 'P0002'; END IF;
-    IF EXISTS (SELECT 1 FROM public.account_suspensions WHERE user_id = v_user_id) THEN RAISE EXCEPTION 'La cuenta ya está suspendida.' USING ERRCODE = '22023'; END IF;
-
-    INSERT INTO public.account_suspensions (user_id, source_report_id) VALUES (v_user_id, p_report_id);
-    INSERT INTO public.moderation_sanctions (user_id, moderator_id, source_report_id, sanction_type, reason, status)
-    VALUES (v_user_id, v_moderator_id, p_report_id, 'Suspensión de cuenta', v_reason, 'Activa');
-    UPDATE public.moderation_reports SET status = 'Resuelto' WHERE id = p_report_id;
-    RETURN TRUE;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.suspend_reported_user(UUID, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.suspend_reported_user(UUID, TEXT) TO authenticated;
+-- Señales de progreso de los solucionadores (HU-058 y HU-059); son informativas
+CREATE TABLE mission_progress_signals (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
+    solver_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('positivo', 'negativo')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+CREATE INDEX mission_progress_signals_mission_idx ON mission_progress_signals (mission_id, created_at DESC);
+ALTER TABLE mission_progress_signals ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Publishers read progress signals" ON mission_progress_signals FOR SELECT TO authenticated
+    USING (auth.uid() IN (SELECT publisher_id FROM missions WHERE id = mission_id));
+CREATE POLICY "Accepted solvers send progress signals" ON mission_progress_signals FOR INSERT TO authenticated
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM applications a JOIN missions m ON m.id = a.mission_id
+         WHERE a.mission_id = mission_progress_signals.mission_id AND a.solver_id = auth.uid()
+           AND a.status = 'Aceptado' AND m.status = 'En progreso'));
+GRANT SELECT ON public.mission_progress_signals TO authenticated;
+GRANT INSERT (mission_id, solver_id, kind) ON public.mission_progress_signals TO authenticated;
