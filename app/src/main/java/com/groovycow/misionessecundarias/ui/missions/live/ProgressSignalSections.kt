@@ -19,13 +19,24 @@ import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.model.ProgressSignalKind
 import org.koin.androidx.compose.koinViewModel
 
-/** Acciones del solucionador mientras participa en una misión en curso (HU-057, HU-058 y HU-059). */
+/** Acciones del solucionador mientras participa en una misión en curso (HU-057, HU-058, HU-059 y HU-063). */
 @Composable
 fun SolverLiveActions(application: MyApplication) {
-    if (application.status == "Aceptado" && application.mission.status == "En progreso") {
+    if (application.status != "Aceptado") return
+    if (application.mission.status == "Cancelada") {
+        // Sin este aviso, tras una rendición aprobada los botones desaparecerían sin explicación (HU-063).
+        Text(
+            text = "Misión cancelada",
+            modifier = Modifier.padding(top = 12.dp),
+            color = SignalCoral,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+    if (application.mission.status == "En progreso") {
         Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SolverMoodButton(application.missionId)
             ProgressSignalButtons(application.missionId)
+            SurrenderVoteSection(application.missionId)
         }
     }
 }

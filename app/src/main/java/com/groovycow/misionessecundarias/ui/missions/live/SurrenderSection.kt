@@ -31,7 +31,7 @@ private const val FULL_PROGRESS = 100
 /**
  * Rendición anticipada en el panel en vivo (HU-062): botón para solicitarla y estado de la votación.
  *
- * No se ofrece sin solucionadores ni cuando la misión ya llegó al 100%.
+ * El botón no se ofrece sin solucionadores ni cuando la misión ya llegó al 100%. Muestra los votos (HU-063).
  */
 @Composable
 fun SurrenderSection(
@@ -40,21 +40,25 @@ fun SurrenderSection(
     solvers: Int,
     onRequest: () -> Unit,
 ) {
-    if (!state.isLoaded || solvers == 0 || progressPercent >= FULL_PROGRESS) return
+    val status = state.request?.status
+    val canRequest = solvers > 0 && progressPercent < FULL_PROGRESS
+    if (!state.isLoaded || (status == null && !canRequest)) return
     val needed = "Se requieren ${requiredApprovals(solvers)} de $solvers aprobaciones ($SURRENDER_APPROVAL_PERCENT%)."
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        when (state.request?.status) {
-            SurrenderStatus.OPEN -> SurrenderNotice("Votación de rendición abierta", needed)
-            SurrenderStatus.APPROVED -> SurrenderNotice("Rendición aprobada", "El grupo aceptó terminar la misión.")
-            SurrenderStatus.REJECTED -> {
-                SurrenderNotice("Rendición rechazada", "La misión continúa.")
-                SurrenderButton(needed, !state.isSending, onRequest)
+        state.request?.let { request ->
+            val tally = "A favor: ${request.approvals} · En contra: ${request.rejections}"
+            when (request.status) {
+                SurrenderStatus.OPEN -> SurrenderNotice("Votación de rendición abierta", "$needed\n$tally")
+                SurrenderStatus.APPROVED -> SurrenderNotice("Rendición aprobada", "La misión quedó cancelada.\n$tally")
+                SurrenderStatus.REJECTED -> SurrenderNotice("Rendición rechazada", "La misión continúa.\n$tally")
             }
-            null -> SurrenderButton(needed, !state.isSending, onRequest)
+        }
+        if (canRequest && (status == null || status == SurrenderStatus.REJECTED)) {
+            SurrenderButton(needed, !state.isSending, onRequest)
         }
         state.error?.let { Text(text = it, color = SurrenderCoral, fontWeight = FontWeight.Bold) }
     }

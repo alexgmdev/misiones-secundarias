@@ -6,6 +6,7 @@ import com.groovycow.misionessecundarias.data.repository.SurrenderRepositoryImpl
 import com.groovycow.misionessecundarias.domain.repository.MoodRepository
 import com.groovycow.misionessecundarias.domain.repository.ProgressSignalRepository
 import com.groovycow.misionessecundarias.domain.repository.SurrenderRepository
+import com.groovycow.misionessecundarias.domain.usecase.CastSurrenderVoteUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionMoodsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMoodUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetProgressSignalsUseCase
@@ -19,6 +20,7 @@ import com.groovycow.misionessecundarias.ui.missions.live.ProgressSignalsViewMod
 import com.groovycow.misionessecundarias.ui.missions.live.SendSignalViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.SolverMoodViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.SurrenderViewModel
+import com.groovycow.misionessecundarias.ui.missions.live.SurrenderVoteViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
@@ -41,4 +43,6 @@ val liveSignalsModule =
         factory { GetSurrenderRequestUseCase(get()) }
         factory { RequestSurrenderUseCase(get()) }
         viewModel { SurrenderViewModel(get(), get()) }
+        factory { CastSurrenderVoteUseCase(get()) }
+        viewModel { SurrenderVoteViewModel(get(), get()) }
     }

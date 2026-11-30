@@ -13,7 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pruebas de HU-062: solicitud de rendición anticipada. */
+/** Pruebas de HU-062 y HU-063: solicitud de rendición anticipada. */
 class SurrenderUseCasesTest {
     private val repository = mockk<SurrenderRepository>()
 
@@ -47,6 +47,24 @@ class SurrenderUseCasesTest {
 
             assertTrue(RequestSurrenderUseCase(repository)("m1").isSuccess)
             coVerify(exactly = 1) { repository.request("m1") }
+        }
+
+    @Test
+    fun onlyAnOpenRequestWithoutMyVoteAcceptsOne() {
+        val open = SurrenderRequest("r1", SurrenderStatus.OPEN)
+
+        assertTrue(open.canVote)
+        assertEquals(false, open.copy(myVote = false).canVote)
+        assertEquals(false, open.copy(status = SurrenderStatus.REJECTED).canVote)
+    }
+
+    @Test
+    fun votingUsesTheRepository() =
+        runTest {
+            coEvery { repository.vote("r1", false) } returns Unit
+
+            assertTrue(CastSurrenderVoteUseCase(repository)("r1", false).isSuccess)
+            coVerify(exactly = 1) { repository.vote("r1", false) }
         }
 
     @Test

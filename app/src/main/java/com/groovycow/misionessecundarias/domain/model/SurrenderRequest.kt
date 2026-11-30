@@ -30,7 +30,17 @@ enum class SurrenderStatus(
 data class SurrenderRequest(
     val id: String,
     val status: SurrenderStatus,
-)
+    /** Votos a favor que puede ver quien consulta. */
+    val approvals: Int = 0,
+    /** Votos en contra que puede ver quien consulta. */
+    val rejections: Int = 0,
+    /** Voto de quien consulta, o null si no ha votado. */
+    val myVote: Boolean? = null,
+) {
+    /** Indica si quien consulta todavía puede votar (HU-063). */
+    val canVote: Boolean
+        get() = status == SurrenderStatus.OPEN && myVote == null
+}
 
 /** Aprobaciones mínimas para alcanzar el 70% de [solvers], redondeando hacia arriba. */
 fun requiredApprovals(solvers: Int): Int = (solvers * SURRENDER_APPROVAL_PERCENT + PERCENT_BASE - 1) / PERCENT_BASE

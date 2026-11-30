@@ -19,3 +19,13 @@ class RequestSurrenderUseCase(
     suspend operator fun invoke(missionId: String): Result<Unit> =
         runCatching { repository.request(missionId) }.onFailure { if (it is CancellationException) throw it }
 }
+
+/** Registra el voto de un solucionador en la rendición (HU-063). */
+class CastSurrenderVoteUseCase(
+    private val repository: SurrenderRepository,
+) {
+    suspend operator fun invoke(
+        requestId: String,
+        approves: Boolean,
+    ): Result<Unit> = runCatching { repository.vote(requestId, approves) }.onFailure { if (it is CancellationException) throw it }
+}

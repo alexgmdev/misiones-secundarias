@@ -41,7 +41,7 @@
 - [x] 2. Lista de alertas con hora, nickname y tipo, y aviso emergente
 - [x] 3. Migración y `schema.sql`
 - [x] 4. ktlint, detekt, pruebas y build
-- [ ] 5. Aplicar la migración en Supabase
+- [x] 5. Aplicar la migración en Supabase
 - [ ] 6. Prueba manual
 
 ## HU-062
@@ -49,5 +49,13 @@
 - [x] 2. Botón de rendición, confirmación y estado de la votación
 - [x] 3. Migración y `schema.sql`
 - [x] 4. ktlint, detekt, pruebas y build
-- [ ] 5. Aplicar la migración en Supabase
-- [ ] 6. Prueba manual
+- [x] 5. Aplicar la migración en Supabase
+- [x] 6. Prueba manual
+
+## HU-063
+- [x] 1. Pruebas que fallan
+- [x] 2. Ventana de votación, conteo en el panel y misión cancelada
+- [x] 3. Migración y `schema.sql`
+- [x] 4. ktlint, detekt, pruebas y build
+- [x] 5. Aplicar la migración en Supabase
+- [x] 6. Prueba manual
