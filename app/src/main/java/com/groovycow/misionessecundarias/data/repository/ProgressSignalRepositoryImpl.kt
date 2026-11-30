@@ -26,7 +26,9 @@ class ProgressSignalRepositoryImpl(
                 }
                 .decodeList<SignalRow>()
                 .mapNotNull { row ->
-                    ProgressSignalKind.fromDatabaseValue(row.kind)?.let { ProgressSignal(row.id, row.solverId, it) }
+                    ProgressSignalKind.fromDatabaseValue(row.kind)?.let {
+                        ProgressSignal(row.id, row.solverId, it, row.createdAt)
+                    }
                 }
         }
 
@@ -44,6 +46,7 @@ class ProgressSignalRepositoryImpl(
         val id: String,
         @SerialName("solver_id") val solverId: String,
         val kind: String,
+        @SerialName("created_at") val createdAt: String? = null,
     )
 
     @Serializable

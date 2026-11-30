@@ -19,7 +19,7 @@ data class SendSignalUiState(
     val isError: Boolean = false,
 )
 
-/** Botones de señales del solucionador (HU-058), con un estado por misión. */
+/** Botones de señales del solucionador (HU-058 y HU-059), con un estado por misión. */
 class SendSignalViewModel(
     private val sendSignal: SendProgressSignalUseCase,
 ) : ViewModel() {
@@ -35,11 +35,17 @@ class SendSignalViewModel(
         save(missionId, SendSignalUiState(isSending = true))
         viewModelScope.launch {
             sendSignal(missionId, kind).fold(
-                onSuccess = { save(missionId, SendSignalUiState(message = SENT)) },
+                onSuccess = { save(missionId, SendSignalUiState(message = confirmation(kind))) },
                 onFailure = { save(missionId, SendSignalUiState(message = SEND_ERROR, isError = true)) },
             )
         }
     }
+
+    private fun confirmation(kind: ProgressSignalKind) =
+        when (kind) {
+            ProgressSignalKind.POSITIVE -> "Avance enviado al publicador."
+            ProgressSignalKind.NEGATIVE -> "Contratiempo enviado al publicador."
+        }
 
     private fun save(
         missionId: String,
@@ -47,7 +53,6 @@ class SendSignalViewModel(
     ) = _uiState.update { it + (missionId to state) }
 
     private companion object {
-        const val SENT = "Avance enviado al publicador."
         const val SEND_ERROR = "No fue posible enviar la señal. Inténtalo nuevamente."
     }
 }
@@ -56,8 +61,10 @@ class SendSignalViewModel(
 class ProgressSignalsViewModel(
     private val getSignals: GetProgressSignalsUseCase,
 ) : ViewModel() {
-    private val _signals = MutableStateFlow(emptyList<ProgressSignal>())
-    val signals: StateFlow<List<ProgressSignal>> = _signals.asStateFlow()
+    private val _signals = MutableStateFlow<List<ProgressSignal>?>(null)
+
+    /** Señales de la misión visible, o null mientras no se hayan podido consultar. */
+    val signals: StateFlow<List<ProgressSignal>?> = _signals.asStateFlow()
 
     private var loadedMissionId: String? = null
 
@@ -65,7 +72,7 @@ class ProgressSignalsViewModel(
     fun load(missionId: String) {
         if (missionId != loadedMissionId) {
             loadedMissionId = missionId
-            _signals.value = emptyList()
+            _signals.value = null
         }
         viewModelScope.launch {
             getSignals(missionId).onSuccess {

@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.SolverMood
-import com.groovycow.misionessecundarias.domain.model.dissatisfiedNames
 import com.groovycow.misionessecundarias.domain.model.moodPercent
 import org.koin.androidx.compose.koinViewModel
 
@@ -62,7 +61,7 @@ internal fun SolverMoodButton(
 }
 
 /**
- * Ánimo del grupo en el panel en vivo: barra de porcentaje (HU-052) y alerta de disconformes (HU-057).
+ * Barra con el porcentaje de ánimo del grupo en el panel en vivo (HU-052).
  *
  * No muestra nada sin participantes ni mientras [moods] sea null.
  */
@@ -73,10 +72,6 @@ fun MoodSection(
 ) {
     val percent = moods?.let { moodPercent(it, participants) } ?: return
     MoodBar(percent, Modifier.padding(top = 16.dp))
-    val names = dissatisfiedNames(moods, participants)
-    if (names.isNotEmpty()) {
-        MoodAlerts(names, Modifier.padding(top = 16.dp))
-    }
 }
 
 @Composable
@@ -98,26 +93,6 @@ private fun MoodBar(
                 color = MoodForest,
                 trackColor = MoodTrack,
             )
-        }
-    }
-}
-
-@Composable
-private fun MoodAlerts(
-    names: List<String>,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(3.dp, MoodCoral),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(text = "Alerta de ánimo", color = MoodCoral, fontWeight = FontWeight.ExtraBold)
-            names.forEach { name ->
-                Text(text = "$name no está conforme", color = MoodForest, fontWeight = FontWeight.Bold)
-            }
         }
     }
 }
