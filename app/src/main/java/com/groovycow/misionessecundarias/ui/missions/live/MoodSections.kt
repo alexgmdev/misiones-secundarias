@@ -22,23 +22,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
-import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.model.SolverMood
 import com.groovycow.misionessecundarias.domain.model.dissatisfiedNames
 import com.groovycow.misionessecundarias.domain.model.moodPercent
 import org.koin.androidx.compose.koinViewModel
 
-/** Muestra el botón de ánimo solo si el usuario fue aceptado y la misión está en curso (HU-057). */
-@Composable
-fun SolverMoodSlot(application: MyApplication) {
-    if (application.status == "Aceptado" && application.mission.status == "En progreso") {
-        SolverMoodButton(application.missionId, Modifier.padding(top = 12.dp))
-    }
-}
-
 /** Botón del solucionador para reportar si está conforme con la misión en curso. */
 @Composable
-private fun SolverMoodButton(
+internal fun SolverMoodButton(
     missionId: String,
     modifier: Modifier = Modifier,
     viewModel: SolverMoodViewModel = koinViewModel(),

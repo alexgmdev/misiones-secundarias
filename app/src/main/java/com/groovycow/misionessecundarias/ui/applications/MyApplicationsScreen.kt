@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.model.pauseNotice
-import com.groovycow.misionessecundarias.ui.missions.live.SolverMoodSlot
+import com.groovycow.misionessecundarias.ui.missions.live.SolverLiveActions
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
@@ -566,7 +566,7 @@ private fun ApplicationStatusCard(
                 )
             }
 
-            SolverMoodSlot(application)
+            SolverLiveActions(application)
 
             if (canCancel) {
                 Spacer(modifier = Modifier.height(12.dp))

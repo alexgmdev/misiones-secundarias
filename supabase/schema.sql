@@ -403,3 +403,23 @@ CREATE POLICY "Accepted solvers update mood" ON mission_moods FOR UPDATE TO auth
            AND a.status = 'Aceptado' AND m.status = 'En progreso'));
 GRANT SELECT, INSERT ON public.mission_moods TO authenticated;
 GRANT UPDATE (is_satisfied) ON public.mission_moods TO authenticated;
+
+-- Señales de progreso de los solucionadores (HU-058 y HU-059); son informativas
+CREATE TABLE mission_progress_signals (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
+    solver_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('positivo', 'negativo')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+CREATE INDEX mission_progress_signals_mission_idx ON mission_progress_signals (mission_id, created_at DESC);
+ALTER TABLE mission_progress_signals ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Publishers read progress signals" ON mission_progress_signals FOR SELECT TO authenticated
+    USING (auth.uid() IN (SELECT publisher_id FROM missions WHERE id = mission_id));
+CREATE POLICY "Accepted solvers send progress signals" ON mission_progress_signals FOR INSERT TO authenticated
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM applications a JOIN missions m ON m.id = a.mission_id
+         WHERE a.mission_id = mission_progress_signals.mission_id AND a.solver_id = auth.uid()
+           AND a.status = 'Aceptado' AND m.status = 'En progreso'));
+GRANT SELECT ON public.mission_progress_signals TO authenticated;
+GRANT INSERT (mission_id, solver_id, kind) ON public.mission_progress_signals TO authenticated;
