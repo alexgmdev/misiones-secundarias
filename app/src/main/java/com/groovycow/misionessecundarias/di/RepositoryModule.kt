@@ -3,9 +3,12 @@ package com.groovycow.misionessecundarias.di
 import com.groovycow.misionessecundarias.data.repository.AccountAccessRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.AdminRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ApplicationRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.ArrivalConfirmationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ChecklistRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.LogbookRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.MissionCompletionVerificationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.MissionStrikeRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ModerationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
@@ -14,19 +17,24 @@ import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.repository.AccountAccessRepository
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
+import com.groovycow.misionessecundarias.domain.repository.ArrivalConfirmationRepository
 import com.groovycow.misionessecundarias.domain.repository.ChecklistRepository
 import com.groovycow.misionessecundarias.domain.repository.LogbookRepository
+import com.groovycow.misionessecundarias.domain.repository.MissionCompletionVerificationRepository
 import com.groovycow.misionessecundarias.domain.repository.MissionRepository
+import com.groovycow.misionessecundarias.domain.repository.MissionStrikeRepository
 import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import com.groovycow.misionessecundarias.domain.repository.PauseRepository
 import com.groovycow.misionessecundarias.domain.repository.RatingRepository
 import com.groovycow.misionessecundarias.domain.repository.UserNotificationRepository
 import com.groovycow.misionessecundarias.domain.usecase.AddChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStrikeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CanAccessAdminPanelUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompleteMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.ConfirmArrivalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
@@ -36,6 +44,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetApplicantPublicProfil
 import com.groovycow.misionessecundarias.domain.usecase.GetChecklistUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetLivePanelParticipantsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionStrikeCandidatesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
@@ -44,6 +53,11 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyNotificationsUseCas
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedMissionContextUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedUserAuditUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetOwnMissionStrikesUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
+import com.groovycow.misionessecundarias.domain.usecase.LoadParticipantReflectionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkNotificationReadUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
@@ -57,15 +71,20 @@ import com.groovycow.misionessecundarias.domain.usecase.SetReportedMissionVisibi
 import com.groovycow.misionessecundarias.domain.usecase.StartMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SubmitAccountAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SuspendReportedMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SubmitMissionStrikeAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.VerifyMissionCompletionUseCase
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
 import com.groovycow.misionessecundarias.ui.admin.AdminPanelViewModel
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
+import com.groovycow.misionessecundarias.ui.applications.MissionCompletionVerificationViewModel
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsViewModel
 import com.groovycow.misionessecundarias.ui.auth.AccountAppealViewModel
+import com.groovycow.misionessecundarias.ui.applications.MyStrikesViewModel
 import com.groovycow.misionessecundarias.ui.missions.ApplicantsViewModel
+import com.groovycow.misionessecundarias.ui.missions.ArrivalConfirmationViewModel
 import com.groovycow.misionessecundarias.ui.missions.MissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.PublicProfileViewModel
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionViewModel
@@ -95,7 +114,10 @@ val repositoryModule =
     module {
         // Repositorios
         single<MissionRepository> { MissionRepositoryImpl(get()) }
+        single<MissionStrikeRepository> { MissionStrikeRepositoryImpl(get()) }
+        single<MissionCompletionVerificationRepository> { MissionCompletionVerificationRepositoryImpl(get()) }
         single<ApplicationRepository> { ApplicationRepositoryImpl(get()) }
+        single<ArrivalConfirmationRepository> { ArrivalConfirmationRepositoryImpl(get()) }
         single<AdminRepository> { AdminRepositoryImpl(get()) }
         single<ChecklistRepository> { ChecklistRepositoryImpl(get()) }
         single<PauseRepository> { PauseRepositoryImpl(get()) }
@@ -113,8 +135,13 @@ val repositoryModule =
         factory { ApplyToMissionUseCase(get()) }
         factory { CancelApplicationUseCase(get()) }
         factory { GetMyApplicationsUseCase(get()) }
+        factory { GetPostMissionSummaryUseCase(get()) }
         factory { CheckMissionOwnershipUseCase(get()) }
         factory { GetMissionApplicantsUseCase(get()) }
+        factory { GetMissionStrikeCandidatesUseCase(get()) }
+        factory { AssignMissionLatenessStrikeUseCase(get()) }
+        factory { GetOwnMissionStrikesUseCase(get()) }
+        factory { SubmitMissionStrikeAppealUseCase(get()) }
         factory { UpdateApplicationStatusUseCase(get()) }
         factory { GetLivePanelParticipantsUseCase(get()) }
         factory { GetApplicantPublicProfileUseCase(get()) }
@@ -127,9 +154,11 @@ val repositoryModule =
         factory { StartMissionUseCase(get(), get(), Clock.system(ZoneId.of("America/Bogota"))) }
         factory { CompleteMissionUseCase(get(), get()) }
         factory { GenerateVerificationCodeUseCase(get()) }
+        factory { VerifyMissionCompletionUseCase(get()) }
         factory { GetAdminMetricsUseCase(get()) }
         factory { CanAccessAdminPanelUseCase(get()) }
         factory { SaveMissionLogbookUseCase(get()) }
+        factory { LoadParticipantReflectionUseCase(get(), get()) }
         factory { com.groovycow.misionessecundarias.domain.usecase.GetModerationReportsUseCase(get()) }
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
@@ -143,6 +172,8 @@ val repositoryModule =
         factory { MissionDraftValidator(Clock.system(ZoneId.of("America/Bogota"))) }
         factory { MarkOnWayUseCase(get()) }
         factory { MarkArrivedUseCase(get()) }
+        factory { GetPendingArrivalConfirmationsUseCase(get()) }
+        factory { ConfirmArrivalUseCase(get()) }
         factory { UpdateMissionDetailsUseCase(get(), get()) }
         factory { RatePublisherUseCase(get(), get(), get()) }
         factory { GetPublisherReputationUseCase(get()) }
@@ -155,8 +186,11 @@ val repositoryModule =
         viewModel { RatePublisherViewModel(get()) }
         viewModel { PublisherReputationViewModel(get()) }
         viewModel { ApplicationViewModel(get(), get(), get(), get(), get()) }
-        viewModel { MyApplicationsViewModel(get(), get(), get()) }
-        viewModel { ApplicantsViewModel(get(), get()) }
+        viewModel { ArrivalConfirmationViewModel(get(), get()) }
+        viewModel { MyApplicationsViewModel(get(), get(), get(), get()) }
+        viewModel { MyStrikesViewModel(get(), get()) }
+        viewModel { MissionCompletionVerificationViewModel(get()) }
+        viewModel { ApplicantsViewModel(get(), get(), get(), get()) }
         viewModel { PublicProfileViewModel(get()) }
         viewModel { LivePanelViewModel(get()) }
         viewModel { ChecklistViewModel(get(), get(), get(), get()) }
@@ -166,7 +200,7 @@ val repositoryModule =
         viewModel { GenerateCodeViewModel(get()) }
         viewModel { AdminPanelViewModel(get()) }
         viewModel { AdminMenuViewModel(get()) }
-        viewModel { MissionLogbookViewModel(get()) }
+        viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel(get()) }
         viewModel { parameters ->
             ReportedMissionDetailViewModel(parameters.get<ModerationReport>(), get())

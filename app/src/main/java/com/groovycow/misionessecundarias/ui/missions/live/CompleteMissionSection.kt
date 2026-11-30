@@ -65,7 +65,7 @@ fun CompleteMissionSection(
     modifier: Modifier = Modifier,
     participants: List<MissionApplicant> = emptyList(),
     viewModel: CompleteMissionViewModel = koinViewModel(),
-    generateCodeViewModel: GenerateCodeViewModel = koinViewModel(),
+    generateCodeViewModel: GenerateCodeViewModel = koinViewModel(key = "live-code:$missionId"),
     logbookViewModel: MissionLogbookViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -107,9 +107,9 @@ fun CompleteMissionSection(
         }
 
         // Una vez generado el código, se muestra la tarjeta del código, el campo de bitácora y el botón de cierre
-        if (generateState.verificationCode != null || state.completedMission != null) {
+        generateState.verificationCode?.let { code ->
             GenerateCodeCard(
-                verificationCode = generateState.verificationCode ?: "CALI-OK",
+                verificationCode = code,
                 isCompleting = state.isCompleting,
                 isCompleted = state.completedMission != null,
                 logbookState = logbookState,

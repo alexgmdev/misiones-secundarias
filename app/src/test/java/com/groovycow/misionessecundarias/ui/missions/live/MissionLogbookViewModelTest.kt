@@ -35,7 +35,7 @@ class MissionLogbookViewModelTest {
 
     @Test
     fun onEntryChangedUpdatesState() {
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("Texto inicial")
 
         assertEquals("Texto inicial", viewModel.uiState.value.entry)
@@ -44,7 +44,7 @@ class MissionLogbookViewModelTest {
 
     @Test
     fun emptyEntryShowsValidationErrorWithoutCallingUseCase() {
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("   ")
 
         viewModel.saveLogbook("m1", listOf(participant))
@@ -56,7 +56,7 @@ class MissionLogbookViewModelTest {
     @Test
     fun saveLogbookSuccessExposesSavedLogbook() {
         coEvery { saveMissionLogbookUseCase("m1", "Excelente vivencia", listOf(participant)) } returns Result.success(expectedLogbook)
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("Excelente vivencia")
 
         viewModel.saveLogbook("m1", listOf(participant))
@@ -75,7 +75,7 @@ class MissionLogbookViewModelTest {
                 listOf(participant),
             )
         } returns Result.failure(IllegalStateException("x", IOException()))
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("Excelente vivencia")
 
         viewModel.saveLogbook("m1", listOf(participant))
@@ -88,7 +88,7 @@ class MissionLogbookViewModelTest {
     fun validationExceptionIsExposed() {
         coEvery { saveMissionLogbookUseCase("m1", "Texto", listOf(participant)) } returns
             Result.failure(MissionValidationException(MissionError.LogbookEntryRequired))
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("Texto")
 
         viewModel.saveLogbook("m1", listOf(participant))
@@ -100,7 +100,7 @@ class MissionLogbookViewModelTest {
     fun saveParticipantLogbookSuccessExposesSavedLogbook() {
         val participantLogbook = MissionLogbook("l2", "m1", "s1", "participante", "Fue genial", emptyList(), emptyList())
         coEvery { saveMissionLogbookUseCase.saveParticipantEntry("m1", "Fue genial") } returns Result.success(participantLogbook)
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("Fue genial")
 
         viewModel.saveParticipantLogbook("m1")
@@ -112,7 +112,7 @@ class MissionLogbookViewModelTest {
 
     @Test
     fun dismissErrorClearsError() {
-        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase)
+        val viewModel = MissionLogbookViewModel(saveMissionLogbookUseCase, mockk())
         viewModel.onEntryChanged("")
         viewModel.saveLogbook("m1", emptyList())
 
