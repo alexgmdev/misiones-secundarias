@@ -3,6 +3,7 @@ package com.groovycow.misionessecundarias.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.usecase.SignOutUseCase
+import com.groovycow.misionessecundarias.ui.userMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,7 +43,7 @@ class SettingsViewModel(
                 onFailure = { exception ->
                     _uiState.value =
                         SettingsUiState(
-                            error = exception.message ?: "No fue posible cerrar la sesión.",
+                            error = exception.userMessage("No fue posible cerrar la sesión."),
                         )
                 },
             )

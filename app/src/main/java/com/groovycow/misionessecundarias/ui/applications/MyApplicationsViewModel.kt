@@ -9,6 +9,7 @@ import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
+import com.groovycow.misionessecundarias.ui.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,8 +52,7 @@ class MyApplicationsViewModel(
                     _uiState.value =
                         MyApplicationsUiState(
                             error =
-                                exception.message
-                                    ?: "No fue posible consultar tus postulaciones.",
+                                exception.userMessage("No fue posible consultar tus postulaciones."),
                         )
                 },
             )
@@ -103,8 +103,7 @@ class MyApplicationsViewModel(
                         _uiState.value.copy(
                             cancellingApplicationId = null,
                             actionMessage =
-                                exception.message
-                                    ?: "No fue posible cancelar la postulación.",
+                                exception.userMessage("No fue posible cancelar la postulación."),
                             isActionError = true,
                         )
                 },
