@@ -1,6 +1,7 @@
 package com.groovycow.misionessecundarias.ui.auth
 
 import com.groovycow.misionessecundarias.domain.model.SessionState
+import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.IsProfileCompleteUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ObserveSessionUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
@@ -22,13 +23,20 @@ class SessionViewModelTest {
         return useCase
     }
 
+    private fun accountStatusCheck(result: Result<Boolean> = Result.success(false)): GetMyAccountStatusUseCase {
+        val useCase = mockk<GetMyAccountStatusUseCase>()
+        coEvery { useCase() } returns result
+        return useCase
+    }
+
     private fun viewModelFor(
         states: MutableStateFlow<SessionState>,
         profileComplete: Result<Boolean> = Result.success(true),
+        accountSuspended: Result<Boolean> = Result.success(false),
     ): SessionViewModel {
         val useCase = mockk<ObserveSessionUseCase>()
         every { useCase() } returns states
-        return SessionViewModel(useCase, profileCheck(profileComplete))
+        return SessionViewModel(useCase, profileCheck(profileComplete), accountStatusCheck(accountSuspended))
     }
 
     private fun gateResult(viewModel: SessionViewModel): Boolean? {

@@ -2,19 +2,26 @@ package com.groovycow.misionessecundarias.data.repository
 
 import com.groovycow.misionessecundarias.domain.model.ModerationError
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
+import com.groovycow.misionessecundarias.domain.model.ModerationSanction
 import com.groovycow.misionessecundarias.domain.model.ModerationValidationException
+import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
 import com.groovycow.misionessecundarias.domain.model.ReportStatus
+import com.groovycow.misionessecundarias.domain.model.ReportedUserProfile
 import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -48,6 +55,95 @@ class ModerationRepositoryImpl(
                 LOGGER.log(Level.SEVERE, "Error al consultar los reportes de moderación", exception)
                 throw exception
             }
+        }
+
+    override suspend fun getReportedUserProfile(userId: String): ReportedUserProfile? =
+        withContext(Dispatchers.IO) {
+            supabase.from("profiles")
+                .select(columns = Columns.raw("id,full_name,nickname,description,created_at")) {
+                    filter { eq("id", userId) }
+                }
+                .decodeSingleOrNull<ReportedUserProfile>()
+        }
+
+    override suspend fun getReportsReceivedByUser(userId: String): List<ReceivedUserReport> =
+        withContext(Dispatchers.IO) {
+            supabase.from("moderation_reports")
+                .select(columns = Columns.raw("id,reason,details,status,priority,created_at")) {
+                    filter {
+                        eq("target_type", "Usuario")
+                        eq("target_id", userId)
+                    }
+                    order("created_at", Order.DESCENDING)
+                }
+                .decodeList<ReceivedUserReport>()
+        }
+
+    override suspend fun getSanctionsForUser(userId: String): List<ModerationSanction> =
+        withContext(Dispatchers.IO) {
+            supabase.from("moderation_sanctions")
+                .select(columns = Columns.raw("id,sanction_type,reason,status,created_at,ends_at")) {
+                    filter { eq("user_id", userId) }
+                    order("created_at", Order.DESCENDING)
+                }
+                .decodeList<ModerationSanction>()
+        }
+
+    override suspend fun markReportInReview(reportId: String): ReportStatus =
+        withContext(Dispatchers.IO) {
+            val result =
+                supabase.postgrest
+                    .rpc("mark_moderation_report_in_review", buildJsonObject { put("p_report_id", reportId) })
+                    .decodeAs<String>()
+            ReportStatus.fromDbValue(result)
+        }
+
+    override suspend fun setReportedMissionHidden(
+        reportId: String,
+        hidden: Boolean,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest
+                .rpc(
+                    "set_reported_mission_hidden",
+                    buildJsonObject {
+                        put("p_report_id", reportId)
+                        put("p_hidden", hidden)
+                    },
+                )
+                .decodeAs<Boolean>()
+        }
+
+    override suspend fun suspendReportedMission(
+        reportId: String,
+        reason: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest
+                .rpc(
+                    "suspend_reported_mission",
+                    buildJsonObject {
+                        put("p_report_id", reportId)
+                        put("p_reason", reason.trim())
+                    },
+                )
+                .decodeAs<Boolean>()
+        }
+
+    override suspend fun suspendReportedUser(
+        reportId: String,
+        reason: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest
+                .rpc(
+                    "suspend_reported_user",
+                    buildJsonObject {
+                        put("p_report_id", reportId)
+                        put("p_reason", reason.trim())
+                    },
+                )
+                .decodeAs<Boolean>()
         }
 
     private suspend fun fetchReportsInternal(
