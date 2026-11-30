@@ -20,6 +20,7 @@ class PauseUseCasesTest {
     fun pauseKindsMapToDatabaseValuesAndBack() {
         assertEquals("socializacion", PauseKind.SOCIALIZATION.databaseValue)
         assertEquals("hidratacion", PauseKind.HYDRATION.databaseValue)
+        assertEquals("respiracion", PauseKind.BREATHING.databaseValue)
         assertEquals("pausa_breve", PauseKind.SHORT_BREAK.databaseValue)
         PauseKind.entries.forEach { assertEquals(it, PauseKind.fromDatabaseValue(it.databaseValue)) }
         assertNull(PauseKind.fromDatabaseValue("desconocida"))
@@ -33,6 +34,15 @@ class PauseUseCasesTest {
     @Test
     fun noticeNamesSingleActivePause() {
         assertEquals("Misión en pausa: Hidratación", pauseNotice(setOf(PauseKind.HYDRATION)))
+    }
+
+    @Test
+    fun breathingPauseIsListedAfterHydration() {
+        assertEquals("Pausa de respiración", PauseKind.BREATHING.label)
+        assertEquals(
+            "Misión en pausa: Hidratación, Respiración",
+            pauseNotice(setOf(PauseKind.BREATHING, PauseKind.HYDRATION)),
+        )
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
+import com.groovycow.misionessecundarias.ui.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,8 +89,7 @@ class ApplicationViewModel(
                             isSubmitting =
                             false,
                             message =
-                                exception.message
-                                    ?: "No fue posible registrar la postulación.",
+                                exception.userMessage("No fue posible registrar la postulación."),
                             isError = true,
                         )
                 },
@@ -108,7 +108,7 @@ class ApplicationViewModel(
                     _uiState.value =
                         _uiState.value.copy(
                             isUpdatingStatus = false,
-                            message = "Error al actualizar: ${it.message}",
+                            message = it.userMessage("No fue posible actualizar tu estado."),
                             isError = true,
                         )
                 },
@@ -131,7 +131,7 @@ class ApplicationViewModel(
                     _uiState.value =
                         _uiState.value.copy(
                             isUpdatingStatus = false,
-                            message = "Error al registrar llegada: ${it.message}",
+                            message = it.userMessage("No fue posible registrar tu llegada."),
                             isError = true,
                         )
                 },
