@@ -2,7 +2,7 @@ package com.groovycow.misionessecundarias.domain.model
 
 private const val VISIBLE_SIGNALS = 5
 
-/** Señales de progreso que un solucionador envía al publicador (HU-058). */
+/** Señales de progreso que un solucionador envía al publicador (HU-058 y HU-059). */
 enum class ProgressSignalKind(
     /** Valor guardado en la columna `kind` de `mission_progress_signals`. */
     val databaseValue: String,
@@ -11,6 +11,9 @@ enum class ProgressSignalKind(
 ) {
     /** Se logró un avance en las tareas. */
     POSITIVE("positivo", "reportó un avance"),
+
+    /** Surgió un retroceso o un impedimento. */
+    NEGATIVE("negativo", "reportó un contratiempo"),
     ;
 
     companion object {
@@ -26,6 +29,12 @@ data class ProgressSignal(
     val kind: ProgressSignalKind,
 )
 
+/** Aviso que se muestra en el panel; [isSetback] permite destacar los contratiempos. */
+data class ProgressNotice(
+    val text: String,
+    val isSetback: Boolean,
+)
+
 /**
  * Avisos que ve el publicador, con el nickname de quien envió cada señal.
  *
@@ -35,12 +44,15 @@ data class ProgressSignal(
 fun progressMessages(
     signals: List<ProgressSignal>,
     participants: List<MissionApplicant>,
-): List<String> {
+): List<ProgressNotice> {
     val names =
         participants.associate { applicant ->
             applicant.solverId to (applicant.profile.nickname?.takeIf(String::isNotBlank) ?: applicant.profile.fullName)
         }
     return signals
-        .mapNotNull { signal -> names[signal.solverId]?.let { "$it ${signal.kind.description}" } }
-        .take(VISIBLE_SIGNALS)
+        .mapNotNull { signal ->
+            names[signal.solverId]?.let { name ->
+                ProgressNotice("$name ${signal.kind.description}", signal.kind == ProgressSignalKind.NEGATIVE)
+            }
+        }.take(VISIBLE_SIGNALS)
 }

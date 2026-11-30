@@ -24,36 +24,51 @@ import com.groovycow.misionessecundarias.domain.model.ProgressSignalKind
 import com.groovycow.misionessecundarias.domain.model.progressMessages
 import org.koin.androidx.compose.koinViewModel
 
-/** Acciones del solucionador mientras participa en una misión en curso (HU-057 y HU-058). */
+/** Acciones del solucionador mientras participa en una misión en curso (HU-057, HU-058 y HU-059). */
 @Composable
 fun SolverLiveActions(application: MyApplication) {
     if (application.status == "Aceptado" && application.mission.status == "En progreso") {
         Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SolverMoodButton(application.missionId)
-            ProgressSignalButton(application.missionId)
+            ProgressSignalButtons(application.missionId)
         }
     }
 }
 
 @Composable
-private fun ProgressSignalButton(
+private fun ProgressSignalButtons(
     missionId: String,
     viewModel: SendSignalViewModel = koinViewModel(),
 ) {
     val states by viewModel.uiState.collectAsState()
     val state = states[missionId] ?: SendSignalUiState()
 
-    OutlinedButton(
-        onClick = { viewModel.send(missionId, ProgressSignalKind.POSITIVE) },
-        enabled = !state.isSending,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(2.dp, SignalForest),
-    ) {
-        Text(text = "Hubo un avance (+%)", color = SignalForest, fontWeight = FontWeight.Bold)
+    SignalButton("Hubo un avance (+%)", SignalForest, !state.isSending) {
+        viewModel.send(missionId, ProgressSignalKind.POSITIVE)
+    }
+    SignalButton("Hubo un contratiempo (-%)", SignalCoral, !state.isSending) {
+        viewModel.send(missionId, ProgressSignalKind.NEGATIVE)
     }
     state.message?.let {
         Text(text = it, color = if (state.isError) SignalCoral else SignalForest, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SignalButton(
+    label: String,
+    color: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(2.dp, color),
+    ) {
+        Text(text = label, color = color, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -73,7 +88,10 @@ fun ProgressSignalsSection(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text = "Avisos de progreso", color = SignalForest, fontWeight = FontWeight.ExtraBold)
-            messages.forEach { Text(text = it, color = SignalForest, fontWeight = FontWeight.Bold) }
+            messages.forEach {
+                val color = if (it.isSetback) SignalCoral else SignalForest
+                Text(text = it.text, color = color, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

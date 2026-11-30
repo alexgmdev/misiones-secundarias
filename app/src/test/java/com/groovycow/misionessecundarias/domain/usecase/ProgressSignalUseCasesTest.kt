@@ -15,7 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pruebas de HU-058: señales de progreso del solucionador. */
+/** Pruebas de HU-058 y HU-059: señales de progreso del solucionador. */
 class ProgressSignalUseCasesTest {
     private val repository = mockk<ProgressSignalRepository>()
 
@@ -34,6 +34,7 @@ class ProgressSignalUseCasesTest {
     @Test
     fun kindsMapToDatabaseValuesAndBack() {
         assertEquals("positivo", ProgressSignalKind.POSITIVE.databaseValue)
+        assertEquals("negativo", ProgressSignalKind.NEGATIVE.databaseValue)
         ProgressSignalKind.entries.forEach { assertEquals(it, ProgressSignalKind.fromDatabaseValue(it.databaseValue)) }
         assertNull(ProgressSignalKind.fromDatabaseValue("otro"))
     }
@@ -49,7 +50,21 @@ class ProgressSignalUseCasesTest {
 
         val messages = progressMessages(signals, listOf(participant("s1", "ana"), participant("s2", "luis")))
 
-        assertEquals(listOf("luis reportó un avance", "ana reportó un avance"), messages)
+        assertEquals(listOf("luis reportó un avance", "ana reportó un avance"), messages.map { it.text })
+    }
+
+    @Test
+    fun setbacksAreNamedAndMarkedApartFromAdvances() {
+        val signals =
+            listOf(
+                ProgressSignal("2", "s1", ProgressSignalKind.NEGATIVE),
+                ProgressSignal("1", "s1", ProgressSignalKind.POSITIVE),
+            )
+
+        val notices = progressMessages(signals, listOf(participant("s1", "ana")))
+
+        assertEquals(listOf("ana reportó un contratiempo", "ana reportó un avance"), notices.map { it.text })
+        assertEquals(listOf(true, false), notices.map { it.isSetback })
     }
 
     @Test
