@@ -16,11 +16,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
 import com.groovycow.misionessecundarias.ui.admin.AdminPanelScreen
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsScreen
+import com.groovycow.misionessecundarias.ui.auth.AccountAppealScreen
 import com.groovycow.misionessecundarias.ui.auth.SessionViewModel
 import com.groovycow.misionessecundarias.ui.auth.StartDestination
 import com.groovycow.misionessecundarias.ui.auth.WelcomeScreen
@@ -73,6 +77,9 @@ sealed interface AppDestination {
 
     /** Transitorio tras iniciar sesión: consulta si el perfil está completo (gate, D10). */
     data object CheckingProfile : AppDestination
+
+    /** Acceso limitado para presentar apelación por suspensión de cuenta. */
+    data object AccountAppeal : AppDestination
 
     /** Menú principal (`menu-principal`). */
     data object MainMenu : AppDestination
@@ -139,7 +146,9 @@ fun AppNavigation() {
     val sessionViewModel: SessionViewModel = koinViewModel()
     val startDestination by sessionViewModel.startDestination.collectAsState()
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
+    val isAccountSuspended by sessionViewModel.isAccountSuspended.collectAsState()
     val isSessionResolved by sessionViewModel.isSessionResolved.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val selectedMissionState = remember { mutableStateOf<Mission?>(null) }
     var selectedMission by selectedMissionState
     val detailOriginState = remember { mutableStateOf<AppDestination>(AppDestination.MissionList) }
@@ -151,6 +160,25 @@ fun AppNavigation() {
 
     LaunchedEffect(startDestination) {
         destination = resolveInitialDestination(destination, startDestination)
+    }
+
+    DisposableEffect(lifecycleOwner, isLoggedIn) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME && isLoggedIn) sessionViewModel.refreshAccountAccess()
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(isLoggedIn, isAccountSuspended, destination) {
+        val needsAppeal = isLoggedIn && isAccountSuspended && destination != AppDestination.AccountAppeal
+        val resolvedSuspension = isLoggedIn && !isAccountSuspended && destination == AppDestination.AccountAppeal
+        if (needsAppeal) {
+            destination = AppDestination.AccountAppeal
+        } else if (resolvedSuspension) {
+            destination = AppDestination.CheckingProfile
+        }
     }
 
     SessionRedirectEffect(isSessionResolved, isLoggedIn, destination) { expiredDestination ->
@@ -189,6 +217,7 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.RequestCode) {
         destination = AppDestination.Login
     }
+    BackHandler(enabled = currentDestination == AppDestination.AccountAppeal) { }
     BackHandler(enabled = currentDestination == AppDestination.Notifications) {
         destination = AppDestination.MainMenu
     }
@@ -274,14 +303,22 @@ private fun AppNavigationDestinationHost(
 
         AppDestination.CheckingProfile -> {
             LaunchedEffect(Unit) {
-                sessionViewModel.checkProfileGate { isComplete ->
-                    destination = if (isComplete) AppDestination.MainMenu else AppDestination.InitialProfile
+                sessionViewModel.checkAccountAccess { suspended ->
+                    if (suspended) {
+                        destination = AppDestination.AccountAppeal
+                    } else {
+                        sessionViewModel.checkProfileGate { isComplete ->
+                            destination = if (isComplete) AppDestination.MainMenu else AppDestination.InitialProfile
+                        }
+                    }
                 }
             }
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         }
+
+        AppDestination.AccountAppeal -> AccountAppealScreen()
 
         AppDestination.InitialProfile -> {
             InitialProfileScreen(
@@ -594,6 +631,7 @@ private fun StartDestination.toAppDestination(): AppDestination? =
         StartDestination.LOGIN -> AppDestination.Welcome
         StartDestination.MAIN_MENU -> AppDestination.MainMenu
         StartDestination.PROFILE_SETUP -> AppDestination.InitialProfile
+        StartDestination.ACCOUNT_APPEAL -> AppDestination.AccountAppeal
     }
 
 /** Traduce una opción del menú principal al destino de navegación correspondiente. */

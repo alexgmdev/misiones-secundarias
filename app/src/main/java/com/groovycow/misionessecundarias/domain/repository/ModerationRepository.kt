@@ -41,4 +41,10 @@ interface ModerationRepository {
         reportId: String,
         reason: String,
     ): Boolean
+
+    /** Suspende la cuenta del usuario reportado y registra la sanción. */
+    suspend fun suspendReportedUser(
+        reportId: String,
+        reason: String,
+    ): Boolean
 }

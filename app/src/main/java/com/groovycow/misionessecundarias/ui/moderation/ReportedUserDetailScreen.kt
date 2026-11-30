@@ -113,6 +113,7 @@ fun ReportedUserDetailScreen(
                         audit = audit,
                         report = report,
                         onReportStatusChanged = viewModel::load,
+                        onAccountSuspended = viewModel::load,
                         modifier = Modifier.fillMaxSize().padding(padding),
                     )
                 }
@@ -126,15 +127,34 @@ private fun UserAuditContent(
     audit: ReportedUserAudit,
     report: ModerationReport,
     onReportStatusChanged: () -> Unit,
+    onAccountSuspended: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val accountSuspended = audit.sanctions.any { it.sanctionType == "Suspensión de cuenta" && it.status == "Activa" }
+    val effectiveReport = if (accountSuspended) report.copy(status = "Resuelto") else report
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { ReportedProfileCard(audit, report) }
-        item { ReportStatusAction(report, onStatusUpdated = onReportStatusChanged) }
+        item { ReportStatusAction(effectiveReport, onStatusUpdated = onReportStatusChanged) }
+        item {
+            AuditCard {
+                Text(
+                    text = "Acción sobre la cuenta",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = UserAuditForest,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(Modifier.height(10.dp))
+                ReportedUserSuspensionAction(
+                    report = report,
+                    accountStatus = if (accountSuspended) "Suspendida" else "Activa",
+                    onSuspended = onAccountSuspended,
+                )
+            }
+        }
         item {
             SectionHeader(
                 title = "Denuncias recibidas",
@@ -181,6 +201,10 @@ private fun ReportedProfileCard(
         AuditField("Alias", audit.profile.nickname)
         AuditField("Descripción pública", audit.profile.description)
         AuditField("Miembro desde", audit.profile.createdAt?.take(10))
+        AuditField(
+            "Estado de la cuenta",
+            if (audit.sanctions.any { it.sanctionType == "Suspensión de cuenta" && it.status == "Activa" }) "Suspendida" else "Activa",
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Reporte investigado #${report.id.takeLast(8)}", style = MaterialTheme.typography.labelMedium, color = UserAuditBrown)
             Text(

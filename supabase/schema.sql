@@ -145,6 +145,26 @@ CREATE TABLE moderation_sanctions (
 );
 CREATE INDEX moderation_sanctions_user_created_idx ON moderation_sanctions (user_id, created_at DESC);
 
+-- Apelaciones presentadas por usuarios con la cuenta suspendida.
+CREATE TABLE user_appeals (
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    user_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+    reason TEXT NOT NULL CONSTRAINT user_appeals_reason_length CHECK (char_length(btrim(reason)) BETWEEN 10 AND 2000),
+    status TEXT NOT NULL DEFAULT 'Pendiente' CHECK (status IN ('Pendiente', 'En revisión', 'Aceptada', 'Rechazada')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    reviewed_at TIMESTAMP WITH TIME ZONE,
+    reviewer_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    response TEXT
+);
+CREATE INDEX user_appeals_user_created_idx ON user_appeals (user_id, created_at DESC);
+
+-- Registro interno de cuentas suspendidas; no se expone en el perfil público.
+CREATE TABLE account_suspensions (
+    user_id UUID PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    source_report_id UUID REFERENCES moderation_reports(id) ON DELETE SET NULL,
+    suspended_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- Avisos personales de la aplicación, incluido el avance de reportes de moderación.
 CREATE TABLE user_notifications (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -195,6 +215,9 @@ ALTER TABLE moderation_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_sanctions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE moderation_audit_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_appeals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE account_suspensions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.account_suspensions FROM anon, authenticated;
 ALTER TABLE profile_private ENABLE ROW LEVEL SECURITY;
 ALTER TABLE login_attempts ENABLE ROW LEVEL SECURITY; -- sin políticas: solo service role
 
@@ -202,6 +225,39 @@ ALTER TABLE login_attempts ENABLE ROW LEVEL SECURITY; -- sin políticas: solo se
 CREATE POLICY "Public profiles viewable" ON profiles FOR SELECT USING (true);
 -- (Sin política de INSERT: los perfiles solo los crea el trigger handle_new_user)
 CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = id);
+
+CREATE POLICY "Moderators read user appeals" ON user_appeals FOR SELECT TO authenticated
+    USING (EXISTS (SELECT 1 FROM profiles p WHERE p.id = auth.uid() AND p.role = 'moderator'));
+
+CREATE OR REPLACE FUNCTION public.is_active_account()
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles p
+         WHERE p.id = auth.uid()
+           AND NOT EXISTS (SELECT 1 FROM public.account_suspensions s WHERE s.user_id = p.id)
+    );
+$$;
+REVOKE ALL ON FUNCTION public.is_active_account() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_active_account() TO authenticated;
+
+DO $$
+DECLARE v_table TEXT;
+BEGIN
+    FOREACH v_table IN ARRAY ARRAY[
+        'profiles', 'profile_private', 'missions', 'applications',
+        'mission_checklist_items', 'mission_pauses', 'mission_logbooks',
+        'publisher_ratings', 'moderation_reports', 'moderation_sanctions',
+        'user_notifications', 'moderation_audit_log'
+    ] LOOP
+        EXECUTE format('CREATE POLICY %I ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING (public.is_active_account()) WITH CHECK (public.is_active_account())', 'active_account_required_' || v_table, v_table);
+    END LOOP;
+END;
+$$;
 
 -- Datos privados: el dueño solo lee su propia fila
 CREATE POLICY "Owner can read own private data" ON profile_private FOR SELECT TO authenticated USING (auth.uid() = id);
@@ -328,6 +384,8 @@ REVOKE ALL ON public.moderation_sanctions FROM anon, authenticated;
 GRANT SELECT ON public.moderation_sanctions TO authenticated;
 REVOKE ALL ON public.moderation_audit_log FROM anon, authenticated;
 GRANT SELECT ON public.moderation_audit_log TO authenticated;
+REVOKE ALL ON public.user_appeals FROM anon, authenticated;
+GRANT SELECT ON public.user_appeals TO authenticated;
 REVOKE ALL ON public.user_notifications FROM anon, authenticated;
 GRANT SELECT ON public.user_notifications TO authenticated;
 GRANT UPDATE (read_at) ON public.user_notifications TO authenticated;
@@ -343,7 +401,7 @@ DECLARE
     v_role TEXT;
 BEGIN
     SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
-    IF v_role IS DISTINCT FROM 'moderator' THEN
+    IF v_role IS DISTINCT FROM 'moderator' OR NOT public.is_active_account() THEN
         RAISE EXCEPTION 'Solo un moderador puede actualizar reportes.' USING ERRCODE = '42501';
     END IF;
 
@@ -383,7 +441,7 @@ DECLARE
     v_hidden BOOLEAN;
 BEGIN
     SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
-    IF v_role IS DISTINCT FROM 'moderator' THEN
+    IF v_role IS DISTINCT FROM 'moderator' OR NOT public.is_active_account() THEN
         RAISE EXCEPTION 'Solo un moderador puede ocultar misiones reportadas.' USING ERRCODE = '42501';
     END IF;
 
@@ -430,7 +488,7 @@ DECLARE
     v_reason TEXT := btrim(coalesce(p_reason, ''));
 BEGIN
     SELECT role INTO v_role FROM public.profiles WHERE id = auth.uid();
-    IF v_role IS DISTINCT FROM 'moderator' THEN
+    IF v_role IS DISTINCT FROM 'moderator' OR NOT public.is_active_account() THEN
         RAISE EXCEPTION 'Solo un moderador puede suspender misiones reportadas.' USING ERRCODE = '42501';
     END IF;
     IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
@@ -603,3 +661,95 @@ create policy "avatars_update_own_folder" on storage.objects
   for update to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+CREATE POLICY "active_account_required_storage" ON storage.objects
+    AS RESTRICTIVE FOR ALL TO authenticated
+    USING (public.is_active_account())
+    WITH CHECK (public.is_active_account());
+
+CREATE OR REPLACE FUNCTION public.get_my_account_status()
+RETURNS TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM public.account_suspensions WHERE user_id = auth.uid()
+    ) THEN 'Suspendida' ELSE 'Activa' END;
+$$;
+REVOKE ALL ON FUNCTION public.get_my_account_status() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_my_account_status() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.submit_account_appeal(p_reason TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_reason TEXT := btrim(coalesce(p_reason, ''));
+BEGIN
+    IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Debes iniciar sesión para apelar.' USING ERRCODE = '42501'; END IF;
+    IF char_length(v_reason) NOT BETWEEN 10 AND 2000 THEN
+        RAISE EXCEPTION 'La apelación debe contener entre 10 y 2.000 caracteres.' USING ERRCODE = '22023';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.account_suspensions WHERE user_id = auth.uid()) THEN
+        RAISE EXCEPTION 'Solo una cuenta suspendida puede presentar esta apelación.' USING ERRCODE = '42501';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.user_appeals WHERE user_id = auth.uid() AND status IN ('Pendiente', 'En revisión')) THEN
+        RAISE EXCEPTION 'Ya existe una apelación pendiente de revisión.' USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO public.user_appeals (user_id, reason) VALUES (auth.uid(), v_reason);
+    RETURN TRUE;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.submit_account_appeal(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.submit_account_appeal(TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.suspend_reported_user(p_report_id UUID, p_reason TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_role TEXT;
+    v_target_id TEXT;
+    v_report_status TEXT;
+    v_moderator_id UUID := auth.uid();
+    v_user_id UUID;
+    v_reason TEXT := btrim(coalesce(p_reason, ''));
+BEGIN
+    SELECT role INTO v_role FROM public.profiles WHERE id = v_moderator_id;
+    IF v_role IS DISTINCT FROM 'moderator' OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Solo un moderador activo puede suspender cuentas.' USING ERRCODE = '42501';
+    END IF;
+    IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
+        RAISE EXCEPTION 'El motivo debe contener entre 1 y 500 caracteres.' USING ERRCODE = '22023';
+    END IF;
+    SELECT target_id, status INTO v_target_id, v_report_status
+      FROM public.moderation_reports
+     WHERE id = p_report_id AND target_type = 'Usuario'
+     FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'No se encontró un reporte de usuario válido.' USING ERRCODE = 'P0002'; END IF;
+    IF v_report_status NOT IN ('Pendiente', 'En revisión') THEN
+        RAISE EXCEPTION 'Solo se pueden sancionar reportes activos.' USING ERRCODE = '22023';
+    END IF;
+    IF v_target_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        RAISE EXCEPTION 'El reporte no contiene un identificador de usuario válido.' USING ERRCODE = '22023';
+    END IF;
+    v_user_id := v_target_id::UUID;
+    PERFORM 1 FROM public.profiles WHERE id = v_user_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'No se encontró el usuario denunciado.' USING ERRCODE = 'P0002'; END IF;
+    IF EXISTS (SELECT 1 FROM public.account_suspensions WHERE user_id = v_user_id) THEN RAISE EXCEPTION 'La cuenta ya está suspendida.' USING ERRCODE = '22023'; END IF;
+
+    INSERT INTO public.account_suspensions (user_id, source_report_id) VALUES (v_user_id, p_report_id);
+    INSERT INTO public.moderation_sanctions (user_id, moderator_id, source_report_id, sanction_type, reason, status)
+    VALUES (v_user_id, v_moderator_id, p_report_id, 'Suspensión de cuenta', v_reason, 'Activa');
+    UPDATE public.moderation_reports SET status = 'Resuelto' WHERE id = p_report_id;
+    RETURN TRUE;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.suspend_reported_user(UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.suspend_reported_user(UUID, TEXT) TO authenticated;
