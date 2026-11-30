@@ -7,3 +7,11 @@
 - [x] 4. ktlint, detekt, pruebas y build
 - [x] 5. Aplicar la migración en Supabase (líder técnico)
 - [x] 6. Prueba manual con publicador y solucionador
+
+## HU-057
+- [x] 1. Pruebas que fallan
+- [x] 2. Señal de ánimo, botón del solucionador y alerta en el panel
+- [x] 3. Migración y `schema.sql`
+- [x] 4. ktlint, detekt, pruebas y build
+- [x] 5. Aplicar la migración en Supabase
+- [ ] 6. Prueba manual

@@ -375,3 +375,31 @@ create policy "avatars_update_own_folder" on storage.objects
   for update to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Estado de ánimo de los solucionadores en misiones en ejecución (HU-057)
+-- Llave primaria propia: evita que PostgREST infiera una relación muchos a muchos entre missions y profiles.
+CREATE TABLE mission_moods (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
+    solver_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
+    is_satisfied BOOLEAN DEFAULT true NOT NULL,
+    CONSTRAINT mission_moods_one_per_solver UNIQUE (mission_id, solver_id)
+);
+ALTER TABLE mission_moods ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Publishers read mission moods" ON mission_moods FOR SELECT TO authenticated
+    USING (auth.uid() IN (SELECT publisher_id FROM missions WHERE id = mission_id));
+CREATE POLICY "Solvers read own mood" ON mission_moods FOR SELECT TO authenticated
+    USING (auth.uid() = solver_id);
+CREATE POLICY "Accepted solvers report mood" ON mission_moods FOR INSERT TO authenticated
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM applications a JOIN missions m ON m.id = a.mission_id
+         WHERE a.mission_id = mission_moods.mission_id AND a.solver_id = auth.uid()
+           AND a.status = 'Aceptado' AND m.status = 'En progreso'));
+CREATE POLICY "Accepted solvers update mood" ON mission_moods FOR UPDATE TO authenticated
+    USING (auth.uid() = solver_id)
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM applications a JOIN missions m ON m.id = a.mission_id
+         WHERE a.mission_id = mission_moods.mission_id AND a.solver_id = auth.uid()
+           AND a.status = 'Aceptado' AND m.status = 'En progreso'));
+GRANT SELECT, INSERT ON public.mission_moods TO authenticated;
+GRANT UPDATE (is_satisfied) ON public.mission_moods TO authenticated;

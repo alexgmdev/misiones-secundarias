@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.domain.model.dissatisfiedNames
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
@@ -69,20 +70,24 @@ fun LiveMissionPanelScreen(
     viewModel: LivePanelViewModel = koinViewModel(),
     checklistViewModel: ChecklistViewModel = koinViewModel(),
     pausesViewModel: PausesViewModel = koinViewModel(),
+    moodAlertsViewModel: MoodAlertsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val checklistState by checklistViewModel.uiState.collectAsState()
     val pausesState by pausesViewModel.uiState.collectAsState()
+    val moods by moodAlertsViewModel.moods.collectAsState()
 
     LaunchedEffect(missionId) {
         viewModel.load(missionId)
         checklistViewModel.load(missionId)
         pausesViewModel.load(missionId)
+        moodAlertsViewModel.load(missionId)
         while (true) {
             delay(REFRESH_INTERVAL_MILLIS)
             viewModel.refresh(missionId)
             checklistViewModel.refresh(missionId)
             pausesViewModel.load(missionId)
+            moodAlertsViewModel.load(missionId)
         }
     }
 
@@ -156,6 +161,12 @@ fun LiveMissionPanelScreen(
                         modifier = Modifier.fillMaxWidth().height(ARENA_HEIGHT),
                     )
                 }
+            }
+
+            val alertNames = dissatisfiedNames(moods, uiState.participants)
+            if (alertNames.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                MoodAlertsSection(alertNames)
             }
 
             Spacer(modifier = Modifier.height(16.dp))

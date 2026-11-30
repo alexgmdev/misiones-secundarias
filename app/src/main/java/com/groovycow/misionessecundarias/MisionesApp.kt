@@ -2,6 +2,7 @@ package com.groovycow.misionessecundarias
 
 import android.app.Application
 import com.groovycow.misionessecundarias.di.authModule
+import com.groovycow.misionessecundarias.di.liveSignalsModule
 import com.groovycow.misionessecundarias.di.profileModule
 import com.groovycow.misionessecundarias.di.repositoryModule
 import com.groovycow.misionessecundarias.di.supabaseModule
@@ -15,7 +16,7 @@ class MisionesApp : Application() {
         MapLibre.getInstance(this)
         startKoin {
             androidContext(this@MisionesApp)
-            modules(supabaseModule, repositoryModule, authModule, profileModule)
+            modules(supabaseModule, repositoryModule, authModule, profileModule, liveSignalsModule)
         }
     }
 }
