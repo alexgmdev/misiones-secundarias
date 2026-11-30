@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
+import com.groovycow.misionessecundarias.ui.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +41,8 @@ class MissionViewModel(
                     _uiState.value = MissionUiState(isLoading = false, missions = missions)
                 },
                 onFailure = { exception ->
-                    _uiState.value = MissionUiState(isLoading = false, error = exception.message)
+                    val message = exception.userMessage("No fue posible cargar las misiones. Intenta de nuevo.")
+                    _uiState.value = MissionUiState(isLoading = false, error = message)
                 },
             )
         }

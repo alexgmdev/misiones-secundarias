@@ -6,10 +6,13 @@ import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.MissionLogbook
 import com.groovycow.misionessecundarias.domain.model.MissionValidationException
+import com.groovycow.misionessecundarias.domain.usecase.LoadParticipantReflectionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -23,14 +26,39 @@ data class LogbookUiState(
     val savedLogbook: MissionLogbook? = null,
     /** Error de validación o servidor. */
     val error: MissionError? = null,
+    val isLoadingParticipantReflection: Boolean = true,
+    val isParticipationVerified: Boolean = false,
+    val hasParticipantLoadError: Boolean = false,
 )
 
 /** Maneja la edición y guardado de la bitácora de vivencia de la misión. */
 class MissionLogbookViewModel(
     private val saveMissionLogbookUseCase: SaveMissionLogbookUseCase,
+    private val loadParticipantReflectionUseCase: LoadParticipantReflectionUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(LogbookUiState())
     val uiState: StateFlow<LogbookUiState> = _uiState.asStateFlow()
+
+    /** Recupera la acreditación y la reflexión propia sin volver a pedir el código. */
+    suspend fun loadParticipantReflection(missionId: String) {
+        _uiState.value = LogbookUiState()
+
+        try {
+            val reflection = loadParticipantReflectionUseCase(missionId)
+            _uiState.update {
+                it.copy(
+                    isLoadingParticipantReflection = false,
+                    isParticipationVerified = reflection.isVerified,
+                    hasParticipantLoadError = reflection.hasEntryLoadError,
+                    savedLogbook = reflection.entry,
+                )
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            _uiState.update { it.copy(isLoadingParticipantReflection = false, hasParticipantLoadError = true) }
+        }
+    }
 
     /** Actualiza el relato redactado en el campo de texto. */
     fun onEntryChanged(newEntry: String) {

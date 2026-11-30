@@ -97,10 +97,10 @@ CREATE TABLE mission_checklist_items (
 );
 CREATE INDEX mission_checklist_items_mission_idx ON mission_checklist_items (mission_id, created_at);
 
--- Pausas de la misión en ejecución (HU-054/055): las activa el publicador y las ven los aceptados
+-- Pausas de la misión en ejecución (HU-054 a HU-056): las activa el publicador y las ven los aceptados
 CREATE TABLE mission_pauses (
     mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('socializacion', 'hidratacion', 'pausa_breve')),
+    kind TEXT NOT NULL CHECK (kind IN ('socializacion', 'hidratacion', 'respiracion', 'pausa_breve')),
     is_active BOOLEAN DEFAULT false NOT NULL,
     PRIMARY KEY (mission_id, kind)
 );

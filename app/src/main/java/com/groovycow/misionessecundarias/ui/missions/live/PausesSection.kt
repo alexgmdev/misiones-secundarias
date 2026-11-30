@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.PauseKind
 
 /**
- * Apartado de pausas del publicador (HU-054 y HU-055): una casilla por pausa.
+ * Apartado de pausas del publicador (HU-054 a HU-056): una casilla por pausa.
  *
  * Al marcar una, los postulantes aceptados ven que la misión está en pausa.
  */

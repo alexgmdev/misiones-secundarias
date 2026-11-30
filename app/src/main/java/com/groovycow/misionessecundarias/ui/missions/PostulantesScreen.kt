@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Person
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,6 +58,7 @@ import coil.compose.AsyncImage
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.ui.missions.live.GenerateCodeViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.StartMissionViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.time.OffsetDateTime
@@ -78,6 +81,12 @@ fun PostulantesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val startState by startViewModel.uiState.collectAsState()
+    val strikeState by viewModel.strikeState.collectAsState()
+    var strikeReload by remember(missionId) { mutableIntStateOf(0) }
+
+    LaunchedEffect(missionId, isMissionCompleted, strikeReload) {
+        if (isMissionCompleted) viewModel.loadStrikeCandidates(missionId)
+    }
 
     var pendingDecision by remember {
         mutableStateOf<Pair<MissionApplicant, ApplicationDecision>?>(null)
@@ -129,6 +138,31 @@ fun PostulantesScreen(
             isStarting = startState.isStarting,
             onStart = { startViewModel.start(missionId) },
             onOpenLivePanel = onOpenLivePanel,
+            completedMissionContent = {
+                CompletedMissionCode(missionId)
+                if (strikeState.missionId == missionId) {
+                    if (strikeState.isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    }
+                    if (strikeState.hasLoadError) {
+                        Text("No pudimos consultar las llegadas para asignar strikes.")
+                        TextButton(onClick = { strikeReload++ }) { Text("Reintentar consulta") }
+                    }
+                }
+            },
+            acceptedApplicantContent = { applicant ->
+                if (isMissionCompleted && strikeState.missionId == missionId) {
+                    strikeState.candidates[applicant.id]?.let { candidate ->
+                        ApplicantStrikeAction(
+                            candidate = candidate,
+                            participantName = applicant.profile.fullName,
+                            state = strikeState,
+                            onAssign = { reason -> viewModel.assignStrike(missionId, applicant.id, reason) },
+                            onDismissError = viewModel::dismissStrikeError,
+                        )
+                    }
+                }
+            },
             isLoading = uiState.isLoading,
             error = uiState.error,
             applicants = uiState.applicants,
@@ -175,6 +209,7 @@ private fun ApplicantsScreenContent(
     isStarting: Boolean,
     onStart: () -> Unit,
     onOpenLivePanel: () -> Unit,
+    completedMissionContent: @Composable () -> Unit,
     isLoading: Boolean,
     error: String?,
     applicants: List<MissionApplicant>,
@@ -182,6 +217,7 @@ private fun ApplicantsScreenContent(
     onAccept: (MissionApplicant) -> Unit,
     onReject: (MissionApplicant) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
+    acceptedApplicantContent: @Composable (MissionApplicant) -> Unit,
 ) {
     Column(
         modifier =
@@ -214,6 +250,8 @@ private fun ApplicantsScreenContent(
             onOpenLivePanel = onOpenLivePanel,
         )
 
+        if (isMissionCompleted) completedMissionContent()
+
         Spacer(modifier = Modifier.height(14.dp))
 
         ApplicantsListContent(
@@ -224,6 +262,7 @@ private fun ApplicantsScreenContent(
             onAccept = onAccept,
             onReject = onReject,
             onOpenPublicProfile = onOpenPublicProfile,
+            acceptedApplicantContent = acceptedApplicantContent,
         )
     }
 }
@@ -237,6 +276,7 @@ private fun ApplicantsListContent(
     onAccept: (MissionApplicant) -> Unit,
     onReject: (MissionApplicant) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
+    acceptedApplicantContent: @Composable (MissionApplicant) -> Unit,
 ) {
     when {
         isLoading -> {
@@ -271,6 +311,7 @@ private fun ApplicantsListContent(
                 onAccept = onAccept,
                 onReject = onReject,
                 onOpenPublicProfile = onOpenPublicProfile,
+                acceptedApplicantContent = acceptedApplicantContent,
             )
         }
     }
@@ -283,6 +324,7 @@ private fun ApplicantsLazyList(
     onAccept: (MissionApplicant) -> Unit,
     onReject: (MissionApplicant) -> Unit,
     onOpenPublicProfile: (String) -> Unit,
+    acceptedApplicantContent: @Composable (MissionApplicant) -> Unit,
 ) {
     val acceptedApplicants =
         applicants.filter {
@@ -321,6 +363,7 @@ private fun ApplicantsLazyList(
                     isUpdating = false,
                     onAccept = {},
                     onReject = {},
+                    strikeContent = { acceptedApplicantContent(applicant) },
                     onOpenProfile = {
                         onOpenPublicProfile(applicant.solverId)
                     },
@@ -465,6 +508,43 @@ private fun ActionMessageDialog(
 }
 
 @Composable
+private fun CompletedMissionCode(
+    missionId: String,
+    viewModel: GenerateCodeViewModel = koinViewModel(key = "completed-code:$missionId"),
+) {
+    val state by viewModel.uiState.collectAsState()
+    var isOpen by remember(missionId) { mutableStateOf(false) }
+
+    OutlinedButton(
+        onClick = {
+            isOpen = true
+            viewModel.generateCode(missionId)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Mostrar código de cierre")
+    }
+
+    if (isOpen) {
+        AlertDialog(
+            onDismissRequest = { isOpen = false },
+            title = { Text("Código de verificación") },
+            text = {
+                val code = state.verificationCode
+                when {
+                    code != null -> SelectionContainer { Text(code) }
+                    state.isGenerating -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    else -> Text(state.error?.toMessage() ?: "No se pudo recuperar el código.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { isOpen = false }) { Text("Cerrar") }
+            },
+        )
+    }
+}
+
+@Composable
 private fun LiveActionButton(
     isMissionInProgress: Boolean,
     isMissionCompleted: Boolean,
@@ -555,6 +635,7 @@ private fun ApplicantCard(
     onAccept: () -> Unit,
     onReject: () -> Unit,
     onOpenProfile: () -> Unit,
+    strikeContent: @Composable () -> Unit = {},
 ) {
     val accent =
         when (applicant.status) {
@@ -606,6 +687,8 @@ private fun ApplicantCard(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
             )
+
+            strikeContent()
 
             if (applicant.status == "Postulado") {
                 ApplicantDecisionButtons(
