@@ -43,3 +43,11 @@
 - [x] 4. ktlint, detekt, pruebas y build
 - [ ] 5. Aplicar la migración en Supabase
 - [ ] 6. Prueba manual
+
+## HU-062
+- [x] 1. Pruebas que fallan
+- [x] 2. Botón de rendición, confirmación y estado de la votación
+- [x] 3. Migración y `schema.sql`
+- [x] 4. ktlint, detekt, pruebas y build
+- [ ] 5. Aplicar la migración en Supabase
+- [ ] 6. Prueba manual

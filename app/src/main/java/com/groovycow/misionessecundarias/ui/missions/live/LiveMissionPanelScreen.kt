@@ -71,12 +71,14 @@ fun LiveMissionPanelScreen(
     pausesViewModel: PausesViewModel = koinViewModel(),
     moodAlertsViewModel: MoodAlertsViewModel = koinViewModel(),
     signalsViewModel: ProgressSignalsViewModel = koinViewModel(),
+    surrenderViewModel: SurrenderViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val checklistState by checklistViewModel.uiState.collectAsState()
     val pausesState by pausesViewModel.uiState.collectAsState()
     val moods by moodAlertsViewModel.moods.collectAsState()
     val signals by signalsViewModel.signals.collectAsState()
+    val surrenderState by surrenderViewModel.uiState.collectAsState()
 
     LaunchedEffect(missionId) {
         viewModel.load(missionId)
@@ -84,6 +86,7 @@ fun LiveMissionPanelScreen(
         pausesViewModel.load(missionId)
         moodAlertsViewModel.load(missionId)
         signalsViewModel.load(missionId)
+        surrenderViewModel.load(missionId)
         while (true) {
             delay(REFRESH_INTERVAL_MILLIS)
             viewModel.refresh(missionId)
@@ -91,6 +94,7 @@ fun LiveMissionPanelScreen(
             pausesViewModel.load(missionId)
             moodAlertsViewModel.load(missionId)
             signalsViewModel.load(missionId)
+            surrenderViewModel.load(missionId)
         }
     }
 
@@ -187,6 +191,12 @@ fun LiveMissionPanelScreen(
                 progressPercent = checklistState.progressPercent,
                 participants = uiState.participants,
                 onMissionCompleted = onMissionCompleted,
+            )
+            SurrenderSection(
+                state = surrenderState,
+                progressPercent = checklistState.progressPercent,
+                solvers = uiState.participants.size,
+                onRequest = { surrenderViewModel.request(missionId) },
             )
             Spacer(modifier = Modifier.height(24.dp))
         }
