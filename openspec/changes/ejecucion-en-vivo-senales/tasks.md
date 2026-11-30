@@ -15,3 +15,9 @@
 - [x] 4. ktlint, detekt, pruebas y build
 - [x] 5. Aplicar la migración en Supabase
 - [ ] 6. Prueba manual
+
+## HU-052
+- [x] 1. Pruebas que fallan
+- [x] 2. Cálculo y barra de ánimo
+- [x] 3. ktlint, detekt, pruebas y build
+- [x] 4. Prueba manual

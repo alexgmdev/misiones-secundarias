@@ -65,17 +65,27 @@ class SolverMoodViewModel(
     }
 }
 
-/** Ánimos que recibe el publicador en el panel en vivo (HU-057). */
+/** Ánimos que recibe el publicador en el panel en vivo (HU-052 y HU-057). */
 class MoodAlertsViewModel(
     private val getMissionMoods: GetMissionMoodsUseCase,
 ) : ViewModel() {
-    private val _moods = MutableStateFlow(emptyList<SolverMood>())
-    val moods: StateFlow<List<SolverMood>> = _moods.asStateFlow()
+    private val _moods = MutableStateFlow<List<SolverMood>?>(null)
 
-    /** Actualiza los ánimos; si la consulta falla, conserva los que ya se mostraban. */
+    /** Ánimos de la misión visible, o null mientras no se hayan podido consultar. */
+    val moods: StateFlow<List<SolverMood>?> = _moods.asStateFlow()
+
+    private var loadedMissionId: String? = null
+
+    /** Actualiza los ánimos; si la consulta falla, conserva los que ya se mostraban de la misma misión. */
     fun load(missionId: String) {
+        if (missionId != loadedMissionId) {
+            loadedMissionId = missionId
+            _moods.value = null
+        }
         viewModelScope.launch {
-            getMissionMoods(missionId).onSuccess { _moods.value = it }
+            getMissionMoods(missionId).onSuccess {
+                if (missionId == loadedMissionId) _moods.value = it
+            }
         }
     }
 }

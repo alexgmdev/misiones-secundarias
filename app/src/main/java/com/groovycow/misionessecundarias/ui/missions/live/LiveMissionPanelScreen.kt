@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
-import com.groovycow.misionessecundarias.domain.model.dissatisfiedNames
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
@@ -163,11 +162,7 @@ fun LiveMissionPanelScreen(
                 }
             }
 
-            val alertNames = dissatisfiedNames(moods, uiState.participants)
-            if (alertNames.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                MoodAlertsSection(alertNames)
-            }
+            MoodSection(moods, uiState.participants)
 
             Spacer(modifier = Modifier.height(16.dp))
             PausesSection(

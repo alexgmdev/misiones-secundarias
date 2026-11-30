@@ -4,12 +4,14 @@ import com.groovycow.misionessecundarias.domain.model.ApplicantProfile
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.SolverMood
 import com.groovycow.misionessecundarias.domain.model.dissatisfiedNames
+import com.groovycow.misionessecundarias.domain.model.moodPercent
 import com.groovycow.misionessecundarias.domain.repository.MoodRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,6 +43,38 @@ class MoodUseCasesTest {
             )
 
         assertEquals(listOf("ana", "Nombre s3"), dissatisfiedNames(moods, participants))
+    }
+
+    @Test
+    fun percentCountsSatisfiedParticipants() {
+        val participants = listOf(participant("s1", "ana"), participant("s2", "luis"), participant("s3", null))
+        val moods = listOf(SolverMood("s1", isSatisfied = false), SolverMood("s2", isSatisfied = true))
+
+        assertEquals(67, moodPercent(moods, participants))
+    }
+
+    @Test
+    fun percentIsFullWhenNobodyHasAnswered() {
+        assertEquals(100, moodPercent(emptyList(), listOf(participant("s1", "ana"))))
+    }
+
+    @Test
+    fun percentIsZeroWhenEveryoneIsDissatisfied() {
+        val moods = listOf(SolverMood("s1", isSatisfied = false))
+
+        assertEquals(0, moodPercent(moods, listOf(participant("s1", "ana"))))
+    }
+
+    @Test
+    fun percentIgnoresMoodsOfPeopleWhoNoLongerParticipate() {
+        val moods = listOf(SolverMood("fuera", isSatisfied = false))
+
+        assertEquals(100, moodPercent(moods, listOf(participant("s1", "ana"))))
+    }
+
+    @Test
+    fun thereIsNoPercentWithoutParticipants() {
+        assertNull(moodPercent(emptyList(), emptyList()))
     }
 
     @Test

@@ -76,4 +76,26 @@ class MoodViewModelsTest {
 
         assertEquals(moods, viewModel.moods.value)
     }
+
+    @Test
+    fun moodsAreUnknownUntilTheyAreLoaded() {
+        coEvery { repository.getMoods("m1") } throws IllegalStateException("sin red")
+        val viewModel = MoodAlertsViewModel(GetMissionMoodsUseCase(repository))
+
+        viewModel.load("m1")
+
+        assertNull(viewModel.moods.value)
+    }
+
+    @Test
+    fun changingMissionDiscardsThePreviousMoods() {
+        coEvery { repository.getMoods("m1") } returns listOf(SolverMood("s1", isSatisfied = false))
+        coEvery { repository.getMoods("m2") } throws IllegalStateException("sin red")
+        val viewModel = MoodAlertsViewModel(GetMissionMoodsUseCase(repository))
+
+        viewModel.load("m1")
+        viewModel.load("m2")
+
+        assertNull(viewModel.moods.value)
+    }
 }
