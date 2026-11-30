@@ -10,6 +10,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,6 +81,6 @@ class ProgressSignalViewModelsTest {
         viewModel.load("m1")
         viewModel.load("m2")
 
-        assertTrue(viewModel.signals.value.isEmpty())
+        assertNull(viewModel.signals.value)
     }
 }

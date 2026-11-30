@@ -167,7 +167,7 @@ fun LiveMissionPanelScreen(
             }
 
             MoodSection(moods, uiState.participants)
-            ProgressSignalsSection(signals, uiState.participants)
+            ParticipantAlertsSection(missionId, signals, moods, uiState.participants)
 
             Spacer(modifier = Modifier.height(16.dp))
             PausesSection(

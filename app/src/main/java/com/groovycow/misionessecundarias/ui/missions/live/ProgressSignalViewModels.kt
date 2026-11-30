@@ -61,8 +61,10 @@ class SendSignalViewModel(
 class ProgressSignalsViewModel(
     private val getSignals: GetProgressSignalsUseCase,
 ) : ViewModel() {
-    private val _signals = MutableStateFlow(emptyList<ProgressSignal>())
-    val signals: StateFlow<List<ProgressSignal>> = _signals.asStateFlow()
+    private val _signals = MutableStateFlow<List<ProgressSignal>?>(null)
+
+    /** Señales de la misión visible, o null mientras no se hayan podido consultar. */
+    val signals: StateFlow<List<ProgressSignal>?> = _signals.asStateFlow()
 
     private var loadedMissionId: String? = null
 
@@ -70,7 +72,7 @@ class ProgressSignalsViewModel(
     fun load(missionId: String) {
         if (missionId != loadedMissionId) {
             loadedMissionId = missionId
-            _signals.value = emptyList()
+            _signals.value = null
         }
         viewModelScope.launch {
             getSignals(missionId).onSuccess {

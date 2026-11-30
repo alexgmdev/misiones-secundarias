@@ -19,7 +19,7 @@ class MoodRepositoryImpl(
             supabase.from(TABLE)
                 .select { filter { eq("mission_id", missionId) } }
                 .decodeList<MoodRow>()
-                .map { SolverMood(it.solverId, it.isSatisfied) }
+                .map { SolverMood(it.solverId, it.isSatisfied, it.updatedAt) }
         }
 
     override suspend fun getMyMood(missionId: String): Boolean? =
@@ -54,7 +54,7 @@ class MoodRepositoryImpl(
                 }
                 .decodeList<MoodRow>()
         if (updated.isEmpty()) {
-            supabase.from(TABLE).insert(MoodRow(missionId, solverId, isSatisfied))
+            supabase.from(TABLE).insert(NewMoodRow(missionId, solverId, isSatisfied))
         }
         Unit
     }
@@ -63,6 +63,14 @@ class MoodRepositoryImpl(
 
     @Serializable
     private data class MoodRow(
+        @SerialName("solver_id") val solverId: String,
+        @SerialName("is_satisfied") val isSatisfied: Boolean,
+        @SerialName("updated_at") val updatedAt: String? = null,
+    )
+
+    /** La hora (`updated_at`) la fija la base de datos. */
+    @Serializable
+    private data class NewMoodRow(
         @SerialName("mission_id") val missionId: String,
         @SerialName("solver_id") val solverId: String,
         @SerialName("is_satisfied") val isSatisfied: Boolean,

@@ -423,3 +423,20 @@ CREATE POLICY "Accepted solvers send progress signals" ON mission_progress_signa
            AND a.status = 'Aceptado' AND m.status = 'En progreso'));
 GRANT SELECT ON public.mission_progress_signals TO authenticated;
 GRANT INSERT (mission_id, solver_id, kind) ON public.mission_progress_signals TO authenticated;
+
+-- Hora del último cambio de ánimo, para las alertas del panel (HU-061)
+ALTER TABLE public.mission_moods
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL;
+
+-- La hora la fija siempre la base de datos, aunque el cliente envíe otra.
+CREATE OR REPLACE FUNCTION public.touch_mission_mood()
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $function$
+BEGIN
+    NEW.updated_at = now();
+    RETURN NEW;
+END
+$function$;
+
+DROP TRIGGER IF EXISTS mission_moods_touch ON public.mission_moods;
+CREATE TRIGGER mission_moods_touch BEFORE INSERT OR UPDATE ON public.mission_moods
+    FOR EACH ROW EXECUTE FUNCTION public.touch_mission_mood();

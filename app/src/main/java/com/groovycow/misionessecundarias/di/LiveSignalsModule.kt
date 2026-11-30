@@ -9,6 +9,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyMoodUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetProgressSignalsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SendProgressSignalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetMyMoodUseCase
+import com.groovycow.misionessecundarias.ui.missions.live.AlertPopupViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.MoodAlertsViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.ProgressSignalsViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.SendSignalViewModel
@@ -30,4 +31,5 @@ val liveSignalsModule =
         factory { SendProgressSignalUseCase(get()) }
         viewModel { SendSignalViewModel(get()) }
         viewModel { ProgressSignalsViewModel(get()) }
+        viewModel { AlertPopupViewModel() }
     }

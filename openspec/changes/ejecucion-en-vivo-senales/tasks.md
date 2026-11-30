@@ -35,3 +35,11 @@
 - [x] 2. Señal de contratiempo, botón del solucionador y aviso destacado en el panel
 - [x] 3. ktlint, detekt, pruebas y build
 - [x] 4. Prueba manual
+
+## HU-061
+- [x] 1. Pruebas que fallan
+- [x] 2. Lista de alertas con hora, nickname y tipo, y aviso emergente
+- [x] 3. Migración y `schema.sql`
+- [x] 4. ktlint, detekt, pruebas y build
+- [ ] 5. Aplicar la migración en Supabase
+- [ ] 6. Prueba manual
