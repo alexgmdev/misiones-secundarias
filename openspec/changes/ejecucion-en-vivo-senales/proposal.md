@@ -2,7 +2,7 @@
 
 ## Alcance
 HU-056, HU-057, HU-052, HU-058, HU-059, HU-061, HU-062 y HU-063, en ese orden.
-Este cambio se especifica historia por historia; por ahora cubre solo HU-056.
+Este cambio se especifica historia por historia; cada historia tiene su especificación en `specs/`.
 
 ## Decisiones
 - La HU-060 quedó reemplazada por el checklist: el progreso sale solo de las tareas cumplidas.

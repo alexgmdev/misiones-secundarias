@@ -417,8 +417,7 @@ private fun AppNavigationDestinationHost(
                     missionId = mission.id,
                     missionTitle = mission.title,
                     onBack = { destination = AppDestination.MissionDetail },
-                    isMissionInProgress = mission.status == "En progreso",
-                    isMissionCompleted = mission.status == "Completada",
+                    missionStatus = mission.status,
                     onOpenLivePanel = { destination = AppDestination.LiveMissionPanel },
                     onMissionStarted = { started ->
                         selectedMission = started
