@@ -37,6 +37,7 @@ import com.groovycow.misionessecundarias.domain.usecase.CompleteMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ConfirmArrivalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCase
+import com.groovycow.misionessecundarias.domain.usecase.DismissModerationReportUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetAdminMetricsUseCase
@@ -99,6 +100,7 @@ import com.groovycow.misionessecundarias.ui.missions.live.StartMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
+import com.groovycow.misionessecundarias.ui.moderation.DismissReportViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportStatusActionViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
@@ -167,6 +169,7 @@ val repositoryModule =
         factory { GetMyAccountStatusUseCase(get()) }
         factory { SubmitAccountAppealUseCase(get()) }
         factory { MarkReportInReviewUseCase(get()) }
+        factory { DismissModerationReportUseCase(get()) }
         factory { SetReportedMissionVisibilityUseCase(get()) }
         factory { SuspendReportedMissionUseCase(get()) }
         factory { GetMyNotificationsUseCase(get()) }
@@ -204,6 +207,9 @@ val repositoryModule =
         viewModel { AdminMenuViewModel(get()) }
         viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { ModerationReportsViewModel(get()) }
+        viewModel { parameters ->
+            DismissReportViewModel(parameters.get<ModerationReport>(), get())
+        }
         viewModel { parameters ->
             ReportedMissionDetailViewModel(parameters.get<ModerationReport>(), get())
         }
