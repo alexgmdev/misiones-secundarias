@@ -30,6 +30,7 @@ class MyApplicationsViewModelPausesTest {
             GetMyApplicationsUseCase(applications),
             CancelApplicationUseCase(applications),
             GetActivePausesUseCase(pauses),
+            mockk(),
         )
 
     @Test

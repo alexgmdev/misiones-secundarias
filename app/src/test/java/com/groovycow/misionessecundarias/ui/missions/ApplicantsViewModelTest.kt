@@ -27,7 +27,7 @@ class ApplicantsViewModelTest {
     fun loadApplicantsExposesTheOrderedList() {
         val expected = listOf(applicant)
         coEvery { getApplicants("mission-1") } returns Result.success(expected)
-        val viewModel = ApplicantsViewModel(getApplicants, updateStatus)
+        val viewModel = ApplicantsViewModel(getApplicants, updateStatus, mockk(), mockk())
 
         viewModel.loadApplicants("mission-1")
 
@@ -91,7 +91,7 @@ class ApplicantsViewModelTest {
 
     private fun loadedViewModel(): ApplicantsViewModel {
         coEvery { getApplicants("mission-1") } returns Result.success(listOf(applicant))
-        return ApplicantsViewModel(getApplicants, updateStatus).also {
+        return ApplicantsViewModel(getApplicants, updateStatus, mockk(), mockk()).also {
             it.loadApplicants("mission-1")
         }
     }

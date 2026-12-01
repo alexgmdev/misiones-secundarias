@@ -1,6 +1,6 @@
 package com.groovycow.misionessecundarias.domain.model
 
-/** Pausas que el publicador puede activar durante la ejecución de una misión (HU-054 y HU-055). */
+/** Pausas que el publicador puede activar durante la ejecución de una misión (HU-054 a HU-056). */
 enum class PauseKind(
     /** Valor guardado en la columna `kind` de `mission_pauses`. */
     val databaseValue: String,
@@ -14,6 +14,9 @@ enum class PauseKind(
 
     /** Pausa para tomar agua. */
     HYDRATION("hidratacion", "Hidratación", "Hidratación"),
+
+    /** Pausa de respiración o estiramiento para el bienestar del grupo. */
+    BREATHING("respiracion", "Pausa de respiración", "Respiración"),
 
     /** Descanso breve del grupo. */
     SHORT_BREAK("pausa_breve", "Pausa breve", "Pausa breve"),

@@ -61,6 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.groovycow.misionessecundarias.domain.model.PublisherReputation
@@ -68,6 +71,7 @@ import com.groovycow.misionessecundarias.domain.util.LocationValidator
 import com.groovycow.misionessecundarias.ui.applications.ApplicationUiState
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
+import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -92,6 +96,7 @@ fun MissionDetailRoute(
     onPublisherClick: () -> Unit = {},
     applicationViewModel: ApplicationViewModel = koinViewModel(),
     reputationViewModel: PublisherReputationViewModel = koinViewModel(),
+    arrivalConfirmationViewModel: ArrivalConfirmationViewModel = koinViewModel(),
 ) {
     val applicationState by applicationViewModel.uiState.collectAsState()
     val reputationState by reputationViewModel.uiState.collectAsState()
@@ -126,8 +131,85 @@ fun MissionDetailRoute(
         onArrived = { lat, lon -> applicationViewModel.markArrived(missionId, lat, lon) },
         onDismissApplicationMessage = applicationViewModel::dismissMessage,
         applicationState = applicationState,
+        arrivalConfirmationContent = {
+            if (applicationState.isPublisher) {
+                ArrivalConfirmationContent(missionId, arrivalConfirmationViewModel)
+            }
+        },
     )
 }
+
+@Composable
+private fun ArrivalConfirmationContent(
+    missionId: String,
+    viewModel: ArrivalConfirmationViewModel,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state by viewModel.uiState.collectAsState()
+    var dismissedIds by remember(missionId) { mutableStateOf(emptySet<String>()) }
+    var initialRefreshComplete by remember(missionId, lifecycleOwner, viewModel) { mutableStateOf(false) }
+
+    LaunchedEffect(missionId, lifecycleOwner, viewModel) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            initialRefreshComplete = false
+            viewModel.refresh(missionId, reset = true)
+            initialRefreshComplete = true
+            while (true) {
+                delay(ARRIVAL_REFRESH_INTERVAL_MILLIS)
+                viewModel.refresh(missionId)
+            }
+        }
+    }
+
+    if (!initialRefreshComplete || state.missionId != missionId || state.isLoading) {
+        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+        return
+    }
+
+    state.confirmedParticipant?.let { Text("Confirmaste la llegada de $it.") }
+    if (state.hasLoadError) {
+        Text("No pudimos consultar las llegadas. Volveremos a intentarlo.")
+    }
+
+    val request = state.pending.firstOrNull { it.applicationId !in dismissedIds }
+    if (request == null) {
+        if (state.pending.isNotEmpty()) {
+            TextButton(onClick = { dismissedIds = emptySet() }) { Text("Ver llegadas pendientes") }
+        }
+        return
+    }
+
+    val sending = state.confirmingId != null
+    val dismiss = {
+        dismissedIds = dismissedIds + request.applicationId
+        viewModel.dismissConfirmationError()
+    }
+    AlertDialog(
+        onDismissRequest = { if (!sending) dismiss() },
+        title = { Text("Confirmar llegada") },
+        text = {
+            Column {
+                Text("${request.participantName} marcó «Llegué». ¿Puedes confirmar su llegada?")
+                if (state.failedApplicationId == request.applicationId) {
+                    state.confirmationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { viewModel.confirm(missionId, request.applicationId) },
+                enabled = !sending,
+            ) {
+                Text(if (sending) "Confirmando…" else "Confirmar llegada")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss, enabled = !sending) { Text("Ahora no") }
+        },
+    )
+}
+
+private const val ARRIVAL_REFRESH_INTERVAL_MILLIS = 10_000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -154,6 +236,7 @@ fun MissionDetailScreen(
     onArrived: (Double?, Double?) -> Unit = { _, _ -> },
     onDismissApplicationMessage: () -> Unit = {},
     applicationState: ApplicationUiState = ApplicationUiState(),
+    arrivalConfirmationContent: @Composable () -> Unit = {},
 ) {
     val formattedDate = formatMissionDateTime(missionDateTime)
     val context = LocalContext.current
@@ -340,6 +423,7 @@ fun MissionDetailScreen(
                 onValidateArrival = onValidateArrivalClick,
             )
 
+            arrivalConfirmationContent()
             Spacer(modifier = Modifier.height(20.dp))
         }
     }

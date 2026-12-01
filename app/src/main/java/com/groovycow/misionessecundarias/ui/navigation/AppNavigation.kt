@@ -7,6 +7,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,10 +16,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.groovycow.misionessecundarias.domain.model.Mission
+import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
 import com.groovycow.misionessecundarias.ui.admin.AdminPanelScreen
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsScreen
+import com.groovycow.misionessecundarias.ui.auth.AccountAppealScreen
 import com.groovycow.misionessecundarias.ui.auth.SessionViewModel
 import com.groovycow.misionessecundarias.ui.auth.StartDestination
 import com.groovycow.misionessecundarias.ui.auth.WelcomeScreen
@@ -33,6 +39,11 @@ import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
+import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
+import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailScreen
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsScreen
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsUiState
+import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
 import com.groovycow.misionessecundarias.ui.profile.ProfileSummaryViewModel
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
 import com.groovycow.misionessecundarias.ui.profile.publicprofile.PublicProfileSheet
@@ -68,8 +79,14 @@ sealed interface AppDestination {
     /** Transitorio tras iniciar sesión: consulta si el perfil está completo (gate, D10). */
     data object CheckingProfile : AppDestination
 
+    /** Acceso limitado para presentar apelación por suspensión de cuenta. */
+    data object AccountAppeal : AppDestination
+
     /** Menú principal (`menu-principal`). */
     data object MainMenu : AppDestination
+
+    /** Bandeja de notificaciones personales. */
+    data object Notifications : AppDestination
 
     /** Lista de misiones. */
     data object MissionList : AppDestination
@@ -107,6 +124,12 @@ sealed interface AppDestination {
     /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
     data object ModerationReports : AppDestination
 
+    /** Contexto de una misión denunciada para auditoría. */
+    data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
+
+    /** Expediente de un usuario denunciado para auditoría. */
+    data class ReportedUserDetail(val report: ModerationReport) : AppDestination
+
     /**
      * Pantalla de funcionalidad aún no implementada.
      *
@@ -120,20 +143,43 @@ sealed interface AppDestination {
  * (Welcome sin sesión, MainMenu con sesión) y luego enruta entre destinos.
  */
 @Composable
-@Suppress("CyclomaticComplexMethod", "LongMethod")
 fun AppNavigation() {
     val sessionViewModel: SessionViewModel = koinViewModel()
     val startDestination by sessionViewModel.startDestination.collectAsState()
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
+    val isAccountSuspended by sessionViewModel.isAccountSuspended.collectAsState()
     val isSessionResolved by sessionViewModel.isSessionResolved.collectAsState()
-    var selectedMission by remember { mutableStateOf<Mission?>(null) }
-    var detailOrigin by remember { mutableStateOf<AppDestination>(AppDestination.MissionList) }
-    var destination by remember { mutableStateOf<AppDestination?>(null) }
-    var loginNotice by remember { mutableStateOf<String?>(null) }
-    var publicProfileUserId by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val selectedMissionState = remember { mutableStateOf<Mission?>(null) }
+    var selectedMission by selectedMissionState
+    val detailOriginState = remember { mutableStateOf<AppDestination>(AppDestination.MissionList) }
+    var detailOrigin by detailOriginState
+    val destinationState = remember { mutableStateOf<AppDestination?>(null) }
+    var destination by destinationState
+    val loginNoticeState = remember { mutableStateOf<String?>(null) }
+    var loginNotice by loginNoticeState
 
     LaunchedEffect(startDestination) {
         destination = resolveInitialDestination(destination, startDestination)
+    }
+
+    DisposableEffect(lifecycleOwner, isLoggedIn) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME && isLoggedIn) sessionViewModel.refreshAccountAccess()
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(isLoggedIn, isAccountSuspended, destination) {
+        val needsAppeal = isLoggedIn && isAccountSuspended && destination != AppDestination.AccountAppeal
+        val resolvedSuspension = isLoggedIn && !isAccountSuspended && destination == AppDestination.AccountAppeal
+        if (needsAppeal) {
+            destination = AppDestination.AccountAppeal
+        } else if (resolvedSuspension) {
+            destination = AppDestination.CheckingProfile
+        }
     }
 
     SessionRedirectEffect(isSessionResolved, isLoggedIn, destination) { expiredDestination ->
@@ -161,12 +207,47 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.ChangePassword) {
         destination = AppDestination.Settings
     }
+    BackHandler(
+        enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
+    ) {
+        destination = AppDestination.ModerationReports
+    }
     BackHandler(enabled = currentDestination == AppDestination.EditMission) {
         destination = AppDestination.MissionDetail
     }
     BackHandler(enabled = currentDestination == AppDestination.RequestCode) {
         destination = AppDestination.Login
     }
+    BackHandler(enabled = currentDestination == AppDestination.AccountAppeal) { }
+    BackHandler(enabled = currentDestination == AppDestination.Notifications) {
+        destination = AppDestination.MainMenu
+    }
+
+    AppNavigationDestinationHost(
+        currentDestination = currentDestination,
+        sessionViewModel = sessionViewModel,
+        selectedMissionState = selectedMissionState,
+        detailOriginState = detailOriginState,
+        destinationState = destinationState,
+        loginNoticeState = loginNoticeState,
+    )
+}
+
+@Composable
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+private fun AppNavigationDestinationHost(
+    currentDestination: AppDestination,
+    sessionViewModel: SessionViewModel,
+    selectedMissionState: MutableState<Mission?>,
+    detailOriginState: MutableState<AppDestination>,
+    destinationState: MutableState<AppDestination?>,
+    loginNoticeState: MutableState<String?>,
+) {
+    var selectedMission by selectedMissionState
+    var detailOrigin by detailOriginState
+    var destination by destinationState
+    var loginNotice by loginNoticeState
+    var publicProfileUserId by remember { mutableStateOf<String?>(null) }
 
     when (currentDestination) {
         AppDestination.Welcome -> {
@@ -224,14 +305,22 @@ fun AppNavigation() {
 
         AppDestination.CheckingProfile -> {
             LaunchedEffect(Unit) {
-                sessionViewModel.checkProfileGate { isComplete ->
-                    destination = if (isComplete) AppDestination.MainMenu else AppDestination.InitialProfile
+                sessionViewModel.checkAccountAccess { suspended ->
+                    if (suspended) {
+                        destination = AppDestination.AccountAppeal
+                    } else {
+                        sessionViewModel.checkProfileGate { isComplete ->
+                            destination = if (isComplete) AppDestination.MainMenu else AppDestination.InitialProfile
+                        }
+                    }
                 }
             }
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         }
+
+        AppDestination.AccountAppeal -> AccountAppealScreen()
 
         AppDestination.InitialProfile -> {
             InitialProfileScreen(
@@ -255,7 +344,12 @@ fun AppNavigation() {
         }
 
         AppDestination.MainMenu ->
-            MainMenuDestinationScreen { menuDestination -> destination = menuDestination.toAppDestination() }
+            MainMenuDestinationScreen(
+                onNavigate = { menuDestination -> destination = menuDestination.toAppDestination() },
+                onOpenNotifications = { destination = AppDestination.Notifications },
+            )
+
+        AppDestination.Notifications -> NotificationsScreen(onBack = { destination = AppDestination.MainMenu })
 
         AppDestination.MissionList -> {
             MissionListScreen(
@@ -327,8 +421,7 @@ fun AppNavigation() {
                     missionId = mission.id,
                     missionTitle = mission.title,
                     onBack = { destination = AppDestination.MissionDetail },
-                    isMissionInProgress = mission.status == "En progreso",
-                    isMissionCompleted = mission.status == "Completada",
+                    missionStatus = mission.status,
                     onOpenLivePanel = { destination = AppDestination.LiveMissionPanel },
                     onMissionStarted = { started ->
                         selectedMission = started
@@ -391,6 +484,28 @@ fun AppNavigation() {
         AppDestination.ModerationReports -> {
             ModerationReportsScreen(
                 onBack = { destination = AppDestination.MainMenu },
+                onOpenReport = { report ->
+                    destination =
+                        when {
+                            report.targetType.equals("Misión", ignoreCase = true) -> AppDestination.ReportedMissionDetail(report)
+                            report.targetType.equals("Usuario", ignoreCase = true) -> AppDestination.ReportedUserDetail(report)
+                            else -> AppDestination.ModerationReports
+                        }
+                },
+            )
+        }
+
+        is AppDestination.ReportedMissionDetail -> {
+            ReportedMissionDetailScreen(
+                report = currentDestination.report,
+                onBack = { destination = AppDestination.ModerationReports },
+            )
+        }
+
+        is AppDestination.ReportedUserDetail -> {
+            ReportedUserDetailScreen(
+                report = currentDestination.report,
+                onBack = { destination = AppDestination.ModerationReports },
             )
         }
 
@@ -456,18 +571,30 @@ private fun ResetPasswordDestination(
 }
 
 @Composable
-private fun MainMenuDestinationScreen(onNavigate: (MainMenuDestination) -> Unit) {
+private fun MainMenuDestinationScreen(
+    onNavigate: (MainMenuDestination) -> Unit,
+    onOpenNotifications: () -> Unit,
+) {
     val profileSummaryViewModel: ProfileSummaryViewModel = koinViewModel()
     val summary by profileSummaryViewModel.uiState.collectAsState()
     val adminMenuViewModel: AdminMenuViewModel = koinViewModel()
     val canShowAdminPanel by adminMenuViewModel.canShowAdminPanel.collectAsState()
+    val notificationsViewModel: NotificationsViewModel = koinViewModel()
+    val notificationsState by notificationsViewModel.uiState.collectAsState()
     LaunchedEffect(Unit) { profileSummaryViewModel.refresh() }
     LaunchedEffect(adminMenuViewModel) { adminMenuViewModel.refreshAccess() }
+    LaunchedEffect(notificationsViewModel) { notificationsViewModel.load() }
     DisposableEffect(adminMenuViewModel) {
         onDispose(adminMenuViewModel::hideAdminPanelEntry)
     }
     MainMenuScreen(
         onNavigate = onNavigate,
+        onOpenNotifications = onOpenNotifications,
+        unreadNotifications =
+            (notificationsState as? NotificationsUiState.Success)
+                ?.notifications
+                ?.count { it.readAt == null }
+                ?: 0,
         username = summary.nickname,
         showAdminPanel = canShowAdminPanel,
         avatar =
@@ -513,6 +640,7 @@ private fun StartDestination.toAppDestination(): AppDestination? =
         StartDestination.LOGIN -> AppDestination.Welcome
         StartDestination.MAIN_MENU -> AppDestination.MainMenu
         StartDestination.PROFILE_SETUP -> AppDestination.InitialProfile
+        StartDestination.ACCOUNT_APPEAL -> AppDestination.AccountAppeal
     }
 
 /** Traduce una opción del menú principal al destino de navegación correspondiente. */

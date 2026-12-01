@@ -3,6 +3,7 @@ package com.groovycow.misionessecundarias.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.SessionState
+import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.IsProfileCompleteUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ObserveSessionUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,9 @@ enum class StartDestination {
 
     /** Hay sesión pero el perfil está incompleto: ir a "Crea tu perfil" (HU-005). */
     PROFILE_SETUP,
+
+    /** Sesión autenticada pero limitada al flujo de apelación. */
+    ACCOUNT_APPEAL,
 }
 
 /**
@@ -36,10 +40,12 @@ enum class StartDestination {
 class SessionViewModel(
     observeSession: ObserveSessionUseCase,
     private val isProfileComplete: IsProfileCompleteUseCase,
+    private val getMyAccountStatus: GetMyAccountStatusUseCase,
 ) : ViewModel() {
     private val _startDestination = MutableStateFlow(StartDestination.LOADING)
     private val _isLoggedIn = MutableStateFlow(false)
     private val _isSessionResolved = MutableStateFlow(false)
+    private val _isAccountSuspended = MutableStateFlow(false)
 
     /** Destino inicial: LOADING hasta conocer el estado de la sesión, luego fijo. */
     val startDestination: StateFlow<StartDestination> = _startDestination.asStateFlow()
@@ -49,6 +55,8 @@ class SessionViewModel(
 
     /** Evita decidir la navegación antes de terminar de leer la sesión guardada. */
     val isSessionResolved: StateFlow<Boolean> = _isSessionResolved.asStateFlow()
+
+    val isAccountSuspended: StateFlow<Boolean> = _isAccountSuspended.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -72,6 +80,7 @@ class SessionViewModel(
     fun updateLoginState(isLoggedIn: Boolean) {
         _isLoggedIn.value = isLoggedIn
         _isSessionResolved.value = true
+        if (!isLoggedIn) _isAccountSuspended.value = false
     }
 
     /**
@@ -84,6 +93,24 @@ class SessionViewModel(
         viewModelScope.launch { onResult(isProfileComplete().getOrDefault(true)) }
     }
 
-    private suspend fun resolveAuthenticatedStart(): StartDestination =
-        if (isProfileComplete().getOrDefault(true)) StartDestination.MAIN_MENU else StartDestination.PROFILE_SETUP
+    fun checkAccountAccess(onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val result = getMyAccountStatus()
+            val suspended = result.getOrElse { _isAccountSuspended.value }
+            if (result.isSuccess) _isAccountSuspended.value = suspended
+            onResult(suspended)
+        }
+    }
+
+    fun refreshAccountAccess() {
+        if (!_isLoggedIn.value) return
+        checkAccountAccess { }
+    }
+
+    private suspend fun resolveAuthenticatedStart(): StartDestination {
+        val suspended = getMyAccountStatus().getOrDefault(false)
+        _isAccountSuspended.value = suspended
+        if (suspended) return StartDestination.ACCOUNT_APPEAL
+        return if (isProfileComplete().getOrDefault(true)) StartDestination.MAIN_MENU else StartDestination.PROFILE_SETUP
+    }
 }

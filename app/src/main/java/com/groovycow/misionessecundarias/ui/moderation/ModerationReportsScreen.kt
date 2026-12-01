@@ -64,6 +64,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun ModerationReportsScreen(
     onBack: () -> Unit,
+    onOpenReport: (ModerationReport) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ModerationReportsViewModel = koinViewModel(),
 ) {
@@ -155,7 +156,10 @@ fun ModerationReportsScreen(
                             item { EmptyReportsView(modifier = Modifier.fillMaxWidth()) }
                         } else {
                             items(state.reports, key = { it.id }) { report ->
-                                ModerationReportCard(report = report)
+                                ModerationReportCard(
+                                    report = report,
+                                    onClick = { onOpenReport(report) },
+                                )
                             }
                         }
                         item { Spacer(modifier = Modifier.height(8.dp)) }
@@ -371,6 +375,7 @@ private fun QueueSummary(
 @Composable
 private fun ModerationReportCard(
     report: ModerationReport,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val priorityColor =
@@ -382,6 +387,10 @@ private fun ModerationReportCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        enabled =
+            report.targetType.equals("Misión", ignoreCase = true) ||
+                report.targetType.equals("Usuario", ignoreCase = true),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = ModerationCream),
         border = BorderStroke(2.dp, priorityColor),

@@ -10,12 +10,16 @@ import com.groovycow.misionessecundarias.domain.validation.MissionDateTime
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -174,20 +178,9 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
 
     override suspend fun generateVerificationCode(id: String): String =
         withContext(Dispatchers.IO) {
-            val publisherId = authenticatedUserId("generar el código de verificación")
-            val mission =
-                findOwnMission(id, publisherId)
-                    ?: error("La misión no existe o no te pertenece.")
-
-            check(
-                mission.status == "En progreso" ||
-                    mission.status == "Completada" ||
-                    mission.status == "Rendida aprobada",
-            ) {
-                "La misión debe estar en progreso, completada o rendida aprobada para generar el código."
-            }
-
-            generateRandomVerificationCode()
+            supabase.postgrest
+                .rpc("issue_mission_completion_code", buildJsonObject { put("p_mission_id", id) })
+                .decodeAs<String>()
         }
 
     override suspend fun publishMission(id: String): Mission =
@@ -254,17 +247,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
         return recoveredUser?.id ?: throw MissionSessionRequiredException()
     }
 
-    private fun generateRandomVerificationCode(): String {
-        val allowedChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-        val randomPart =
-            (1..CODE_RANDOM_LENGTH)
-                .map { allowedChars.random() }
-                .joinToString("")
-        return "CALI-$randomPart"
-    }
-
     private companion object {
-        private const val CODE_RANDOM_LENGTH = 4
         val LOGGER: Logger = Logger.getLogger(MissionRepositoryImpl::class.java.name)
     }
 }

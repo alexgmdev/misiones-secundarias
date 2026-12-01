@@ -69,20 +69,32 @@ fun LiveMissionPanelScreen(
     viewModel: LivePanelViewModel = koinViewModel(),
     checklistViewModel: ChecklistViewModel = koinViewModel(),
     pausesViewModel: PausesViewModel = koinViewModel(),
+    moodAlertsViewModel: MoodAlertsViewModel = koinViewModel(),
+    signalsViewModel: ProgressSignalsViewModel = koinViewModel(),
+    surrenderViewModel: SurrenderViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val checklistState by checklistViewModel.uiState.collectAsState()
     val pausesState by pausesViewModel.uiState.collectAsState()
+    val moods by moodAlertsViewModel.moods.collectAsState()
+    val signals by signalsViewModel.signals.collectAsState()
+    val surrenderState by surrenderViewModel.uiState.collectAsState()
 
     LaunchedEffect(missionId) {
         viewModel.load(missionId)
         checklistViewModel.load(missionId)
         pausesViewModel.load(missionId)
+        moodAlertsViewModel.load(missionId)
+        signalsViewModel.load(missionId)
+        surrenderViewModel.load(missionId)
         while (true) {
             delay(REFRESH_INTERVAL_MILLIS)
             viewModel.refresh(missionId)
             checklistViewModel.refresh(missionId)
             pausesViewModel.load(missionId)
+            moodAlertsViewModel.load(missionId)
+            signalsViewModel.load(missionId)
+            surrenderViewModel.load(missionId)
         }
     }
 
@@ -158,6 +170,9 @@ fun LiveMissionPanelScreen(
                 }
             }
 
+            MoodSection(moods, uiState.participants)
+            ParticipantAlertsSection(missionId, signals, moods, uiState.participants)
+
             Spacer(modifier = Modifier.height(16.dp))
             PausesSection(
                 state = pausesState,
@@ -176,6 +191,12 @@ fun LiveMissionPanelScreen(
                 progressPercent = checklistState.progressPercent,
                 participants = uiState.participants,
                 onMissionCompleted = onMissionCompleted,
+            )
+            SurrenderSection(
+                state = surrenderState,
+                progressPercent = checklistState.progressPercent,
+                solvers = uiState.participants.size,
+                onRequest = { surrenderViewModel.request(missionId) },
             )
             Spacer(modifier = Modifier.height(24.dp))
         }
