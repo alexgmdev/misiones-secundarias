@@ -8,6 +8,8 @@ private const val FULL_PERCENT = 100.0
 data class SolverMood(
     val solverId: String,
     val isSatisfied: Boolean,
+    /** Último cambio en formato ISO-8601. */
+    val updatedAt: String? = null,
 )
 
 /**
@@ -22,8 +24,11 @@ fun dissatisfiedNames(
     val unhappy = moods.filterNot { it.isSatisfied }.map { it.solverId }.toSet()
     return participants
         .filter { it.solverId in unhappy }
-        .map { it.profile.nickname?.takeIf(String::isNotBlank) ?: it.profile.fullName }
+        .map { it.displayName() }
 }
+
+/** Nickname con el que se nombra a un participante, o su nombre si no tiene. */
+internal fun MissionApplicant.displayName(): String = profile.nickname?.takeIf(String::isNotBlank) ?: profile.fullName
 
 /**
  * Porcentaje de participantes conformes con la misión (HU-052); sin respuesta cuenta como conforme.

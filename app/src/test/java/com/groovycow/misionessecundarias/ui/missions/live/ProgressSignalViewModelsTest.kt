@@ -10,11 +10,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Pruebas de HU-058: envío de la señal y recepción en el panel. */
+/** Pruebas de HU-058 y HU-059: envío de la señal y recepción en el panel. */
 class ProgressSignalViewModelsTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
@@ -36,6 +37,17 @@ class ProgressSignalViewModelsTest {
         assertEquals(false, state.isSending)
         assertTrue("m2" !in viewModel.uiState.value)
         coVerify(exactly = 1) { repository.send("m1", ProgressSignalKind.POSITIVE) }
+    }
+
+    @Test
+    fun sendingASetbackShowsItsOwnConfirmation() {
+        coEvery { repository.send("m1", ProgressSignalKind.NEGATIVE) } returns Unit
+        val viewModel = sender()
+
+        viewModel.send("m1", ProgressSignalKind.NEGATIVE)
+
+        assertEquals("Contratiempo enviado al publicador.", viewModel.uiState.value.getValue("m1").message)
+        coVerify(exactly = 1) { repository.send("m1", ProgressSignalKind.NEGATIVE) }
     }
 
     @Test
@@ -69,6 +81,6 @@ class ProgressSignalViewModelsTest {
         viewModel.load("m1")
         viewModel.load("m2")
 
-        assertTrue(viewModel.signals.value.isEmpty())
+        assertNull(viewModel.signals.value)
     }
 }

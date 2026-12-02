@@ -71,14 +71,16 @@ fun PostulantesScreen(
     missionId: String,
     missionTitle: String,
     onBack: () -> Unit,
-    isMissionInProgress: Boolean = false,
-    isMissionCompleted: Boolean = false,
+    missionStatus: String = "",
     onOpenLivePanel: () -> Unit = {},
     onMissionStarted: (Mission) -> Unit = {},
     onOpenPublicProfile: (String) -> Unit = {},
     viewModel: ApplicantsViewModel = koinViewModel(),
     startViewModel: StartMissionViewModel = koinViewModel(),
 ) {
+    val isMissionInProgress = missionStatus == "En progreso"
+    val isMissionCompleted = missionStatus == "Completada"
+    val isMissionCancelled = missionStatus == "Cancelada"
     val uiState by viewModel.uiState.collectAsState()
     val startState by startViewModel.uiState.collectAsState()
     val strikeState by viewModel.strikeState.collectAsState()
@@ -135,6 +137,7 @@ fun PostulantesScreen(
             modifier = Modifier.padding(paddingValues),
             isMissionInProgress = isMissionInProgress,
             isMissionCompleted = isMissionCompleted,
+            isMissionCancelled = isMissionCancelled,
             isStarting = startState.isStarting,
             onStart = { startViewModel.start(missionId) },
             onOpenLivePanel = onOpenLivePanel,
@@ -206,6 +209,7 @@ private fun ApplicantsScreenContent(
     modifier: Modifier = Modifier,
     isMissionInProgress: Boolean,
     isMissionCompleted: Boolean,
+    isMissionCancelled: Boolean,
     isStarting: Boolean,
     onStart: () -> Unit,
     onOpenLivePanel: () -> Unit,
@@ -242,13 +246,23 @@ private fun ApplicantsScreenContent(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        LiveActionButton(
-            isMissionInProgress = isMissionInProgress,
-            isMissionCompleted = isMissionCompleted,
-            isStarting = isStarting,
-            onStart = onStart,
-            onOpenLivePanel = onOpenLivePanel,
-        )
+        if (isMissionCancelled) {
+            Text(
+                text = "Misión cancelada",
+                modifier = Modifier.fillMaxWidth(),
+                color = ApplicantsForest,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            LiveActionButton(
+                isMissionInProgress = isMissionInProgress,
+                isMissionCompleted = isMissionCompleted,
+                isStarting = isStarting,
+                onStart = onStart,
+                onOpenLivePanel = onOpenLivePanel,
+            )
+        }
 
         if (isMissionCompleted) completedMissionContent()
 
