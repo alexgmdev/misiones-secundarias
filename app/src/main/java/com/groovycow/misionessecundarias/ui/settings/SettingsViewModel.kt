@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 
 data class SettingsUiState(
     val isSigningOut: Boolean = false,
+    val showConfirm: Boolean = false,
     val error: String? = null,
 )
 
@@ -29,6 +30,16 @@ class SettingsViewModel(
 
     private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
+
+    /** Muestra la confirmación previa al cierre de sesión. */
+    fun requestSignOut() {
+        _uiState.value = _uiState.value.copy(showConfirm = true)
+    }
+
+    /** Cancela la confirmación sin cerrar la sesión. */
+    fun dismissConfirm() {
+        _uiState.value = _uiState.value.copy(showConfirm = false)
+    }
 
     fun signOut() {
         if (_uiState.value.isSigningOut) return

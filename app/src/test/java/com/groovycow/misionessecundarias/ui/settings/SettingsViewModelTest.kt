@@ -54,4 +54,28 @@ class SettingsViewModelTest {
 
         assertNull(viewModel.uiState.value.error)
     }
+
+    @Test
+    fun requestSignOutShowsConfirmationAndCancelDoesNotSignOut() {
+        val viewModel = SettingsViewModel(signOutUseCase)
+
+        viewModel.requestSignOut()
+        assertTrue(viewModel.uiState.value.showConfirm)
+
+        viewModel.dismissConfirm()
+        assertFalse(viewModel.uiState.value.showConfirm)
+        coVerify(exactly = 0) { signOutUseCase() }
+    }
+
+    @Test
+    fun confirmSignOutClosesDialogAndSignsOut() {
+        coEvery { signOutUseCase() } returns Result.success(Unit)
+        val viewModel = SettingsViewModel(signOutUseCase)
+        viewModel.requestSignOut()
+
+        viewModel.signOut()
+
+        assertFalse(viewModel.uiState.value.showConfirm)
+        coVerify(exactly = 1) { signOutUseCase() }
+    }
 }

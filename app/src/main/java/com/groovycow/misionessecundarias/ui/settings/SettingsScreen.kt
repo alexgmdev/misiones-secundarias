@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.groovycow.misionessecundarias.ui.components.SignOutConfirmDialog
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -226,7 +227,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     Button(
-                        onClick = viewModel::signOut,
+                        onClick = viewModel::requestSignOut,
                         enabled = !state.isSigningOut,
                         modifier =
                             Modifier
@@ -252,6 +253,14 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (state.showConfirm || state.isSigningOut) {
+        SignOutConfirmDialog(
+            onConfirm = viewModel::signOut,
+            onDismiss = viewModel::dismissConfirm,
+            isLoading = state.isSigningOut,
+        )
     }
 
     state.error?.let { message ->

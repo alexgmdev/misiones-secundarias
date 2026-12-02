@@ -23,6 +23,7 @@ import com.groovycow.misionessecundarias.ui.auth.login.LoginViewModel
 import com.groovycow.misionessecundarias.ui.auth.recovery.RequestCodeViewModel
 import com.groovycow.misionessecundarias.ui.auth.recovery.ResetPasswordViewModel
 import com.groovycow.misionessecundarias.ui.auth.register.RegisterViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ModeratorSignOutViewModel
 import com.groovycow.misionessecundarias.ui.settings.ChangePasswordViewModel
 import com.groovycow.misionessecundarias.ui.settings.SettingsViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -59,5 +60,6 @@ val authModule =
         viewModel { (email: String) -> ResetPasswordViewModel(email, get(), get(), get(), get(), get(), get()) }
         viewModel { RegisterViewModel(get(), get(), get(), get(), get(), get()) }
         viewModel { SettingsViewModel(get()) }
+        viewModel { ModeratorSignOutViewModel(get()) }
         viewModel { ChangePasswordViewModel(get()) }
     }

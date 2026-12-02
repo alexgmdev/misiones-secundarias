@@ -248,6 +248,11 @@ private fun AppNavigationDestinationHost(
     var destination by destinationState
     var loginNotice by loginNoticeState
     var publicProfileUserId by remember { mutableStateOf<String?>(null) }
+    val signOutToLogin = {
+        sessionViewModel.updateLoginState(false)
+        loginNotice = SIGNED_OUT_NOTICE
+        destination = AppDestination.Login
+    }
 
     when (currentDestination) {
         AppDestination.Welcome -> {
@@ -478,6 +483,7 @@ private fun AppNavigationDestinationHost(
             AdminPanelScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onOpenReports = { destination = AppDestination.ModerationReports },
+                onSignedOut = { signOutToLogin() },
             )
         }
 
