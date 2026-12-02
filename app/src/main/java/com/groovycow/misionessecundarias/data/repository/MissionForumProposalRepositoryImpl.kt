@@ -14,26 +14,26 @@ import kotlinx.serialization.Serializable
 class MissionForumProposalRepositoryImpl(
     private val supabase: SupabaseClient,
 ) : MissionForumProposalRepository {
+    override suspend fun getProposals(missionId: String): List<MissionForumProposal> {
+        val userId =
+            supabase.auth.currentUserOrNull()?.id
+                ?: throw IllegalStateException("No hay una sesión autenticada.")
 
-    override suspend fun getProposals(
-        missionId: String,
-    ): List<MissionForumProposal> {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: throw IllegalStateException("No hay una sesión autenticada.")
-
-        val proposals = supabase
-            .from("mission_forum_proposals")
-            .select(
-                columns = Columns.raw(
-                    "id,mission_id,author_id,title,description," +
-                        "option_for,option_against,created_at",
-                ),
-            ) {
-                filter {
-                    eq("mission_id", missionId)
+        val proposals =
+            supabase
+                .from("mission_forum_proposals")
+                .select(
+                    columns =
+                        Columns.raw(
+                            "id,mission_id,author_id,title,description," +
+                                "option_for,option_against,created_at",
+                        ),
+                ) {
+                    filter {
+                        eq("mission_id", missionId)
+                    }
                 }
-            }
-            .decodeList<MissionForumProposal>()
+                .decodeList<MissionForumProposal>()
 
         return proposals.map { proposal ->
             val votes = getVoteRecords(proposal.id)
@@ -46,11 +46,10 @@ class MissionForumProposalRepositoryImpl(
         }.sortedByDescending { it.createdAt }
     }
 
-    override suspend fun createProposal(
-        proposal: CreateForumProposal,
-    ): MissionForumProposal {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: throw IllegalStateException("No hay una sesión autenticada.")
+    override suspend fun createProposal(proposal: CreateForumProposal): MissionForumProposal {
+        val userId =
+            supabase.auth.currentUserOrNull()?.id
+                ?: throw IllegalStateException("No hay una sesión autenticada.")
 
         return supabase
             .from("mission_forum_proposals")
@@ -65,18 +64,20 @@ class MissionForumProposalRepositoryImpl(
                 ),
             ) {
                 select(
-                    columns = Columns.raw(
-                        "id,mission_id,author_id,title,description," +
-                            "option_for,option_against,created_at",
-                    ),
+                    columns =
+                        Columns.raw(
+                            "id,mission_id,author_id,title,description," +
+                                "option_for,option_against,created_at",
+                        ),
                 )
             }
             .decodeSingle<MissionForumProposal>()
     }
 
     override suspend fun vote(vote: CastForumVote) {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: throw IllegalStateException("No hay una sesión autenticada.")
+        val userId =
+            supabase.auth.currentUserOrNull()?.id
+                ?: throw IllegalStateException("No hay una sesión autenticada.")
 
         supabase
             .from("mission_forum_votes")
@@ -90,8 +91,9 @@ class MissionForumProposalRepositoryImpl(
     }
 
     override suspend fun getMyVote(proposalId: String): Boolean? {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: throw IllegalStateException("No hay una sesión autenticada.")
+        val userId =
+            supabase.auth.currentUserOrNull()?.id
+                ?: throw IllegalStateException("No hay una sesión autenticada.")
 
         return supabase
             .from("mission_forum_votes")
@@ -108,9 +110,7 @@ class MissionForumProposalRepositoryImpl(
             ?.voteFor
     }
 
-    private suspend fun getVoteRecords(
-        proposalId: String,
-    ): List<ForumVoteRecord> {
+    private suspend fun getVoteRecords(proposalId: String): List<ForumVoteRecord> {
         return supabase
             .from("mission_forum_votes")
             .select(

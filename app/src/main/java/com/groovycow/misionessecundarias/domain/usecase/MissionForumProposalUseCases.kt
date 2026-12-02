@@ -20,9 +20,7 @@ class GetMissionForumProposalsUseCase(
 class CreateMissionForumProposalUseCase(
     private val repository: MissionForumProposalRepository,
 ) {
-    suspend operator fun invoke(
-        proposal: CreateForumProposal,
-    ): MissionForumProposal {
+    suspend operator fun invoke(proposal: CreateForumProposal): MissionForumProposal {
         val title = proposal.title.trim()
         val description = proposal.description.trim()
         val optionFor = proposal.optionFor.trim()

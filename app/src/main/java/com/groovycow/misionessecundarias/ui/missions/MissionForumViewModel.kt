@@ -24,31 +24,33 @@ class MissionForumViewModel(
     private val getQuestions: GetMissionForumQuestionsUseCase,
     private val createQuestion: CreateMissionForumQuestionUseCase,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(MissionForumUiState())
     val uiState: StateFlow<MissionForumUiState> = _uiState.asStateFlow()
 
     fun loadQuestions(missionId: String) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isLoading = true,
-                error = null,
-                successMessage = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isLoading = true,
+                    error = null,
+                    successMessage = null,
+                )
 
             try {
                 val questions = getQuestions(missionId)
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    questions = questions,
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        questions = questions,
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = exception.message ?: "No fue posible cargar las preguntas.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        error = exception.message ?: "No fue posible cargar las preguntas.",
+                    )
             }
         }
     }
@@ -59,41 +61,46 @@ class MissionForumViewModel(
         content: String,
     ) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isCreating = true,
-                error = null,
-                successMessage = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isCreating = true,
+                    error = null,
+                    successMessage = null,
+                )
 
             try {
-                val question = createQuestion(
-                    CreateForumQuestion(
-                        missionId = missionId,
-                        title = title,
-                        content = content,
+                val question =
+                    createQuestion(
+                        CreateForumQuestion(
+                            missionId = missionId,
+                            title = title,
+                            content = content,
+                        ),
                     )
-                )
 
-                _uiState.value = _uiState.value.copy(
-                    isCreating = false,
-                    questions = listOf(question) + _uiState.value.questions,
-                    successMessage = "Pregunta publicada correctamente.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isCreating = false,
+                        questions = listOf(question) + _uiState.value.questions,
+                        successMessage = "Pregunta publicada correctamente.",
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isCreating = false,
-                    error = exception.message ?: "No fue posible publicar la pregunta.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isCreating = false,
+                        error = exception.message ?: "No fue posible publicar la pregunta.",
+                    )
             }
         }
     }
 
     fun clearMessages() {
-        _uiState.value = _uiState.value.copy(
-            error = null,
-            successMessage = null,
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                error = null,
+                successMessage = null,
+            )
     }
 }

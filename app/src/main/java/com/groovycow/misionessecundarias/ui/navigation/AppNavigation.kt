@@ -1,4 +1,4 @@
-﻿package com.groovycow.misionessecundarias.ui.navigation
+package com.groovycow.misionessecundarias.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -32,8 +32,8 @@ import com.groovycow.misionessecundarias.ui.auth.login.LoginScreen
 import com.groovycow.misionessecundarias.ui.auth.recovery.RequestCodeScreen
 import com.groovycow.misionessecundarias.ui.auth.recovery.ResetPasswordScreen
 import com.groovycow.misionessecundarias.ui.auth.register.RegisterScreen
-import com.groovycow.misionessecundarias.ui.missions.MissionForumScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionDetailRoute
+import com.groovycow.misionessecundarias.ui.missions.MissionForumScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionListScreen
 import com.groovycow.misionessecundarias.ui.missions.PostulantesScreen
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
@@ -96,6 +96,7 @@ sealed interface AppDestination {
 
     /** Detalle de la misiÃƒÂ³n seleccionada. */
     data object MissionDetail : AppDestination
+
     data object MissionForum : AppDestination
 
     /** EdiciÃƒÂ³n de una misiÃƒÂ³n seleccionada por su publicador. */
@@ -403,11 +404,12 @@ private fun AppNavigationDestinationHost(
             )
         }
 
-        AppDestination.MissionForum -> MissionForumDestination(
-            selectedMission?.id,
-            selectedMission?.title,
-            destinationState,
-        )
+        AppDestination.MissionForum ->
+            MissionForumDestination(
+                selectedMission?.id,
+                selectedMission?.title,
+                destinationState,
+            )
         AppDestination.EditMission ->
             EditMissionDestination(
                 mission = selectedMission,
@@ -420,24 +422,15 @@ private fun AppNavigationDestinationHost(
             )
 
         AppDestination.MissionApplicants -> {
-            val mission = selectedMission
-            if (mission == null) {
-                destination = AppDestination.MissionList
-            } else {
-                PostulantesScreen(
-                    missionId = mission.id,
-                    missionTitle = mission.title,
-                    onBack = { destination = AppDestination.MissionDetail },
-                    missionStatus = mission.status,
-                    onOpenLivePanel = { destination = AppDestination.LiveMissionPanel },
-                    onMissionStarted = { started ->
-                        selectedMission = started
-                        destination = AppDestination.LiveMissionPanel
-                    },
-                )
-            }
+            MissionApplicantsDestination(
+                mission = selectedMission,
+                onNavigate = { destination = it },
+                onMissionStarted = { started ->
+                    selectedMission = started
+                    destination = AppDestination.LiveMissionPanel
+                },
+            )
         }
-
         AppDestination.LiveMissionPanel -> {
             val mission = selectedMission
             if (mission == null) {
@@ -521,6 +514,26 @@ private fun AppNavigationDestinationHost(
                 onBack = { destination = AppDestination.MainMenu },
             )
         }
+    }
+}
+
+@Composable
+private fun MissionApplicantsDestination(
+    mission: Mission?,
+    onNavigate: (AppDestination) -> Unit,
+    onMissionStarted: (Mission) -> Unit,
+) {
+    if (mission == null) {
+        onNavigate(AppDestination.MissionList)
+    } else {
+        PostulantesScreen(
+            missionId = mission.id,
+            missionTitle = mission.title,
+            onBack = { onNavigate(AppDestination.MissionDetail) },
+            missionStatus = mission.status,
+            onOpenLivePanel = { onNavigate(AppDestination.LiveMissionPanel) },
+            onMissionStarted = onMissionStarted,
+        )
     }
 }
 

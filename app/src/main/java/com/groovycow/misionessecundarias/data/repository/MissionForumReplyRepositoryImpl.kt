@@ -13,17 +13,15 @@ import kotlinx.serialization.Serializable
 class MissionForumReplyRepositoryImpl(
     private val supabase: SupabaseClient,
 ) : MissionForumReplyRepository {
-
-    override suspend fun getReplies(
-        questionId: String,
-    ): List<MissionForumReply> {
+    override suspend fun getReplies(questionId: String): List<MissionForumReply> {
         return supabase
             .from("mission_forum_replies")
             .select(
-                columns = Columns.raw(
-                    "id,question_id,author_id,content,created_at," +
-                        "author:profiles!mission_forum_replies_author_id_fkey(nickname,full_name)",
-                ),
+                columns =
+                    Columns.raw(
+                        "id,question_id,author_id,content,created_at," +
+                            "author:profiles!mission_forum_replies_author_id_fkey(nickname,full_name)",
+                    ),
             ) {
                 filter {
                     eq("question_id", questionId)
@@ -33,11 +31,10 @@ class MissionForumReplyRepositoryImpl(
             .sortedBy { it.createdAt }
     }
 
-    override suspend fun createReply(
-        reply: CreateForumReply,
-    ): MissionForumReply {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: throw IllegalStateException("No hay una sesión autenticada.")
+    override suspend fun createReply(reply: CreateForumReply): MissionForumReply {
+        val userId =
+            supabase.auth.currentUserOrNull()?.id
+                ?: throw IllegalStateException("No hay una sesión autenticada.")
 
         return supabase
             .from("mission_forum_replies")
@@ -49,9 +46,10 @@ class MissionForumReplyRepositoryImpl(
                 ),
             ) {
                 select(
-                    columns = Columns.raw(
-                        "id,question_id,author_id,content,created_at",
-                    ),
+                    columns =
+                        Columns.raw(
+                            "id,question_id,author_id,content,created_at",
+                        ),
                 )
             }
             .decodeSingle<MissionForumReply>()

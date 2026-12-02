@@ -28,69 +28,80 @@ class MissionForumProposalViewModel(
     private val createProposal: CreateMissionForumProposalUseCase,
     private val voteOnProposal: VoteOnMissionForumProposalUseCase,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(MissionForumProposalUiState())
     val uiState: StateFlow<MissionForumProposalUiState> = _uiState.asStateFlow()
 
     fun loadProposals(missionId: String) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isLoading = true,
-                error = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isLoading = true,
+                    error = null,
+                )
 
             try {
                 val proposals = getProposals(missionId)
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    proposals = proposals,
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        proposals = proposals,
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = exception.message
-                        ?: "No fue posible cargar las propuestas.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        error =
+                            exception.message
+                                ?: "No fue posible cargar las propuestas.",
+                    )
             }
         }
     }
 
     fun publishProposal(proposal: CreateForumProposal) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isCreating = true,
-                error = null,
-                successMessage = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isCreating = true,
+                    error = null,
+                    successMessage = null,
+                )
 
             try {
                 val created = createProposal(proposal)
-                _uiState.value = _uiState.value.copy(
-                    isCreating = false,
-                    proposals = listOf(created) + _uiState.value.proposals,
-                    successMessage = "Propuesta publicada correctamente.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isCreating = false,
+                        proposals = listOf(created) + _uiState.value.proposals,
+                        successMessage = "Propuesta publicada correctamente.",
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isCreating = false,
-                    error = exception.message
-                        ?: "No fue posible publicar la propuesta.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isCreating = false,
+                        error =
+                            exception.message
+                                ?: "No fue posible publicar la propuesta.",
+                    )
             }
         }
     }
 
-    fun vote(proposalId: String, voteFor: Boolean) {
+    fun vote(
+        proposalId: String,
+        voteFor: Boolean,
+    ) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                votingProposalId = proposalId,
-                error = null,
-                successMessage = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    votingProposalId = proposalId,
+                    error = null,
+                    successMessage = null,
+                )
 
             try {
                 voteOnProposal(
@@ -100,31 +111,35 @@ class MissionForumProposalViewModel(
                     ),
                 )
 
-                val updated = _uiState.value.proposals.map { proposal ->
-                    if (proposal.id == proposalId) {
-                        proposal.copy(
-                            votesFor = proposal.votesFor + if (voteFor) 1 else 0,
-                            votesAgainst = proposal.votesAgainst + if (voteFor) 0 else 1,
-                            myVote = voteFor,
-                        )
-                    } else {
-                        proposal
+                val updated =
+                    _uiState.value.proposals.map { proposal ->
+                        if (proposal.id == proposalId) {
+                            proposal.copy(
+                                votesFor = proposal.votesFor + if (voteFor) 1 else 0,
+                                votesAgainst = proposal.votesAgainst + if (voteFor) 0 else 1,
+                                myVote = voteFor,
+                            )
+                        } else {
+                            proposal
+                        }
                     }
-                }
 
-                _uiState.value = _uiState.value.copy(
-                    votingProposalId = null,
-                    proposals = updated,
-                    successMessage = "Tu voto fue registrado.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        votingProposalId = null,
+                        proposals = updated,
+                        successMessage = "Tu voto fue registrado.",
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    votingProposalId = null,
-                    error = exception.message
-                        ?: "No fue posible registrar el voto.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        votingProposalId = null,
+                        error =
+                            exception.message
+                                ?: "No fue posible registrar el voto.",
+                    )
             }
         }
     }

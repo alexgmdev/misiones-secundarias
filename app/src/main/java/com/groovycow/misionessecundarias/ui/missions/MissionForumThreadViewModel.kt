@@ -24,63 +24,73 @@ class MissionForumThreadViewModel(
     private val getReplies: GetMissionForumRepliesUseCase,
     private val createReply: CreateMissionForumReplyUseCase,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(MissionForumThreadUiState())
     val uiState: StateFlow<MissionForumThreadUiState> = _uiState.asStateFlow()
 
     fun loadReplies(questionId: String) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isLoading = true,
-                error = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isLoading = true,
+                    error = null,
+                )
 
             try {
                 val replies = getReplies(questionId)
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    replies = replies,
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        replies = replies,
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = exception.message ?: "No fue posible cargar las respuestas.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        error = exception.message ?: "No fue posible cargar las respuestas.",
+                    )
             }
         }
     }
 
-    fun publishReply(questionId: String, content: String) {
+    fun publishReply(
+        questionId: String,
+        content: String,
+    ) {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isSending = true,
-                error = null,
-                successMessage = null,
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isSending = true,
+                    error = null,
+                    successMessage = null,
+                )
 
             try {
-                val reply = createReply(
-                    CreateForumReply(
-                        questionId = questionId,
-                        content = content,
-                    ),
-                )
+                val reply =
+                    createReply(
+                        CreateForumReply(
+                            questionId = questionId,
+                            content = content,
+                        ),
+                    )
 
-                _uiState.value = _uiState.value.copy(
-                    isSending = false,
-                    replies = _uiState.value.replies + reply,
-                    successMessage = "Respuesta publicada correctamente.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isSending = false,
+                        replies = _uiState.value.replies + reply,
+                        successMessage = "Respuesta publicada correctamente.",
+                    )
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isSending = false,
-                    error = exception.message
-                        ?: "No fue posible publicar la respuesta.",
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isSending = false,
+                        error =
+                            exception.message
+                                ?: "No fue posible publicar la respuesta.",
+                    )
             }
         }
     }

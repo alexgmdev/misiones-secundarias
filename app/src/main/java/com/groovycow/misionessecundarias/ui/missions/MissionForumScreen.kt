@@ -27,8 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.CreateForumProposal
-import com.groovycow.misionessecundarias.domain.model.MissionForumQuestion
 import com.groovycow.misionessecundarias.domain.model.MissionForumProposal
+import com.groovycow.misionessecundarias.domain.model.MissionForumQuestion
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -66,9 +66,10 @@ fun MissionForumScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -157,9 +158,10 @@ fun MissionForumScreen(
 
             else -> {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
@@ -247,7 +249,6 @@ fun MissionForumScreen(
     }
 }
 
-
 @Composable
 private fun MissionForumForms(
     questionTitle: String,
@@ -292,9 +293,10 @@ private fun MissionForumForms(
 
     Button(
         onClick = onPublishQuestion,
-        enabled = !isCreatingQuestion &&
-            questionTitle.trim().length in 5..120 &&
-            questionContent.trim().length in 10..2000,
+        enabled =
+            !isCreatingQuestion &&
+                questionTitle.trim().length in 5..120 &&
+                questionContent.trim().length in 10..2000,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(if (isCreatingQuestion) "Publicando..." else "Publicar pregunta")
@@ -346,17 +348,19 @@ private fun MissionForumForms(
 
     Button(
         onClick = onPublishProposal,
-        enabled = !isCreatingProposal &&
-            proposalTitle.trim().length in 5..120 &&
-            proposalDescription.trim().length in 10..1000 &&
-            optionFor.trim().length in 1..80 &&
-            optionAgainst.trim().length in 1..80 &&
-            !optionFor.trim().equals(optionAgainst.trim(), ignoreCase = true),
+        enabled =
+            !isCreatingProposal &&
+                proposalTitle.trim().length in 5..120 &&
+                proposalDescription.trim().length in 10..1000 &&
+                optionFor.trim().length in 1..80 &&
+                optionAgainst.trim().length in 1..80 &&
+                !optionFor.trim().equals(optionAgainst.trim(), ignoreCase = true),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(if (isCreatingProposal) "Publicando propuesta..." else "Publicar propuesta")
     }
 }
+
 @Composable
 private fun MissionForumProposalCard(
     proposal: MissionForumProposal,
@@ -365,17 +369,19 @@ private fun MissionForumProposalCard(
 ) {
     val totalVotes = proposal.votesFor + proposal.votesAgainst
 
-    val forPercentage = if (totalVotes == 0) {
-        0
-    } else {
-        (proposal.votesFor * 100) / totalVotes
-    }
+    val forPercentage =
+        if (totalVotes == 0) {
+            0
+        } else {
+            (proposal.votesFor * 100) / totalVotes
+        }
 
-    val againstPercentage = if (totalVotes == 0) {
-        0
-    } else {
-        (proposal.votesAgainst * 100) / totalVotes
-    }
+    val againstPercentage =
+        if (totalVotes == 0) {
+            0
+        } else {
+            (proposal.votesAgainst * 100) / totalVotes
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -412,11 +418,12 @@ private fun MissionForumProposalCard(
             when {
                 proposal.myVote != null -> {
                     Text(
-                        text = if (proposal.myVote) {
-                            "Ya votaste: ${proposal.optionFor}"
-                        } else {
-                            "Ya votaste: ${proposal.optionAgainst}"
-                        },
+                        text =
+                            if (proposal.myVote) {
+                                "Ya votaste: ${proposal.optionFor}"
+                            } else {
+                                "Ya votaste: ${proposal.optionAgainst}"
+                            },
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -466,9 +473,10 @@ private fun MissionForumThreadScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(16.dp),
     ) {
         TextButton(onClick = onBack) {
             Text("Volver al foro")
@@ -514,9 +522,10 @@ private fun MissionForumThreadScreen(
 
             else -> {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(
@@ -592,4 +601,3 @@ private fun MissionForumThreadScreen(
         }
     }
 }
-

@@ -13,17 +13,15 @@ import kotlinx.serialization.Serializable
 class MissionForumRepositoryImpl(
     private val supabase: SupabaseClient,
 ) : MissionForumRepository {
-
-    override suspend fun getQuestions(
-        missionId: String,
-    ): List<MissionForumQuestion> {
+    override suspend fun getQuestions(missionId: String): List<MissionForumQuestion> {
         return supabase
             .from("mission_forum_questions")
             .select(
-                columns = Columns.raw(
-                    "id,mission_id,author_id,title,content,created_at,last_interaction_at," +
-                        "author:profiles!mission_forum_questions_author_id_fkey(nickname,full_name)",
-                ),
+                columns =
+                    Columns.raw(
+                        "id,mission_id,author_id,title,content,created_at,last_interaction_at," +
+                            "author:profiles!mission_forum_questions_author_id_fkey(nickname,full_name)",
+                    ),
             ) {
                 filter {
                     eq("mission_id", missionId)
@@ -33,11 +31,10 @@ class MissionForumRepositoryImpl(
             .sortedByDescending { it.lastInteractionAt }
     }
 
-    override suspend fun createQuestion(
-        question: CreateForumQuestion,
-    ): MissionForumQuestion {
-        val userId = supabase.auth.currentUserOrNull()?.id
-            ?: throw IllegalStateException("No hay una sesión autenticada.")
+    override suspend fun createQuestion(question: CreateForumQuestion): MissionForumQuestion {
+        val userId =
+            supabase.auth.currentUserOrNull()?.id
+                ?: throw IllegalStateException("No hay una sesión autenticada.")
 
         return supabase
             .from("mission_forum_questions")
@@ -50,9 +47,10 @@ class MissionForumRepositoryImpl(
                 ),
             ) {
                 select(
-                    columns = Columns.raw(
-                        "id,mission_id,author_id,title,content,created_at,last_interaction_at",
-                    ),
+                    columns =
+                        Columns.raw(
+                            "id,mission_id,author_id,title,content,created_at,last_interaction_at",
+                        ),
                 )
             }
             .decodeSingle<MissionForumQuestion>()

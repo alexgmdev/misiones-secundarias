@@ -5,7 +5,7 @@ import com.groovycow.misionessecundarias.domain.model.MissionForumQuestion
 import com.groovycow.misionessecundarias.domain.repository.MissionForumRepository
 
 class GetMissionForumQuestionsUseCase(
-    private val repository: MissionForumRepository
+    private val repository: MissionForumRepository,
 ) {
     suspend operator fun invoke(missionId: String): List<MissionForumQuestion> {
         require(missionId.isNotBlank()) {
@@ -17,7 +17,7 @@ class GetMissionForumQuestionsUseCase(
 }
 
 class CreateMissionForumQuestionUseCase(
-    private val repository: MissionForumRepository
+    private val repository: MissionForumRepository,
 ) {
     suspend operator fun invoke(question: CreateForumQuestion): MissionForumQuestion {
         val title = question.title.trim()
@@ -36,8 +36,8 @@ class CreateMissionForumQuestionUseCase(
         return repository.createQuestion(
             question.copy(
                 title = title,
-                content = content
-            )
+                content = content,
+            ),
         )
     }
 }
