@@ -673,6 +673,7 @@ private fun MissionDetailDestination(
         missionDescription = mission.description,
         missionDateTime = mission.dateTime,
         maxParticipants = mission.maxParticipants,
+        missionCapacityPolicy = mission.capacityPolicy,
         modality = mission.modality,
         category = mission.category,
         requirements = mission.requirements,

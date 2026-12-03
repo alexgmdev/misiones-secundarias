@@ -73,6 +73,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                         reward = reward,
                         maxParticipants = draft.maxParticipants,
                         status = "Borrador",
+                        capacityPolicy = draft.capacityPolicy.databaseValue,
                     ),
                 ) {
                     select(columns = Columns.raw("id"))
@@ -94,6 +95,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             reward = reward,
             maxParticipants = draft.maxParticipants,
             status = "Borrador",
+            capacityPolicy = draft.capacityPolicy.databaseValue,
             publisherProfile = null,
         )
     }
@@ -266,6 +268,7 @@ private data class MissionInsertDto(
     val reward: String?,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("capacity_policy") val capacityPolicy: String,
 )
 
 @Serializable

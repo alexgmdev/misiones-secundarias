@@ -18,6 +18,8 @@ data class Mission(
     val reward: String? = null,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    /** Comportamiento al completar el cupo: cerrar o lista de espera (HU-037). */
+    @SerialName("capacity_policy") val capacityPolicy: String = "cerrar",
     @SerialName("moderation_hidden") val moderationHidden: Boolean = false,
     @SerialName("profiles") val publisherProfile: PublisherProfile? = null,
 )

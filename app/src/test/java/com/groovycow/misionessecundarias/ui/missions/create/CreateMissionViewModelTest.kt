@@ -1,5 +1,6 @@
 package com.groovycow.misionessecundarias.ui.missions.create
 
+import com.groovycow.misionessecundarias.domain.model.CapacityPolicy
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.MissionField
@@ -155,6 +156,19 @@ class CreateMissionViewModelTest {
         viewModel.saveDraft()
 
         assertEquals("Certificado y refrigerio", draftSlot.captured.reward)
+    }
+
+    @Test
+    fun capacityPolicyIsIncludedInThePersistedDraft() {
+        val viewModel = newViewModel()
+        viewModel.fillValidDraft()
+        viewModel.onCapacityPolicyChange(CapacityPolicy.LISTA_ESPERA)
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { createMissionUseCase(capture(draftSlot)) } returns Result.success(createdMission)
+
+        viewModel.saveDraft()
+
+        assertEquals(CapacityPolicy.LISTA_ESPERA, draftSlot.captured.capacityPolicy)
     }
 
     private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)

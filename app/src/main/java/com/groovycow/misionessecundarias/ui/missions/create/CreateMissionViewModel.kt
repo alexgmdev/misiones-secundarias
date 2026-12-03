@@ -2,6 +2,7 @@ package com.groovycow.misionessecundarias.ui.missions.create
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.groovycow.misionessecundarias.domain.model.CapacityPolicy
 import com.groovycow.misionessecundarias.domain.model.CreateMissionDraft
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
@@ -40,6 +41,8 @@ data class CreateMissionUiState(
     val longitude: String = "",
     /** Cupo máximo ingresado como texto. */
     val maxParticipants: String = "2",
+    /** Política al completar el cupo máximo (HU-037). */
+    val capacityPolicy: CapacityPolicy = CapacityPolicy.CERRAR,
     /** Fecha de inicio seleccionada. */
     val date: LocalDate? = null,
     /** Hora de inicio seleccionada. */
@@ -102,6 +105,9 @@ class CreateMissionViewModel(
 
     /** Actualiza el cupo máximo. */
     fun onMaxParticipantsChange(value: String) = updateField(MissionField.MAX_PARTICIPANTS) { copy(maxParticipants = value) }
+
+    /** Actualiza la política al completar el cupo máximo (HU-037). */
+    fun onCapacityPolicyChange(value: CapacityPolicy) = updateField(null) { copy(capacityPolicy = value) }
 
     /** Actualiza la fecha de inicio. */
     fun onDateChange(value: LocalDate?) = updateField(MissionField.DATE) { copy(date = value) }
@@ -194,6 +200,7 @@ class CreateMissionViewModel(
             latitude = latitude.toCoordinateOrNull(),
             longitude = longitude.toCoordinateOrNull(),
             maxParticipants = maxParticipants.toIntOrNull() ?: 0,
+            capacityPolicy = capacityPolicy,
         )
 
     private fun String.toCoordinateOrNull(): Double? = trim().replace(',', '.').toDoubleOrNull()

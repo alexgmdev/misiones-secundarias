@@ -4,6 +4,7 @@ package com.groovycow.misionessecundarias.data.repository
 import com.groovycow.misionessecundarias.domain.model.ApplicantPublicProfile
 import com.groovycow.misionessecundarias.domain.model.Application
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
+import com.groovycow.misionessecundarias.domain.model.CapacityPolicyRules
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
@@ -73,7 +74,7 @@ class ApplicationRepositoryImpl(
                     columns =
                         Columns.raw(
                             "id,mission_id,status," +
-                                "missions(publisher_id,max_participants,status)",
+                                "missions(publisher_id,max_participants,status,capacity_policy)",
                         ),
                 ) {
                     filter { eq("id", applicationId) }
@@ -130,7 +131,8 @@ class ApplicationRepositoryImpl(
 
         if (
             decision == ApplicationDecision.ACCEPT &&
-            acceptedCount + 1 >= target.mission.maxParticipants
+            acceptedCount + 1 >= target.mission.maxParticipants &&
+            CapacityPolicyRules.closesApplicationsWhenFull(target.mission.capacityPolicy)
         ) {
             supabase.from("missions").update({ set("status", "Asignada") }) {
                 filter {
@@ -408,6 +410,7 @@ private data class ApplicationDecisionMission(
     @SerialName("publisher_id") val publisherId: String,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("capacity_policy") val capacityPolicy: String = "cerrar",
 )
 
 @Serializable
