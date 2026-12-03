@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,12 +36,16 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -51,6 +56,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,11 +73,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.groovycow.misionessecundarias.domain.model.PublisherReputation
+import com.groovycow.misionessecundarias.domain.model.ReportTarget
 import com.groovycow.misionessecundarias.domain.util.LocationValidator
 import com.groovycow.misionessecundarias.ui.applications.ApplicationUiState
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
+import com.groovycow.misionessecundarias.ui.reports.ReportSheet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -100,6 +109,9 @@ fun MissionDetailRoute(
 ) {
     val applicationState by applicationViewModel.uiState.collectAsState()
     val reputationState by reputationViewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showReportSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(missionId) {
         applicationViewModel.loadMission(publisherId, missionId)
@@ -126,6 +138,13 @@ fun MissionDetailRoute(
         onManageApplicants = onManageApplicants,
         onEditMission = onEditMission,
         onPublisherClick = onPublisherClick,
+        onReportMission =
+            if (!applicationState.isCheckingOwnership && !applicationState.isPublisher) {
+                { showReportSheet = true }
+            } else {
+                null
+            },
+        snackbarHostState = snackbarHostState,
         onApply = { applicationViewModel.applyToMission(missionId) },
         onMarkOnWay = { applicationViewModel.markOnWay(missionId) },
         onArrived = { lat, lon -> applicationViewModel.markArrived(missionId, lat, lon) },
@@ -137,6 +156,17 @@ fun MissionDetailRoute(
             }
         },
     )
+
+    if (showReportSheet) {
+        ReportSheet(
+            target = ReportTarget.Mission(missionId),
+            onDismiss = { showReportSheet = false },
+            onSent = { message ->
+                showReportSheet = false
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -231,6 +261,8 @@ fun MissionDetailScreen(
     onManageApplicants: () -> Unit = {},
     onEditMission: () -> Unit = {},
     onPublisherClick: () -> Unit = {},
+    onReportMission: (() -> Unit)? = null,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onApply: () -> Unit = {},
     onMarkOnWay: () -> Unit = {},
     onArrived: (Double?, Double?) -> Unit = { _, _ -> },
@@ -296,6 +328,7 @@ fun MissionDetailScreen(
 
     Scaffold(
         containerColor = SandBackground,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 modifier = Modifier.statusBarsPadding(),
@@ -305,6 +338,7 @@ fun MissionDetailScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = EarthOrange)
                     }
                 },
+                actions = { ReportMissionMenu(onReportMission) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SandBackground),
                 windowInsets = WindowInsets(0, 0, 0, 0),
             )
@@ -460,6 +494,27 @@ fun MissionDetailScreen(
                 }
             },
         )
+    }
+}
+
+/** Menú ⋮ de la barra superior con la opción "Reportar misión" (HU-098); no se muestra si [onReportMission] es `null`. */
+@Composable
+private fun ReportMissionMenu(onReportMission: (() -> Unit)?) {
+    if (onReportMission == null) return
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = "Más opciones", tint = EarthOrange)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Reportar misión") },
+                onClick = {
+                    expanded = false
+                    onReportMission()
+                },
+            )
+        }
     }
 }
 

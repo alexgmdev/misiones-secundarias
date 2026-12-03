@@ -14,6 +14,7 @@ import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.UserNotificationRepositoryImpl
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
+import com.groovycow.misionessecundarias.domain.model.ReportTarget
 import com.groovycow.misionessecundarias.domain.repository.AccountAccessRepository
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
@@ -71,6 +72,7 @@ import com.groovycow.misionessecundarias.domain.usecase.SetReportedMissionVisibi
 import com.groovycow.misionessecundarias.domain.usecase.StartMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SubmitAccountAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SubmitMissionStrikeAppealUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SubmitReportUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SuspendReportedMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
@@ -107,6 +109,7 @@ import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionVisibility
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserSuspensionViewModel
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
+import com.groovycow.misionessecundarias.ui.reports.ReportViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import java.time.Clock
@@ -162,6 +165,7 @@ val repositoryModule =
         factory { SaveMissionLogbookUseCase(get()) }
         factory { LoadParticipantReflectionUseCase(get(), get()) }
         factory { GetModerationReportsUseCase(get()) }
+        factory { SubmitReportUseCase(get()) }
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
         factory { GetMyAccountStatusUseCase(get()) }
@@ -204,6 +208,7 @@ val repositoryModule =
         viewModel { AdminMenuViewModel(get()) }
         viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { ModerationReportsViewModel(get()) }
+        viewModel { parameters -> ReportViewModel(parameters.get<ReportTarget>(), get()) }
         viewModel { parameters ->
             ReportedMissionDetailViewModel(parameters.get<ModerationReport>(), get())
         }

@@ -4,6 +4,7 @@ import com.groovycow.misionessecundarias.domain.model.ModerationError
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ModerationSanction
 import com.groovycow.misionessecundarias.domain.model.ModerationValidationException
+import com.groovycow.misionessecundarias.domain.model.NewReport
 import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
@@ -11,6 +12,7 @@ import com.groovycow.misionessecundarias.domain.model.ReportStatus
 import com.groovycow.misionessecundarias.domain.model.ReportedUserProfile
 import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -145,6 +147,24 @@ class ModerationRepositoryImpl(
                 )
                 .decodeAs<Boolean>()
         }
+
+    override suspend fun submitReport(report: NewReport) {
+        withContext(Dispatchers.IO) {
+            try {
+                supabase.postgrest.rpc(
+                    "submit_moderation_report",
+                    buildJsonObject {
+                        put("p_target_type", report.target.dbType)
+                        put("p_target_id", report.target.id)
+                        put("p_reason", report.reason.label)
+                        put("p_details", report.details.trim())
+                    },
+                )
+            } catch (exception: RestException) {
+                throw SubmitReportErrorMapper.map("${exception.error} ${exception.description.orEmpty()}", exception)
+            }
+        }
+    }
 
     private suspend fun fetchReportsInternal(
         priorityFilter: ReportPriority?,

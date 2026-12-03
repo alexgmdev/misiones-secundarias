@@ -2,6 +2,7 @@ package com.groovycow.misionessecundarias.domain.repository
 
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ModerationSanction
+import com.groovycow.misionessecundarias.domain.model.NewReport
 import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
@@ -47,4 +48,11 @@ interface ModerationRepository {
         reportId: String,
         reason: String,
     ): Boolean
+
+    /**
+     * Envía un reporte de misión o usuario mediante el RPC `submit_moderation_report`.
+     *
+     * @throws IllegalStateException con el mensaje de negocio si el servidor rechaza el reporte.
+     */
+    suspend fun submitReport(report: NewReport)
 }
