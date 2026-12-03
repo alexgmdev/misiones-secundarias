@@ -216,8 +216,7 @@ class CreateMissionViewModelTest {
         assertNull(draftSlot.captured.date)
         assertNull(draftSlot.captured.time)
         assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
-        coVerify(exactly = 1) { createMissionUseCase(any())}
-
+        coVerify(exactly = 1) { createMissionUseCase(any()) }
     }
 
     private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)
