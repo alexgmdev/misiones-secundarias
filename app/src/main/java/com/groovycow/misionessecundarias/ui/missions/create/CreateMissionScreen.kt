@@ -139,6 +139,7 @@ fun CreateMissionScreen(
                     drafts = state.drafts,
                     isLoadingDrafts = state.isLoadingDrafts,
                     deletingDraftId = state.deletingDraftId,
+                    submissionError = state.submissionError,
                     onSelect = viewModel::onModalitySelected,
                     onDraftSelected = viewModel::onDraftSelected,
                     onDeleteDraft = viewModel::deleteDraft,
@@ -259,6 +260,7 @@ private fun ModalitySelector(
     drafts: List<Mission>,
     isLoadingDrafts: Boolean,
     deletingDraftId: String?,
+    submissionError: MissionError?,
     onSelect: (MissionModality) -> Unit,
     onDraftSelected: (Mission) -> Unit,
     onDeleteDraft: (String) -> Unit,
@@ -309,6 +311,13 @@ private fun ModalitySelector(
                     onDelete = { draftToDelete = draft },
                 )
             }
+        }
+
+        submissionError?.let { error ->
+            Text(
+                text = error.toMessage(),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 

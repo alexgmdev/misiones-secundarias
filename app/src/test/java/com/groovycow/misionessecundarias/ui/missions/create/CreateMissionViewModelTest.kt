@@ -214,6 +214,20 @@ class CreateMissionViewModelTest {
         coVerify(exactly = 1) { deleteMissionDraftUseCase(draft.id) }
     }
 
+    @Test
+    fun deleteFailureKeepsDraftAndShowsError() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        coEvery { deleteMissionDraftUseCase(draft.id) } returns Result.failure(IOException("offline"))
+        val viewModel = newViewModel()
+
+        viewModel.deleteDraft(draft.id)
+
+        assertEquals(listOf(draft), viewModel.uiState.value.drafts)
+        assertEquals(MissionError.NoConnection, viewModel.uiState.value.submissionError)
+        assertNull(viewModel.uiState.value.deletingDraftId)
+    }
+
     private fun newViewModel() =
         CreateMissionViewModel(
             createMissionUseCase,
