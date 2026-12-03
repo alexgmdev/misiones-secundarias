@@ -80,7 +80,7 @@ fun MissionDetailRoute(
     missionLocationWkt: String?,
     missionTitle: String,
     missionDescription: String,
-    missionDateTime: String,
+    missionDateTime: String?,
     maxParticipants: Int,
     modality: String,
     category: String?,
@@ -216,7 +216,7 @@ fun MissionDetailScreen(
     missionLocationWkt: String?,
     missionTitle: String,
     missionDescription: String,
-    missionDateTime: String,
+    missionDateTime: String?,
     maxParticipants: Int,
     modality: String,
     category: String?,
@@ -344,7 +344,7 @@ fun MissionDetailScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Empieza el $formattedDate",
+                text = missionStartText(missionDateTime, formattedDate),
                 modifier = Modifier.fillMaxWidth(),
                 color = BarkBrown,
                 style = MaterialTheme.typography.titleMedium,
@@ -729,6 +729,11 @@ private fun InfoSection(
         }
     }
 }
+
+private fun missionStartText(
+    dateTime: String?,
+    formattedDate: String,
+): String = if (dateTime == null) formattedDate else "Empieza el $formattedDate"
 
 private val ForestGreen = Color(0xFF214E34)
 private val LeafGreen = Color(0xFF64A95C)

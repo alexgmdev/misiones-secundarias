@@ -29,6 +29,9 @@ fun MissionError.toMessage(): String =
         MissionError.NotEditable -> "Solo puedes editar una misión publicada"
         MissionError.HasAcceptedParticipants -> "No puedes editar una misión con participantes aceptados"
         MissionError.InvalidDetails -> "Completa título, descripción y requisitos"
+        MissionError.ReasonRequired -> "Indica el motivo del cambio de fecha"
+        MissionError.ReasonTooLong -> "El motivo del cambio es demasiado largo"
+        MissionError.DateUnchanged -> "La nueva fecha debe ser diferente a la actual"
         is MissionError.Start -> toStartMessage()
         is MissionError.Complete -> toCompleteMessage()
     }
