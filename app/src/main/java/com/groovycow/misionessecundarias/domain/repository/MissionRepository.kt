@@ -14,6 +14,9 @@ interface MissionRepository {
         draft: CreateMissionDraft,
     ): Mission
 
+    /** Elimina un borrador propio que aún no ha sido publicado. */
+    suspend fun deleteMissionDraft(id: String)
+
     /** Cambia a publicada una misión propia y devuelve el estado resultante. */
     suspend fun publishMission(id: String): Mission
 

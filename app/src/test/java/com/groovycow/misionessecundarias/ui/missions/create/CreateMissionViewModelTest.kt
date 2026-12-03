@@ -6,6 +6,7 @@ import com.groovycow.misionessecundarias.domain.model.MissionField
 import com.groovycow.misionessecundarias.domain.model.MissionModality
 import com.groovycow.misionessecundarias.domain.model.MissionSessionRequiredException
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.DeleteMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
@@ -37,6 +38,7 @@ class CreateMissionViewModelTest {
     private val createMissionUseCase = mockk<CreateMissionUseCase>()
     private val updateMissionDraftUseCase = mockk<UpdateMissionDraftUseCase>()
     private val getMyDraftsUseCase = mockk<GetMyDraftsUseCase>()
+    private val deleteMissionDraftUseCase = mockk<DeleteMissionDraftUseCase>()
     private val validator =
         MissionDraftValidator(
             Clock.fixed(Instant.parse("2026-11-05T17:00:00Z"), ZoneId.of("America/Bogota")),
@@ -198,11 +200,26 @@ class CreateMissionViewModelTest {
         assertEquals("Siembra en Parque Dog", draftSlot.captured.title)
     }
 
+    @Test
+    fun deletingDraftRemovesItFromTheAccountDrafts() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        coEvery { deleteMissionDraftUseCase(draft.id) } returns Result.success(Unit)
+        val viewModel = newViewModel()
+
+        viewModel.deleteDraft(draft.id)
+
+        assertTrue(viewModel.uiState.value.drafts.isEmpty())
+        assertNull(viewModel.uiState.value.deletingDraftId)
+        coVerify(exactly = 1) { deleteMissionDraftUseCase(draft.id) }
+    }
+
     private fun newViewModel() =
         CreateMissionViewModel(
             createMissionUseCase,
             updateMissionDraftUseCase,
             getMyDraftsUseCase,
+            deleteMissionDraftUseCase,
             validator,
         )
 

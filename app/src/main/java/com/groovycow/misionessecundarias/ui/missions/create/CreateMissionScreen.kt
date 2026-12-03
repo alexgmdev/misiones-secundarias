@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -136,8 +138,10 @@ fun CreateMissionScreen(
                     modifier = Modifier.padding(padding),
                     drafts = state.drafts,
                     isLoadingDrafts = state.isLoadingDrafts,
+                    deletingDraftId = state.deletingDraftId,
                     onSelect = viewModel::onModalitySelected,
                     onDraftSelected = viewModel::onDraftSelected,
+                    onDeleteDraft = viewModel::deleteDraft,
                 )
             }
 
@@ -254,9 +258,12 @@ private fun ModalitySelector(
     modifier: Modifier,
     drafts: List<Mission>,
     isLoadingDrafts: Boolean,
+    deletingDraftId: String?,
     onSelect: (MissionModality) -> Unit,
     onDraftSelected: (Mission) -> Unit,
+    onDeleteDraft: (String) -> Unit,
 ) {
+    var draftToDelete by remember { mutableStateOf<Mission?>(null) }
     Column(
         modifier =
             modifier
@@ -295,27 +302,89 @@ private fun ModalitySelector(
             )
             Text("Continúa un borrador guardado y publícalo cuando esté listo.")
             drafts.forEach { draft ->
-                DraftCard(draft = draft, onClick = { onDraftSelected(draft) })
+                DraftCard(
+                    draft = draft,
+                    isDeleting = deletingDraftId == draft.id,
+                    onClick = { onDraftSelected(draft) },
+                    onDelete = { draftToDelete = draft },
+                )
             }
         }
+    }
+
+    draftToDelete?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { if (deletingDraftId == null) draftToDelete = null },
+            title = { Text("Eliminar borrador") },
+            text = {
+                Text(
+                    "¿Seguro que quieres eliminar \"${draft.title}\"? " +
+                        "Esta acción no se puede deshacer.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteDraft(draft.id)
+                        draftToDelete = null
+                    },
+                    enabled = deletingDraftId == null,
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { draftToDelete = null },
+                    enabled = deletingDraftId == null,
+                ) {
+                    Text("Cancelar")
+                }
+            },
+        )
     }
 }
 
 @Composable
 private fun DraftCard(
     draft: Mission,
+    isDeleting: Boolean,
     onClick: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = CreamSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(draft.title, color = ForestGreen, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(formatMissionDateTime(draft.dateTime), color = BarkBrown)
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !isDeleting, onClick = onClick)
+                    .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(draft.title, color = ForestGreen, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(formatMissionDateTime(draft.dateTime), color = BarkBrown)
+            }
+            if (isDeleting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = "Eliminar borrador",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
         }
     }
 }

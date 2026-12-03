@@ -37,6 +37,7 @@ import com.groovycow.misionessecundarias.domain.usecase.CompleteMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ConfirmArrivalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCase
+import com.groovycow.misionessecundarias.domain.usecase.DeleteMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetAdminMetricsUseCase
@@ -140,6 +141,7 @@ val repositoryModule =
         factory { PublishMissionUseCase(get(), Clock.system(ZoneId.of("America/Bogota"))) }
         factory { PublishMissionByIdUseCase(get(), get()) }
         factory { UpdateMissionDraftUseCase(get()) }
+        factory { DeleteMissionDraftUseCase(get()) }
         factory { ApplyToMissionUseCase(get()) }
         factory { CancelApplicationUseCase(get()) }
         factory { GetMyApplicationsUseCase(get()) }
@@ -188,7 +190,7 @@ val repositoryModule =
 
         // ViewModels
         viewModel { MissionViewModel(get(), get()) }
-        viewModel { CreateMissionViewModel(get(), get(), get(), get()) }
+        viewModel { CreateMissionViewModel(get(), get(), get(), get(), get()) }
         viewModel { PublishMissionViewModel(get(), get()) }
         viewModel { EditMissionViewModel(get()) }
         viewModel { RatePublisherViewModel(get()) }

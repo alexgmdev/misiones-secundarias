@@ -80,6 +80,19 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             updated ?: error("El borrador no existe, no te pertenece o ya fue publicado.")
         }
 
+    override suspend fun deleteMissionDraft(id: String) =
+        withContext(Dispatchers.IO) {
+            val publisherId = authenticatedUserId("eliminar un borrador")
+            supabase.from("missions").delete {
+                filter {
+                    eq("id", id)
+                    eq("publisher_id", publisherId)
+                    eq("status", DRAFT_STATUS)
+                }
+            }
+            Unit
+        }
+
     /** Convierte el borrador del formulario en la fila que se inserta/actualiza en `missions`. */
     private fun CreateMissionDraft.toInsertDto(publisherId: String): MissionInsertDto {
         val location =

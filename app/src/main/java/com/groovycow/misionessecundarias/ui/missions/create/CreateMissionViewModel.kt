@@ -9,6 +9,7 @@ import com.groovycow.misionessecundarias.domain.model.MissionField
 import com.groovycow.misionessecundarias.domain.model.MissionModality
 import com.groovycow.misionessecundarias.domain.model.MissionSessionRequiredException
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.DeleteMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.util.GeoUtils
@@ -65,6 +66,8 @@ data class CreateMissionUiState(
     val isLoadingDrafts: Boolean = false,
     /** Identificador del borrador en edición; nulo cuando se crea uno nuevo. */
     val editingDraftId: String? = null,
+    /** Identificador del borrador que se está eliminando. */
+    val deletingDraftId: String? = null,
 )
 
 /** Maneja los cambios, validación y persistencia del formulario de creación. */
@@ -72,6 +75,7 @@ class CreateMissionViewModel(
     private val createMissionUseCase: CreateMissionUseCase,
     private val updateMissionDraftUseCase: UpdateMissionDraftUseCase,
     private val getMyDraftsUseCase: GetMyDraftsUseCase,
+    private val deleteMissionDraftUseCase: DeleteMissionDraftUseCase,
     private val validator: MissionDraftValidator,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(CreateMissionUiState())
@@ -190,6 +194,35 @@ class CreateMissionViewModel(
 
     /** Actualiza la hora de inicio. */
     fun onTimeChange(value: LocalTime?) = updateField(MissionField.TIME) { copy(time = value) }
+
+    /**
+     * Elimina un borrador propio y lo quita de la lista local.
+     *
+     * @param missionId Identificador del borrador a eliminar.
+     */
+    fun deleteDraft(missionId: String) {
+        if (_uiState.value.deletingDraftId != null) return
+        _uiState.value = _uiState.value.copy(deletingDraftId = missionId, submissionError = null)
+        viewModelScope.launch {
+            deleteMissionDraftUseCase(missionId).fold(
+                onSuccess = {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            drafts = _uiState.value.drafts.filterNot { it.id == missionId },
+                            deletingDraftId = null,
+                            editingDraftId = _uiState.value.editingDraftId?.takeIf { it != missionId },
+                        )
+                },
+                onFailure = { exception ->
+                    _uiState.value =
+                        _uiState.value.copy(
+                            deletingDraftId = null,
+                            submissionError = exception.toMissionError(),
+                        )
+                },
+            )
+        }
+    }
 
     /** Restablece el formulario para un nuevo borrador y recarga los borradores. */
     fun reset() {
