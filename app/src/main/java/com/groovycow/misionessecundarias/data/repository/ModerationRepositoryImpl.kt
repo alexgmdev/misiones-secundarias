@@ -130,6 +130,15 @@ class ModerationRepositoryImpl(
                 .decodeAs<Boolean>()
         }
 
+    override suspend fun dismissReport(reportId: String): ReportStatus =
+        withContext(Dispatchers.IO) {
+            val result =
+                supabase.postgrest
+                    .rpc("dismiss_moderation_report", buildJsonObject { put("p_report_id", reportId) })
+                    .decodeAs<String>()
+            ReportStatus.fromDbValue(result)
+        }
+
     override suspend fun suspendReportedUser(
         reportId: String,
         reason: String,

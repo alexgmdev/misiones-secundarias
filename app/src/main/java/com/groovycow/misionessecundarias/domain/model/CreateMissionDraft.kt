@@ -21,6 +21,8 @@ data class CreateMissionDraft(
     val date: LocalDate?,
     /** Hora de inicio, nula mientras no se seleccione. */
     val time: LocalTime?,
+    /** Indica que la fecha y hora se acordarán por votación en el foro (HU-022). */
+    val consensusDate: Boolean = false,
     /** Nombre o dirección del punto de encuentro; solo aplica a misiones de campo. */
     val meetingPoint: String,
     /** Latitud del punto del mapa; solo aplica a misiones de campo. */

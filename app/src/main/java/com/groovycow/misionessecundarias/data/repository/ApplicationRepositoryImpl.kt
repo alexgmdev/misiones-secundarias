@@ -172,13 +172,13 @@ class ApplicationRepositoryImpl(
             }
 
             val missionStart =
-                runCatching {
-                    OffsetDateTime.parse(application.mission.dateTime)
-                }.getOrElse {
-                    error("No fue posible validar la fecha de inicio de la misión.")
+                application.mission.dateTime?.let { dateTime ->
+                    runCatching { OffsetDateTime.parse(dateTime) }.getOrElse {
+                        error("No fue posible validar la fecha de inicio de la misión.")
+                    }
                 }
 
-            check(missionStart.isAfter(OffsetDateTime.now())) {
+            check(missionStart == null || missionStart.isAfter(OffsetDateTime.now())) {
                 "No puedes retirarte después de la hora de inicio de la misión."
             }
 
@@ -297,14 +297,16 @@ class ApplicationRepositoryImpl(
     }
 
     private fun sameInstant(
-        first: String,
-        second: String,
-    ): Boolean =
-        runCatching {
+        first: String?,
+        second: String?,
+    ): Boolean {
+        if (first == null || second == null) return false
+        return runCatching {
             OffsetDateTime.parse(first).toInstant() == OffsetDateTime.parse(second).toInstant()
         }.getOrElse {
             first == second
         }
+    }
 
     override suspend fun markOnWay(missionId: String): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -368,7 +370,7 @@ private data class ApplicationInsert(
 private data class MissionApplicationInfo(
     @SerialName("publisher_id") val publisherId: String,
     val status: String,
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
 )
 
 @Serializable
@@ -378,7 +380,7 @@ private data class AcceptedApplicationSchedule(
 
 @Serializable
 private data class MissionSchedule(
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
 )
 
 @Serializable
@@ -390,7 +392,7 @@ private data class CancellableApplication(
 
 @Serializable
 private data class CancellableMission(
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
     val status: String,
 )
 

@@ -89,7 +89,7 @@ fun MissionDetailRoute(
     missionLocationWkt: String?,
     missionTitle: String,
     missionDescription: String,
-    missionDateTime: String,
+    missionDateTime: String?,
     maxParticipants: Int,
     missionCapacityPolicy: String = CapacityPolicy.CERRAR.databaseValue,
     modality: String,
@@ -101,6 +101,7 @@ fun MissionDetailRoute(
     approximateZone: String,
     onBack: () -> Unit,
     onManageApplicants: () -> Unit,
+    onOpenForum: () -> Unit = {},
     onEditMission: () -> Unit = {},
     applicationViewModel: ApplicationViewModel = koinViewModel(),
     reputationViewModel: PublisherReputationViewModel = koinViewModel(),
@@ -133,6 +134,7 @@ fun MissionDetailRoute(
         approximateZone = approximateZone,
         onBack = onBack,
         onManageApplicants = onManageApplicants,
+        onOpenForum = onOpenForum,
         onEditMission = onEditMission,
         onApply = { applicationViewModel.applyToMission(missionId) },
         onMarkOnWay = { applicationViewModel.markOnWay(missionId) },
@@ -197,7 +199,7 @@ private fun ArrivalConfirmationContent(
         title = { Text("Confirmar llegada") },
         text = {
             Column {
-                Text("${request.participantName} marcó «Llegué». ¿Puedes confirmar su llegada?")
+                Text("${request.participantName} marcÃ³ Â«LleguÃ©Â». Â¿Puedes confirmar su llegada?")
                 if (state.failedApplicationId == request.applicationId) {
                     state.confirmationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -208,7 +210,7 @@ private fun ArrivalConfirmationContent(
                 onClick = { viewModel.confirm(missionId, request.applicationId) },
                 enabled = !sending,
             ) {
-                Text(if (sending) "Confirmando…" else "Confirmar llegada")
+                Text(if (sending) "Confirmandoâ€¦" else "Confirmar llegada")
             }
         },
         dismissButton = {
@@ -225,7 +227,7 @@ fun MissionDetailScreen(
     missionLocationWkt: String?,
     missionTitle: String,
     missionDescription: String,
-    missionDateTime: String,
+    missionDateTime: String?,
     maxParticipants: Int,
     missionCapacityPolicy: String = CapacityPolicy.CERRAR.databaseValue,
     modality: String,
@@ -238,6 +240,7 @@ fun MissionDetailScreen(
     approximateZone: String,
     onBack: () -> Unit,
     onManageApplicants: () -> Unit = {},
+    onOpenForum: () -> Unit = {},
     onEditMission: () -> Unit = {},
     onApply: () -> Unit = {},
     onMarkOnWay: () -> Unit = {},
@@ -267,10 +270,10 @@ fun MissionDetailScreen(
                 if (isValid) {
                     onArrived(location.latitude, location.longitude)
                 } else {
-                    distanceError = "Estás muy lejos. Debes estar a menos de 50 metros."
+                    distanceError = "EstÃ¡s muy lejos. Debes estar a menos de 50 metros."
                 }
             } else {
-                distanceError = "No fue posible obtener tu ubicación GPS."
+                distanceError = "No fue posible obtener tu ubicaciÃ³n GPS."
             }
         }
         Unit
@@ -283,7 +286,7 @@ fun MissionDetailScreen(
             if (isGranted) {
                 validateLocation()
             } else {
-                distanceError = "Debes conceder el permiso de ubicación para validar tu llegada."
+                distanceError = "Debes conceder el permiso de ubicaciÃ³n para validar tu llegada."
             }
         }
 
@@ -307,7 +310,7 @@ fun MissionDetailScreen(
         topBar = {
             TopAppBar(
                 modifier = Modifier.statusBarsPadding(),
-                title = { Text("Misión", color = ForestGreen, fontWeight = FontWeight.ExtraBold) },
+                title = { Text("MisiÃ³n", color = ForestGreen, fontWeight = FontWeight.ExtraBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = EarthOrange)
@@ -353,7 +356,7 @@ fun MissionDetailScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = "Empieza el $formattedDate",
+                text = missionStartText(missionDateTime, formattedDate),
                 modifier = Modifier.fillMaxWidth(),
                 color = BarkBrown,
                 style = MaterialTheme.typography.titleMedium,
@@ -365,8 +368,8 @@ fun MissionDetailScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             InfoLabel(
-                title = "Tipo de misión",
-                value = if (modality.equals("remota", ignoreCase = true)) "Misión remota" else "Misión de campo",
+                title = "Tipo de misiÃ³n",
+                value = if (modality.equals("remota", ignoreCase = true)) "MisiÃ³n remota" else "MisiÃ³n de campo",
                 accentColor = RiverTeal,
                 backgroundColor = LightRiver,
             )
@@ -375,8 +378,8 @@ fun MissionDetailScreen(
 
             if (modality.equals("campo", ignoreCase = true)) {
                 InfoSection(
-                    title = "Ubicación aproximada",
-                    text = "$approximateZone\n\n(La dirección exacta se revelará al ser aceptado)",
+                    title = "UbicaciÃ³n aproximada",
+                    text = "$approximateZone\n\n(La direcciÃ³n exacta se revelarÃ¡ al ser aceptado)",
                     accentColor = EarthOrange,
                     backgroundColor = LightEarth,
                 )
@@ -384,15 +387,15 @@ fun MissionDetailScreen(
             }
 
             InfoSection(
-                title = "Para esta misión necesitarás",
-                text = requirements?.takeIf { it.isNotBlank() } ?: "No hay requerimientos específicos.",
+                title = "Para esta misiÃ³n necesitarÃ¡s",
+                text = requirements?.takeIf { it.isNotBlank() } ?: "No hay requerimientos especÃ­ficos.",
                 accentColor = LeafGreen,
                 backgroundColor = LightLeaf,
             )
 
             Spacer(modifier = Modifier.height(14.dp))
             InfoSection(
-                title = "Descripción de la misión",
+                title = "DescripciÃ³n de la misiÃ³n",
                 text = missionDescription,
                 accentColor = EarthOrange,
                 backgroundColor = LightEarth,
@@ -423,6 +426,13 @@ fun MissionDetailScreen(
             )
 
             Spacer(modifier = Modifier.height(18.dp))
+
+            OutlinedButton(
+                onClick = onOpenForum,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Foro de la misión")
+            }
 
             MissionActionSection(
                 applicationState = applicationState,
@@ -459,7 +469,7 @@ fun MissionDetailScreen(
             containerColor = CreamSurface,
             title = {
                 Text(
-                    text = if (applicationState.isError) "Error" else "Información",
+                    text = if (applicationState.isError) "Error" else "InformaciÃ³n",
                     color = if (applicationState.isError) AlertCoral else ForestGreen,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -523,9 +533,9 @@ private fun MissionActionSection(
                     } else {
                         Text(
                             if (applicationState.hasArrived) {
-                                "¡Llegada Registrada!"
+                                "Â¡Llegada Registrada!"
                             } else {
-                                "Marcar Llegué (GPS < 50m)"
+                                "Marcar LleguÃ© (GPS < 50m)"
                             },
                         )
                     }
@@ -563,7 +573,7 @@ private fun MissionActionSection(
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(2.dp, EarthOrange),
             ) {
-                Text("Editar misión", color = ForestGreen, fontWeight = FontWeight.ExtraBold)
+                Text("Editar misiÃ³n", color = ForestGreen, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
@@ -574,8 +584,8 @@ private fun PrimaryActionText(state: ApplicationUiState) {
     val text =
         when {
             state.isPublisher -> "Gestionar postulantes"
-            state.wasSubmitted -> "Postulación enviada"
-            else -> "Postularse a la misión"
+            state.wasSubmitted -> "PostulaciÃ³n enviada"
+            else -> "Postularse a la misiÃ³n"
         }
     Text(text = text, fontWeight = FontWeight.ExtraBold)
 }
@@ -602,7 +612,7 @@ private fun PublisherCard(
             Text("Publicado por", color = BarkBrown, fontWeight = FontWeight.Bold)
             reputation?.let {
                 Text(
-                    text = "★ ${it.average} · ${it.total} valoraciones",
+                    text = "â˜… ${it.average} Â· ${it.total} valoraciones",
                     color = SunYellow,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.bodySmall,
@@ -633,7 +643,7 @@ private fun MissionLocationPanel(modality: String) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (isRemote) {
                 Text(
-                    "Esta misión es remota y no requiere una ubicación física.",
+                    "Esta misiÃ³n es remota y no requiere una ubicaciÃ³n fÃ­sica.",
                     color = ForestGreen,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -671,7 +681,7 @@ private fun MissionLocationPanel(modality: String) {
                     }
                 }
                 Text(
-                    "MAPA DE UBICACIÓN",
+                    "MAPA DE UBICACIÃ“N",
                     color = ForestGreen,
                     fontWeight = FontWeight.ExtraBold,
                     modifier =
@@ -683,7 +693,7 @@ private fun MissionLocationPanel(modality: String) {
                 )
                 Icon(
                     Icons.Default.LocationOn,
-                    contentDescription = "Ubicación aproximada",
+                    contentDescription = "UbicaciÃ³n aproximada",
                     tint = AlertCoral,
                     modifier = Modifier.size(54.dp),
                 )
@@ -734,6 +744,11 @@ private fun InfoSection(
         }
     }
 }
+
+private fun missionStartText(
+    dateTime: String?,
+    formattedDate: String,
+): String = if (dateTime == null) formattedDate else "Empieza el $formattedDate"
 
 private val ForestGreen = Color(0xFF214E34)
 private val LeafGreen = Color(0xFF64A95C)

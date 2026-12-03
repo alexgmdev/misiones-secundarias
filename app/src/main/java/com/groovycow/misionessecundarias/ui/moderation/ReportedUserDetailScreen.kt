@@ -142,6 +142,21 @@ private fun UserAuditContent(
         item {
             AuditCard {
                 Text(
+                    text = "Desestimar denuncia",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = UserAuditForest,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Spacer(Modifier.height(10.dp))
+                DismissReportAction(
+                    report = report,
+                    onDismissed = onReportStatusChanged,
+                )
+            }
+        }
+        item {
+            AuditCard {
+                Text(
                     text = "Acción sobre la cuenta",
                     style = MaterialTheme.typography.titleMedium,
                     color = UserAuditForest,

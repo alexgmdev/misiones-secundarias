@@ -47,6 +47,8 @@ data class CreateMissionUiState(
     val date: LocalDate? = null,
     /** Hora de inicio seleccionada. */
     val time: LocalTime? = null,
+    /** Indica que la fecha y hora se acordarán por votación en el foro (HU-022). */
+    val consensusDate: Boolean = false,
     /** Errores de validación por campo. */
     val fieldErrors: Map<MissionField, MissionError> = emptyMap(),
     /** Indica que el guardado está en curso. */
@@ -114,6 +116,28 @@ class CreateMissionViewModel(
 
     /** Actualiza la hora de inicio. */
     fun onTimeChange(value: LocalTime?) = updateField(MissionField.TIME) { copy(time = value) }
+
+    /**
+     * Marca o desmarca que la fecha y hora se consensuarán en el foro (HU-022).
+     * Al marcarla se descartan los errores de fecha y hora.
+     */
+    fun onConsensusDateChange(value: Boolean) {
+        val current = _uiState.value
+        if (current.isSaving || current.savedMission != null) return
+        val errors =
+            if (value) {
+                current.fieldErrors - MissionField.DATE - MissionField.TIME
+            } else {
+                current.fieldErrors
+            }
+        _uiState.value =
+            current.copy(
+                consensusDate = value,
+                fieldErrors = errors,
+                submissionError = null,
+                previewDraft = null,
+            )
+    }
 
     /** Restablece el formulario para un nuevo borrador. */
     fun reset() {
@@ -196,6 +220,7 @@ class CreateMissionViewModel(
             modality = modality,
             date = date,
             time = time,
+            consensusDate = consensusDate,
             meetingPoint = meetingPoint,
             latitude = latitude.toCoordinateOrNull(),
             longitude = longitude.toCoordinateOrNull(),

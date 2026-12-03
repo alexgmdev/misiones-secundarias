@@ -21,6 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -227,7 +228,13 @@ fun CreateMissionScreen(
                         if (publishState.isPublishing) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Publicar Misión")
+                            Text(
+                                if (state.modality == MissionModality.REMOTA) {
+                                    "Publicar Misión Remota"
+                                } else {
+                                    "Publicar Misión"
+                                },
+                            )
                         }
                     }
                 }
@@ -338,7 +345,12 @@ private fun MissionDraftForm(
             enabled = !state.isSaving,
         )
         MissionInputField(
-            label = "Requisitos (ropa, agua, materiales)",
+            label =
+                if (state.modality == MissionModality.REMOTA) {
+                    "Requerimientos digitales (software, conexión, materiales)"
+                } else {
+                    "Requisitos (ropa, agua, materiales)"
+                },
             value = state.requirements,
             onValueChange = viewModel::onRequirementsChange,
             error = state.fieldErrors[MissionField.REQUIREMENTS],
@@ -403,20 +415,42 @@ private fun MissionDraftForm(
             }
         }
 
-        DateTimePickerButton(
-            label = "Fecha de inicio",
-            value = state.date?.format(DATE_FORMAT),
-            error = state.fieldErrors[MissionField.DATE],
-            onClick = onChooseDate,
-            enabled = !state.isSaving,
-        )
-        DateTimePickerButton(
-            label = "Hora de inicio",
-            value = state.time?.format(TIME_FORMAT),
-            error = state.fieldErrors[MissionField.TIME],
-            onClick = onChooseTime,
-            enabled = !state.isSaving,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Checkbox(
+                checked = state.consensusDate,
+                onCheckedChange = viewModel::onConsensusDateChange,
+                enabled = !state.isSaving,
+            )
+            Text(
+                text = "Consensuar fecha y hora en el foro",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (state.consensusDate) {
+            Text(
+                text = "La misión se publicará con la etiqueta \"Fecha por consensuar en foro\".",
+                style = MaterialTheme.typography.bodySmall,
+                color = BarkBrown,
+            )
+        } else {
+            DateTimePickerButton(
+                label = "Fecha de inicio",
+                value = state.date?.format(DATE_FORMAT),
+                error = state.fieldErrors[MissionField.DATE],
+                onClick = onChooseDate,
+                enabled = !state.isSaving,
+            )
+            DateTimePickerButton(
+                label = "Hora de inicio",
+                value = state.time?.format(TIME_FORMAT),
+                error = state.fieldErrors[MissionField.TIME],
+                onClick = onChooseTime,
+                enabled = !state.isSaving,
+            )
+        }
         MissionInputField(
             label = "Cupo máximo",
             value = state.maxParticipants,

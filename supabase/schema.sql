@@ -710,126 +710,288 @@ CREATE POLICY "Accepted solvers send progress signals" ON mission_progress_signa
 GRANT SELECT ON public.mission_progress_signals TO authenticated;
 GRANT INSERT (mission_id, solver_id, kind) ON public.mission_progress_signals TO authenticated;
 
--- Hora del último cambio de ánimo, para las alertas del panel (HU-061)
-ALTER TABLE public.mission_moods
-    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL;
-
--- La hora la fija siempre la base de datos, aunque el cliente envíe otra.
-CREATE OR REPLACE FUNCTION public.touch_mission_mood()
-RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $function$
-BEGIN
-    NEW.updated_at = now();
-    RETURN NEW;
-END
-$function$;
-
-DROP TRIGGER IF EXISTS mission_moods_touch ON public.mission_moods;
-CREATE TRIGGER mission_moods_touch BEFORE INSERT OR UPDATE ON public.mission_moods
-    FOR EACH ROW EXECUTE FUNCTION public.touch_mission_mood();
-
--- Solicitudes de rendición anticipada (HU-062)
-CREATE TABLE IF NOT EXISTS public.mission_surrender_requests (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    mission_id UUID REFERENCES public.missions(id) ON DELETE CASCADE NOT NULL,
-    status TEXT DEFAULT 'abierta' NOT NULL CHECK (status IN ('abierta', 'aprobada', 'rechazada')),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
-);
--- Solo puede haber una votación abierta por misión.
-CREATE UNIQUE INDEX IF NOT EXISTS mission_surrender_one_open_idx
-    ON public.mission_surrender_requests (mission_id) WHERE status = 'abierta';
-
-ALTER TABLE public.mission_surrender_requests ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Participants read surrender requests" ON public.mission_surrender_requests;
-CREATE POLICY "Participants read surrender requests" ON public.mission_surrender_requests
-    FOR SELECT TO authenticated
-    USING (
-        auth.uid() IN (SELECT publisher_id FROM public.missions WHERE id = mission_id)
-        OR EXISTS (SELECT 1 FROM public.applications a
-                    WHERE a.mission_id = mission_surrender_requests.mission_id
-                      AND a.solver_id = auth.uid() AND a.status = 'Aceptado'));
-
-DROP POLICY IF EXISTS "Publishers request surrender" ON public.mission_surrender_requests;
-CREATE POLICY "Publishers request surrender" ON public.mission_surrender_requests
-    FOR INSERT TO authenticated
-    WITH CHECK (EXISTS (
-        SELECT 1 FROM public.missions m
-         WHERE m.id = mission_surrender_requests.mission_id AND m.publisher_id = auth.uid()
-           AND m.status = 'En progreso'));
-
--- El cliente solo indica la misión: el estado y la fecha los fija la base de datos.
-GRANT SELECT ON public.mission_surrender_requests TO authenticated;
-GRANT INSERT (mission_id) ON public.mission_surrender_requests TO authenticated;
-
--- Votos de rendición anticipada y resolución de la votación (HU-063)
-CREATE TABLE IF NOT EXISTS public.mission_surrender_votes (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    request_id UUID REFERENCES public.mission_surrender_requests(id) ON DELETE CASCADE NOT NULL,
-    solver_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
-    approves BOOLEAN NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
-    CONSTRAINT mission_surrender_one_vote_per_solver UNIQUE (request_id, solver_id)
-);
-
-ALTER TABLE public.mission_surrender_votes ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Read surrender votes" ON public.mission_surrender_votes;
-CREATE POLICY "Read surrender votes" ON public.mission_surrender_votes FOR SELECT TO authenticated
-    USING (
-        auth.uid() = solver_id
-        OR EXISTS (SELECT 1 FROM public.mission_surrender_requests r JOIN public.missions m ON m.id = r.mission_id
-                    WHERE r.id = mission_surrender_votes.request_id AND m.publisher_id = auth.uid()));
-
-DROP POLICY IF EXISTS "Accepted solvers vote surrender" ON public.mission_surrender_votes;
-CREATE POLICY "Accepted solvers vote surrender" ON public.mission_surrender_votes FOR INSERT TO authenticated
-    WITH CHECK (auth.uid() = solver_id AND EXISTS (
-        SELECT 1 FROM public.mission_surrender_requests r
-          JOIN public.missions m ON m.id = r.mission_id
-          JOIN public.applications a ON a.mission_id = r.mission_id
-         WHERE r.id = mission_surrender_votes.request_id AND r.status = 'abierta' AND m.status = 'En progreso'
-           AND a.solver_id = auth.uid() AND a.status = 'Aceptado'));
-
--- Cuenta los votos y resuelve la votación: con el 70% la misión queda cancelada y,
--- cuando ese porcentaje ya es imposible, la solicitud se rechaza.
-CREATE OR REPLACE FUNCTION public.resolve_mission_surrender()
-RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $resolve$
+-- Función RPC para desestimar un reporte infundado (HU - Moderación y Seguridad)
+CREATE OR REPLACE FUNCTION public.dismiss_moderation_report(p_report_id UUID)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 DECLARE
-    target_mission UUID;
-    solvers INTEGER;
-    approvals INTEGER;
-    rejections INTEGER;
-    needed INTEGER;
+    v_report RECORD;
 BEGIN
-    -- El bloqueo evita que dos votos simultáneos cuenten por separado.
-    SELECT r.mission_id INTO target_mission FROM public.mission_surrender_requests r
-     WHERE r.id = NEW.request_id AND r.status = 'abierta' FOR UPDATE;
+    IF NOT EXISTS (
+        SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'moderator'
+    ) THEN
+        RAISE EXCEPTION 'Acceso denegado: Se requiere rol de moderador.';
+    END IF;
+
+    SELECT * INTO v_report
+    FROM public.moderation_reports
+    WHERE id = p_report_id;
+
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'La votación ya está cerrada.';
+        RAISE EXCEPTION 'No se encontró el reporte especificado.';
     END IF;
 
-    SELECT count(*), count(*) FILTER (WHERE v.approves), count(*) FILTER (WHERE NOT v.approves)
-      INTO solvers, approvals, rejections
-      FROM public.applications a
-      LEFT JOIN public.mission_surrender_votes v ON v.request_id = NEW.request_id AND v.solver_id = a.solver_id
-     WHERE a.mission_id = target_mission AND a.status = 'Aceptado';
-
-    needed := (solvers * 70 + 99) / 100;
-
-    IF approvals >= needed THEN
-        UPDATE public.missions SET status = 'Cancelada' WHERE id = target_mission AND status = 'En progreso';
-        UPDATE public.mission_surrender_requests SET status = 'aprobada' WHERE id = NEW.request_id;
-    ELSIF solvers - rejections < needed THEN
-        UPDATE public.mission_surrender_requests SET status = 'rechazada' WHERE id = NEW.request_id;
+    IF v_report.status NOT IN ('Pendiente', 'En revisión') THEN
+        RAISE EXCEPTION 'Solo se pueden desestimar reportes activos.';
     END IF;
-    RETURN NULL;
-END
-$resolve$;
 
-REVOKE ALL ON FUNCTION public.resolve_mission_surrender() FROM PUBLIC, anon, authenticated;
+    UPDATE public.moderation_reports
+    SET status = 'Desestimado'
+    WHERE id = p_report_id;
 
-DROP TRIGGER IF EXISTS mission_surrender_votes_resolve ON public.mission_surrender_votes;
-CREATE TRIGGER mission_surrender_votes_resolve AFTER INSERT ON public.mission_surrender_votes
-    FOR EACH ROW EXECUTE FUNCTION public.resolve_mission_surrender();
+    -- Notificar al denunciante sobre la resolución del reporte
+    INSERT INTO public.user_notifications (user_id, source_report_id, title, message)
+    VALUES (
+        v_report.reporter_id,
+        p_report_id,
+        'Reporte desestimado',
+        'El equipo de moderación revisó tu reporte y determinó que el contenido cumple con las normas comunitarias.'
+    );
 
-GRANT SELECT ON public.mission_surrender_votes TO authenticated;
-GRANT INSERT (request_id, solver_id, approves) ON public.mission_surrender_votes TO authenticated;
+    RETURN 'Desestimado';
+END;
+$$;
+
+COMMENT ON FUNCTION public.dismiss_moderation_report(UUID) IS 'Archiva un reporte infundado como Desestimado sin aplicar sanciones.';
+GRANT EXECUTE ON FUNCTION public.dismiss_moderation_report(UUID) TO authenticated;
+
+-- ==========================================
+-- FORO Y CONSULTAS DE MISIÓN
+-- ==========================================
+
+-- Tablas para Preguntas del Foro
+CREATE TABLE IF NOT EXISTS public.mission_forum_questions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mission_id UUID NOT NULL REFERENCES public.missions(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL CHECK (char_length(trim(title)) BETWEEN 5 AND 120),
+    content TEXT NOT NULL CHECK (char_length(trim(content)) BETWEEN 10 AND 2000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_interaction_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_questions_mission_interaction
+ON public.mission_forum_questions (mission_id, last_interaction_at DESC);
+
+ALTER TABLE public.mission_forum_questions ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT ON public.mission_forum_questions TO authenticated;
+
+DROP POLICY IF EXISTS "Mission participants read forum questions" ON public.mission_forum_questions;
+CREATE POLICY "Mission participants read forum questions"
+ON public.mission_forum_questions
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.missions m
+        WHERE m.id = mission_forum_questions.mission_id
+          AND m.publisher_id = auth.uid()
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM public.applications a
+        WHERE a.mission_id = mission_forum_questions.mission_id
+          AND a.solver_id = auth.uid()
+          AND a.status IN ('Postulado', 'Aceptado')
+    )
+);
+
+DROP POLICY IF EXISTS "Mission participants create forum questions" ON public.mission_forum_questions;
+CREATE POLICY "Mission participants create forum questions"
+ON public.mission_forum_questions
+FOR INSERT TO authenticated
+WITH CHECK (
+    author_id = auth.uid()
+    AND (
+        EXISTS (
+            SELECT 1
+            FROM public.missions m
+            WHERE m.id = mission_forum_questions.mission_id
+              AND m.publisher_id = auth.uid()
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM public.applications a
+            WHERE a.mission_id = mission_forum_questions.mission_id
+              AND a.solver_id = auth.uid()
+              AND a.status IN ('Postulado', 'Aceptado')
+        )
+    )
+);
+
+-- Tablas para Respuestas del Foro
+CREATE TABLE IF NOT EXISTS public.mission_forum_replies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_id UUID NOT NULL
+        REFERENCES public.mission_forum_questions(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+    content TEXT NOT NULL
+        CHECK (char_length(trim(content)) BETWEEN 1 AND 2000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_replies_question_created
+ON public.mission_forum_replies (question_id, created_at ASC);
+
+ALTER TABLE public.mission_forum_replies ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT ON public.mission_forum_replies TO authenticated;
+
+DROP POLICY IF EXISTS "Participants read forum replies" ON public.mission_forum_replies;
+CREATE POLICY "Participants read forum replies"
+ON public.mission_forum_replies
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.mission_forum_questions q
+        WHERE q.id = mission_forum_replies.question_id
+    )
+);
+
+DROP POLICY IF EXISTS "Participants create forum replies" ON public.mission_forum_replies;
+CREATE POLICY "Participants create forum replies"
+ON public.mission_forum_replies
+FOR INSERT TO authenticated
+WITH CHECK (
+    author_id = auth.uid()
+    AND EXISTS (
+        SELECT 1
+        FROM public.mission_forum_questions q
+        WHERE q.id = mission_forum_replies.question_id
+    )
+);
+
+CREATE OR REPLACE FUNCTION public.update_forum_question_interaction()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    UPDATE public.mission_forum_questions
+    SET last_interaction_at = NEW.created_at
+    WHERE id = NEW.question_id;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_forum_reply_interaction ON public.mission_forum_replies;
+CREATE TRIGGER trg_forum_reply_interaction
+AFTER INSERT ON public.mission_forum_replies
+FOR EACH ROW
+EXECUTE FUNCTION public.update_forum_question_interaction();
+
+-- Tablas para Propuestas y Votaciones del Foro
+CREATE TABLE IF NOT EXISTS public.mission_forum_proposals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mission_id UUID NOT NULL
+        REFERENCES public.missions(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL
+        CHECK (char_length(trim(title)) BETWEEN 5 AND 120),
+    description TEXT NOT NULL
+        CHECK (char_length(trim(description)) BETWEEN 10 AND 1000),
+    option_for TEXT NOT NULL
+        CHECK (char_length(trim(option_for)) BETWEEN 1 AND 80),
+    option_against TEXT NOT NULL
+        CHECK (char_length(trim(option_against)) BETWEEN 1 AND 80),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.mission_forum_votes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    proposal_id UUID NOT NULL
+        REFERENCES public.mission_forum_proposals(id) ON DELETE CASCADE,
+    voter_id UUID NOT NULL
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+    vote_for BOOLEAN NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT unique_vote_per_proposal UNIQUE (proposal_id, voter_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_proposals_mission
+ON public.mission_forum_proposals (mission_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_forum_votes_proposal
+ON public.mission_forum_votes (proposal_id);
+
+ALTER TABLE public.mission_forum_proposals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mission_forum_votes ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT, INSERT ON public.mission_forum_proposals TO authenticated;
+GRANT SELECT, INSERT ON public.mission_forum_votes TO authenticated;
+
+DROP POLICY IF EXISTS "Participants read forum proposals" ON public.mission_forum_proposals;
+CREATE POLICY "Participants read forum proposals"
+ON public.mission_forum_proposals
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1 FROM public.missions m
+        WHERE m.id = mission_forum_proposals.mission_id
+          AND m.publisher_id = auth.uid()
+    )
+    OR EXISTS (
+        SELECT 1 FROM public.applications a
+        WHERE a.mission_id = mission_forum_proposals.mission_id
+          AND a.solver_id = auth.uid()
+          AND a.status IN ('Postulado', 'Aceptado')
+    )
+);
+
+DROP POLICY IF EXISTS "Publishers create forum proposals" ON public.mission_forum_proposals;
+CREATE POLICY "Publishers create forum proposals"
+ON public.mission_forum_proposals
+FOR INSERT TO authenticated
+WITH CHECK (
+    author_id = auth.uid()
+    AND EXISTS (
+        SELECT 1 FROM public.missions m
+        WHERE m.id = mission_forum_proposals.mission_id
+          AND m.publisher_id = auth.uid()
+    )
+);
+
+DROP POLICY IF EXISTS "Participants read forum votes" ON public.mission_forum_votes;
+CREATE POLICY "Participants read forum votes"
+ON public.mission_forum_votes
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.mission_forum_proposals p
+        WHERE p.id = mission_forum_votes.proposal_id
+    )
+);
+
+DROP POLICY IF EXISTS "Participants vote once" ON public.mission_forum_votes;
+CREATE POLICY "Participants vote once"
+ON public.mission_forum_votes
+FOR INSERT TO authenticated
+WITH CHECK (
+    voter_id = auth.uid()
+    AND EXISTS (
+        SELECT 1
+        FROM public.mission_forum_proposals p
+        WHERE p.id = mission_forum_votes.proposal_id
+          AND (
+              EXISTS (
+                  SELECT 1 FROM public.missions m
+                  WHERE m.id = p.mission_id
+                    AND m.publisher_id = auth.uid()
+              )
+              OR EXISTS (
+                  SELECT 1 FROM public.applications a
+                  WHERE a.mission_id = p.mission_id
+                    AND a.solver_id = auth.uid()
+                    AND a.status IN ('Postulado', 'Aceptado')
+              )
+          )
+    )
+);
