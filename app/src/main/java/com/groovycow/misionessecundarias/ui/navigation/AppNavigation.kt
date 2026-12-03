@@ -33,6 +33,7 @@ import com.groovycow.misionessecundarias.ui.auth.recovery.RequestCodeScreen
 import com.groovycow.misionessecundarias.ui.auth.recovery.ResetPasswordScreen
 import com.groovycow.misionessecundarias.ui.auth.register.RegisterScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionDetailRoute
+import com.groovycow.misionessecundarias.ui.missions.MissionForumScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionListScreen
 import com.groovycow.misionessecundarias.ui.missions.PostulantesScreen
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
@@ -51,37 +52,37 @@ import com.groovycow.misionessecundarias.ui.settings.ChangePasswordScreen
 import com.groovycow.misionessecundarias.ui.settings.SettingsScreen
 import org.koin.androidx.compose.koinViewModel
 
-/** Destinos de la navegación manual de la aplicación. */
+/** Destinos de la navegaciÃƒÂ³n manual de la aplicaciÃƒÂ³n. */
 sealed interface AppDestination {
-    /** Portada para elegir entre iniciar sesión y crear una cuenta. */
+    /** Portada para elegir entre iniciar sesiÃƒÂ³n y crear una cuenta. */
     data object Welcome : AppDestination
 
-    /** Inicio de sesión (HU-002). */
+    /** Inicio de sesiÃƒÂ³n (HU-002). */
     data object Login : AppDestination
 
     /** Registro de cuenta (HU-001). */
     data object Register : AppDestination
 
-    /** Solicitud del código de recuperación de contraseña (HU-003). */
+    /** Solicitud del cÃƒÂ³digo de recuperaciÃƒÂ³n de contraseÃƒÂ±a (HU-003). */
     data object RequestCode : AppDestination
 
     /**
-     * Ingreso del código y nueva contraseña (HU-004).
+     * Ingreso del cÃƒÂ³digo y nueva contraseÃƒÂ±a (HU-004).
      *
-     * @property email Correo al que se envió el código.
+     * @property email Correo al que se enviÃƒÂ³ el cÃƒÂ³digo.
      */
     data class ResetPassword(val email: String) : AppDestination
 
-    /** Configuración inicial de perfil obligatoria, "Crea tu perfil" (HU-005). */
+    /** ConfiguraciÃƒÂ³n inicial de perfil obligatoria, "Crea tu perfil" (HU-005). */
     data object InitialProfile : AppDestination
 
-    /** Transitorio tras iniciar sesión: consulta si el perfil está completo (gate, D10). */
+    /** Transitorio tras iniciar sesiÃƒÂ³n: consulta si el perfil estÃƒÂ¡ completo (gate, D10). */
     data object CheckingProfile : AppDestination
 
-    /** Acceso limitado para presentar apelación por suspensión de cuenta. */
+    /** Acceso limitado para presentar apelaciÃƒÂ³n por suspensiÃƒÂ³n de cuenta. */
     data object AccountAppeal : AppDestination
 
-    /** Menú principal (`menu-principal`). */
+    /** MenÃƒÂº principal (`menu-principal`). */
     data object MainMenu : AppDestination
 
     /** Bandeja de notificaciones personales. */
@@ -90,56 +91,58 @@ sealed interface AppDestination {
     /** Lista de misiones. */
     data object MissionList : AppDestination
 
-    /** Formulario para crear un borrador de misión (HU-016). */
+    /** Formulario para crear un borrador de misiÃƒÂ³n (HU-016). */
     data object PublishMission : AppDestination
 
-    /** Detalle de la misión seleccionada. */
+    /** Detalle de la misiÃƒÂ³n seleccionada. */
     data object MissionDetail : AppDestination
 
-    /** Edición de una misión seleccionada por su publicador. */
+    data object MissionForum : AppDestination
+
+    /** EdiciÃƒÂ³n de una misiÃƒÂ³n seleccionada por su publicador. */
     data object EditMission : AppDestination
 
     /** Misiones creadas por el usuario, alcanzable desde el estado de las misiones. */
     data object MyMissions : AppDestination
 
-    /** Gestión de postulantes de la misión seleccionada (HU-041, HU-044 y HU-045). */
+    /** GestiÃƒÂ³n de postulantes de la misiÃƒÂ³n seleccionada (HU-041, HU-044 y HU-045). */
     data object MissionApplicants : AppDestination
 
-    /** Panel de ejecución en vivo con avatares de los solucionadores (HU-051). */
+    /** Panel de ejecuciÃƒÂ³n en vivo con avatares de los solucionadores (HU-051). */
     data object LiveMissionPanel : AppDestination
 
     /** Postulaciones del usuario. */
     data object MyApplications : AppDestination
 
-    /** Ajustes de la aplicación y cierre de sesión. */
+    /** Ajustes de la aplicaciÃƒÂ³n y cierre de sesiÃƒÂ³n. */
     data object Settings : AppDestination
 
-    /** Cambio de contraseña con la sesión activa, abierto desde Ajustes → Seguridad (HU-010). */
+    /** Cambio de contraseÃƒÂ±a con la sesiÃƒÂ³n activa, abierto desde Ajustes Ã¢â€ â€™ Seguridad (HU-010). */
     data object ChangePassword : AppDestination
 
     /** Panel Administrativo exclusivo para moderadores y administradores. */
     data object AdminPanel : AppDestination
 
-    /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
+    /** Cola de Reportes de ModeraciÃƒÂ³n (HU - ModeraciÃƒÂ³n y Seguridad). */
     data object ModerationReports : AppDestination
 
-    /** Contexto de una misión denunciada para auditoría. */
+    /** Contexto de una misiÃƒÂ³n denunciada para auditorÃƒÂ­a. */
     data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
 
-    /** Expediente de un usuario denunciado para auditoría. */
+    /** Expediente de un usuario denunciado para auditorÃƒÂ­a. */
     data class ReportedUserDetail(val report: ModerationReport) : AppDestination
 
     /**
-     * Pantalla de funcionalidad aún no implementada.
+     * Pantalla de funcionalidad aÃƒÂºn no implementada.
      *
-     * @property menuDestination Opción del menú que la originó.
+     * @property menuDestination OpciÃƒÂ³n del menÃƒÂº que la originÃƒÂ³.
      */
     data class Placeholder(val menuDestination: MainMenuDestination) : AppDestination
 }
 
 /**
- * Raíz de la navegación: espera a conocer la sesión guardada, fija el destino inicial una sola vez
- * (Welcome sin sesión, MainMenu con sesión) y luego enruta entre destinos.
+ * RaÃƒÂ­z de la navegaciÃƒÂ³n: espera a conocer la sesiÃƒÂ³n guardada, fija el destino inicial una sola vez
+ * (Welcome sin sesiÃƒÂ³n, MainMenu con sesiÃƒÂ³n) y luego enruta entre destinos.
  */
 @Composable
 fun AppNavigation() {
@@ -210,6 +213,9 @@ fun AppNavigation() {
         enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
     ) {
         destination = AppDestination.ModerationReports
+    }
+    BackHandler(enabled = currentDestination == AppDestination.MissionForum) {
+        destination = AppDestination.MissionDetail
     }
     BackHandler(enabled = currentDestination == AppDestination.EditMission) {
         destination = AppDestination.MissionDetail
@@ -322,7 +328,7 @@ private fun AppNavigationDestinationHost(
 
         AppDestination.InitialProfile -> {
             InitialProfileScreen(
-                // Punto único de navegación tras guardar el perfil inicial.
+                // Punto ÃƒÂºnico de navegaciÃƒÂ³n tras guardar el perfil inicial.
                 onProfileCompleted = { destination = ProfileFlowDestination.Onboarding(fromSettings = false) },
             )
         }
@@ -394,9 +400,16 @@ private fun AppNavigationDestinationHost(
                 },
                 onManageApplicants = { destination = AppDestination.MissionApplicants },
                 onEditMission = { destination = AppDestination.EditMission },
+                onOpenForum = { destination = AppDestination.MissionForum },
             )
         }
 
+        AppDestination.MissionForum ->
+            MissionForumDestination(
+                selectedMission?.id,
+                selectedMission?.title,
+                destinationState,
+            )
         AppDestination.EditMission ->
             EditMissionDestination(
                 mission = selectedMission,
@@ -409,24 +422,15 @@ private fun AppNavigationDestinationHost(
             )
 
         AppDestination.MissionApplicants -> {
-            val mission = selectedMission
-            if (mission == null) {
-                destination = AppDestination.MissionList
-            } else {
-                PostulantesScreen(
-                    missionId = mission.id,
-                    missionTitle = mission.title,
-                    onBack = { destination = AppDestination.MissionDetail },
-                    missionStatus = mission.status,
-                    onOpenLivePanel = { destination = AppDestination.LiveMissionPanel },
-                    onMissionStarted = { started ->
-                        selectedMission = started
-                        destination = AppDestination.LiveMissionPanel
-                    },
-                )
-            }
+            MissionApplicantsDestination(
+                mission = selectedMission,
+                onNavigate = { destination = it },
+                onMissionStarted = { started ->
+                    selectedMission = started
+                    destination = AppDestination.LiveMissionPanel
+                },
+            )
         }
-
         AppDestination.LiveMissionPanel -> {
             val mission = selectedMission
             if (mission == null) {
@@ -482,7 +486,7 @@ private fun AppNavigationDestinationHost(
                 onOpenReport = { report ->
                     destination =
                         when {
-                            report.targetType.equals("Misión", ignoreCase = true) -> AppDestination.ReportedMissionDetail(report)
+                            report.targetType.equals("MisiÃƒÂ³n", ignoreCase = true) -> AppDestination.ReportedMissionDetail(report)
                             report.targetType.equals("Usuario", ignoreCase = true) -> AppDestination.ReportedUserDetail(report)
                             else -> AppDestination.ModerationReports
                         }
@@ -510,6 +514,26 @@ private fun AppNavigationDestinationHost(
                 onBack = { destination = AppDestination.MainMenu },
             )
         }
+    }
+}
+
+@Composable
+private fun MissionApplicantsDestination(
+    mission: Mission?,
+    onNavigate: (AppDestination) -> Unit,
+    onMissionStarted: (Mission) -> Unit,
+) {
+    if (mission == null) {
+        onNavigate(AppDestination.MissionList)
+    } else {
+        PostulantesScreen(
+            missionId = mission.id,
+            missionTitle = mission.title,
+            onBack = { onNavigate(AppDestination.MissionDetail) },
+            missionStatus = mission.status,
+            onOpenLivePanel = { onNavigate(AppDestination.LiveMissionPanel) },
+            onMissionStarted = onMissionStarted,
+        )
     }
 }
 
@@ -594,10 +618,10 @@ private fun MainMenuDestinationScreen(
     )
 }
 
-/** Mensaje mostrado en el login tras restablecer la contraseña. */
-private const val PASSWORD_CHANGED_NOTICE = "Contraseña actualizada. Inicia sesión con tu nueva contraseña"
-private const val SESSION_REQUIRED_NOTICE = "Debes iniciar sesión para ingresar a la aplicación"
-private const val SIGNED_OUT_NOTICE = "Sesión cerrada correctamente"
+/** Mensaje mostrado en el login tras restablecer la contraseÃƒÂ±a. */
+private const val PASSWORD_CHANGED_NOTICE = "ContraseÃƒÂ±a actualizada. Inicia sesiÃƒÂ³n con tu nueva contraseÃƒÂ±a"
+private const val SESSION_REQUIRED_NOTICE = "Debes iniciar sesiÃƒÂ³n para ingresar a la aplicaciÃƒÂ³n"
+private const val SIGNED_OUT_NOTICE = "SesiÃƒÂ³n cerrada correctamente"
 
 private fun resolveInitialDestination(
     current: AppDestination?,
@@ -623,7 +647,7 @@ private fun shouldRedirectToWelcome(
     }
 }
 
-/** Traduce el destino inicial resuelto por [SessionViewModel] (`null` mientras carga la sesión). */
+/** Traduce el destino inicial resuelto por [SessionViewModel] (`null` mientras carga la sesiÃƒÂ³n). */
 private fun StartDestination.toAppDestination(): AppDestination? =
     when (this) {
         StartDestination.LOADING -> null
@@ -633,7 +657,7 @@ private fun StartDestination.toAppDestination(): AppDestination? =
         StartDestination.ACCOUNT_APPEAL -> AppDestination.AccountAppeal
     }
 
-/** Traduce una opción del menú principal al destino de navegación correspondiente. */
+/** Traduce una opciÃƒÂ³n del menÃƒÂº principal al destino de navegaciÃƒÂ³n correspondiente. */
 private fun MainMenuDestination.toAppDestination(): AppDestination =
     when (this) {
         MainMenuDestination.SEARCH_MISSIONS -> AppDestination.MissionList
@@ -647,11 +671,11 @@ private fun MainMenuDestination.toAppDestination(): AppDestination =
     }
 
 /**
- * Detalle de misión; si no hay misión seleccionada invoca [onMissingMission] para volver a la lista.
+ * Detalle de misiÃƒÂ³n; si no hay misiÃƒÂ³n seleccionada invoca [onMissingMission] para volver a la lista.
  *
- * @param mission Misión seleccionada, o `null` si no hay ninguna.
- * @param onMissingMission Acción cuando no hay misión seleccionada.
- * @param onBack Acción al volver desde el detalle.
+ * @param mission MisiÃƒÂ³n seleccionada, o `null` si no hay ninguna.
+ * @param onMissingMission AcciÃƒÂ³n cuando no hay misiÃƒÂ³n seleccionada.
+ * @param onBack AcciÃƒÂ³n al volver desde el detalle.
  */
 @Composable
 private fun MissionDetailDestination(
@@ -660,6 +684,7 @@ private fun MissionDetailDestination(
     onBack: () -> Unit,
     onManageApplicants: () -> Unit,
     onEditMission: () -> Unit,
+    onOpenForum: () -> Unit,
 ) {
     if (mission == null) {
         onMissingMission()
@@ -683,6 +708,7 @@ private fun MissionDetailDestination(
         onBack = onBack,
         onManageApplicants = onManageApplicants,
         onEditMission = onEditMission,
+        onOpenForum = onOpenForum,
     )
 }
 
@@ -702,4 +728,21 @@ private fun EditMissionDestination(
         onBack = onBack,
         onSaved = onSaved,
     )
+}
+
+@Composable
+private fun MissionForumDestination(
+    missionId: String?,
+    missionTitle: String?,
+    destinationState: MutableState<AppDestination?>,
+) {
+    if (missionId == null || missionTitle == null) {
+        destinationState.value = AppDestination.MissionList
+    } else {
+        MissionForumScreen(
+            missionId = missionId,
+            missionTitle = missionTitle,
+            onBack = { destinationState.value = AppDestination.MissionDetail },
+        )
+    }
 }
