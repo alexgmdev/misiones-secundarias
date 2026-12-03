@@ -53,6 +53,7 @@ class PublishMissionUseCase(
                 mission.modality.equals(FIELD_MODALITY, ignoreCase = true) && mission.location.isNullOrBlank() -> {
                     MissionError.DraftIncomplete
                 }
+                mission.consensusDate -> null
                 else -> dateError(mission)
             }
         validationError?.let { throw MissionValidationException(it) }
@@ -60,9 +61,11 @@ class PublishMissionUseCase(
 
     private fun dateError(mission: Mission): MissionError? {
         val startDate =
-            runCatching {
-                OffsetDateTime.parse(mission.dateTime).atZoneSameInstant(CALI_ZONE).toLocalDate()
-            }.getOrNull() ?: return MissionError.InvalidDateTime
+            mission.dateTime?.let { dateTime ->
+                runCatching {
+                    OffsetDateTime.parse(dateTime).atZoneSameInstant(CALI_ZONE).toLocalDate()
+                }.getOrNull()
+            } ?: return MissionError.InvalidDateTime
         return if (startDate.isBefore(LocalDate.now(clock.withZone(CALI_ZONE)))) MissionError.DateInPast else null
     }
 

@@ -32,6 +32,12 @@ interface MissionRepository {
         update: MissionDetailsUpdate,
     ): Mission
 
+    /** Actualiza la fecha y hora de una misión propia publicada (HU-033). */
+    suspend fun updateMissionDate(
+        id: String,
+        dateTime: String,
+    ): Mission
+
     /** Misiones creadas por el usuario autenticado, en cualquier estado (incluye borradores). */
     suspend fun getMyMissions(): List<Mission>
 

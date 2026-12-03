@@ -42,6 +42,9 @@ interface ModerationRepository {
         reason: String,
     ): Boolean
 
+    /** Archiva el reporte como desestimado por ser infundado, sin aplicar sanciones. */
+    suspend fun dismissReport(reportId: String): ReportStatus
+
     /** Suspende la cuenta del usuario reportado y registra la sanción. */
     suspend fun suspendReportedUser(
         reportId: String,
