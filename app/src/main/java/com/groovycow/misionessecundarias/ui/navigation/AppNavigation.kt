@@ -1,5 +1,6 @@
 package com.groovycow.misionessecundarias.ui.navigation
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -459,10 +461,15 @@ private fun AppNavigationDestinationHost(
         }
 
         AppDestination.MyApplications -> {
+            val localContext = LocalContext.current
             MyApplicationsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onExploreMissions = { destination = AppDestination.MissionList },
                 onMyMissions = { destination = AppDestination.MyMissions },
+                onLeftMission = { notice ->
+                    Toast.makeText(localContext, notice, Toast.LENGTH_LONG).show()
+                    destination = AppDestination.MainMenu
+                },
             )
         }
 

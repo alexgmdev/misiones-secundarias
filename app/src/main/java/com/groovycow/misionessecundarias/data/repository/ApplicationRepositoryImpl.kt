@@ -8,13 +8,18 @@ import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.time.OffsetDateTime
 
 // gestión de supabase y supabase auth
@@ -342,6 +347,16 @@ class ApplicationRepositoryImpl(
                 Unit
             }
         }
+
+    override suspend fun abandonMission(applicationId: String) {
+        withContext(Dispatchers.IO) {
+            try {
+                supabase.postgrest.rpc("abandon_mission", buildJsonObject { put("p_application_id", applicationId) })
+            } catch (exception: RestException) {
+                throw AbandonMissionErrorMapper.map("${exception.error} ${exception.description.orEmpty()}", exception)
+            }
+        }
+    }
 
     override suspend fun getMyApplicationStatus(missionId: String): ApplicationStatusDto? =
         withContext(Dispatchers.IO) {

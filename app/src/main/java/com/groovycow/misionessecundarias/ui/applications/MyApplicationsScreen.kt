@@ -74,6 +74,7 @@ fun MyApplicationsScreen(
     onBack: () -> Unit,
     onExploreMissions: () -> Unit = {},
     onMyMissions: () -> Unit = {},
+    onLeftMission: (String) -> Unit = {},
     viewModel: MyApplicationsViewModel = koinViewModel(),
     rateViewModel: RatePublisherViewModel = koinViewModel(),
     verificationViewModel: MissionCompletionVerificationViewModel = koinViewModel(),
@@ -180,6 +181,7 @@ fun MyApplicationsScreen(
                                 onOpenSummary = { summaryMissionId = application.missionId },
                                 refreshAfterVerification = application.missionId in verifiedMissionIds,
                                 pauseNotice = pauseNotice(uiState.activePauses[application.missionId].orEmpty()),
+                                onLeftMission = onLeftMission,
                             )
                         }
                         item { Spacer(modifier = Modifier.height(12.dp)) }
@@ -487,6 +489,7 @@ private fun ApplicationStatusCard(
     onOpenSummary: () -> Unit,
     refreshAfterVerification: Boolean,
     pauseNotice: String? = null,
+    onLeftMission: (String) -> Unit = {},
 ) {
     val statusStyle = resolveStatusStyle(application.status)
     val formattedDate = formatMissionDate(application.mission.dateTime)
@@ -542,7 +545,7 @@ private fun ApplicationStatusCard(
                 )
             }
 
-            SolverLiveActions(application)
+            SolverLiveActions(application, onLeftMission)
 
             if (canCancel) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -606,13 +609,14 @@ private data class StatusStyle(
     val label: String,
 )
 
-private fun resolveStatusStyle(status: String): StatusStyle =
-    when (status) {
-        "Aceptado" -> StatusStyle(LeafGreen, LightLeaf, "¡Aceptado!")
-        "Rechazado" -> StatusStyle(AlertCoral, LightCoral, "No seleccionado")
-        "Cancelada por moderación" -> StatusStyle(AlertCoral, LightCoral, "Misión suspendida")
-        else -> StatusStyle(EarthOrange, LightEarth, "Esperando respuesta")
+private fun resolveStatusStyle(status: String): StatusStyle {
+    val label = applicationStatusLabel(status)
+    return when (status) {
+        "Aceptado" -> StatusStyle(LeafGreen, LightLeaf, label)
+        "Rechazado", "Cancelada por moderación", "Abandonado" -> StatusStyle(AlertCoral, LightCoral, label)
+        else -> StatusStyle(EarthOrange, LightEarth, label)
     }
+}
 
 private fun formatMissionDate(dateTimeIso: String): String =
     runCatching {
