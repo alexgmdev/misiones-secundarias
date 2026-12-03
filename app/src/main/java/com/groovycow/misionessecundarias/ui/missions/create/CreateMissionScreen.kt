@@ -224,7 +224,13 @@ fun CreateMissionScreen(
                         if (publishState.isPublishing) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Publicar Misión")
+                            Text(
+                                if (state.modality == MissionModality.REMOTA) {
+                                    "Publicar Misión Remota"
+                                } else {
+                                    "Publicar Misión"
+                                },
+                            )
                         }
                     }
                 }
