@@ -394,6 +394,7 @@ private fun AppNavigationDestinationHost(
                 },
                 onManageApplicants = { destination = AppDestination.MissionApplicants },
                 onEditMission = { destination = AppDestination.EditMission },
+                onMissionPublished = { published -> selectedMission = published },
             )
         }
 
@@ -660,6 +661,7 @@ private fun MissionDetailDestination(
     onBack: () -> Unit,
     onManageApplicants: () -> Unit,
     onEditMission: () -> Unit,
+    onMissionPublished: (Mission) -> Unit,
 ) {
     if (mission == null) {
         onMissingMission()
@@ -683,6 +685,7 @@ private fun MissionDetailDestination(
         onBack = onBack,
         onManageApplicants = onManageApplicants,
         onEditMission = onEditMission,
+        onMissionPublished = onMissionPublished,
     )
 }
 

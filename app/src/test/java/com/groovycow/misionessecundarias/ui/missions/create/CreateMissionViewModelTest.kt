@@ -6,6 +6,8 @@ import com.groovycow.misionessecundarias.domain.model.MissionField
 import com.groovycow.misionessecundarias.domain.model.MissionModality
 import com.groovycow.misionessecundarias.domain.model.MissionSessionRequiredException
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -18,6 +20,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -32,10 +35,17 @@ class CreateMissionViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val createMissionUseCase = mockk<CreateMissionUseCase>()
+    private val updateMissionDraftUseCase = mockk<UpdateMissionDraftUseCase>()
+    private val getMyDraftsUseCase = mockk<GetMyDraftsUseCase>()
     private val validator =
         MissionDraftValidator(
             Clock.fixed(Instant.parse("2026-11-05T17:00:00Z"), ZoneId.of("America/Bogota")),
         )
+
+    @Before
+    fun setUpDrafts() {
+        coEvery { getMyDraftsUseCase() } returns Result.success(emptyList())
+    }
 
     @Test
     fun invalidDraftShowsFieldErrorsAndDoesNotCallUseCase() {
@@ -157,7 +167,44 @@ class CreateMissionViewModelTest {
         assertEquals("Certificado y refrigerio", draftSlot.captured.reward)
     }
 
-    private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)
+    @Test
+    fun draftsOfTheAccountAreExposedForTheDraftsSection() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+
+        val viewModel = newViewModel()
+
+        assertEquals(listOf(draft), viewModel.uiState.value.drafts)
+        assertFalse(viewModel.uiState.value.isLoadingDrafts)
+    }
+
+    @Test
+    fun selectingDraftPrefillsTheFormAndSavesWithUpdate() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        val viewModel = newViewModel()
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { updateMissionDraftUseCase(draft.id, capture(draftSlot)) } returns Result.success(draft)
+
+        viewModel.onDraftSelected(draft)
+        viewModel.saveDraft()
+
+        assertEquals(draft.id, viewModel.uiState.value.editingDraftId)
+        assertEquals(draft.title, viewModel.uiState.value.title)
+        assertEquals("3.45", viewModel.uiState.value.latitude)
+        assertEquals("-76.53", viewModel.uiState.value.longitude)
+        coVerify(exactly = 1) { updateMissionDraftUseCase(eq(draft.id), any()) }
+        coVerify(exactly = 0) { createMissionUseCase(any()) }
+        assertEquals("Siembra en Parque Dog", draftSlot.captured.title)
+    }
+
+    private fun newViewModel() =
+        CreateMissionViewModel(
+            createMissionUseCase,
+            updateMissionDraftUseCase,
+            getMyDraftsUseCase,
+            validator,
+        )
 
     private fun CreateMissionViewModel.fillValidDraft() {
         onModalitySelected(MissionModality.CAMPO)

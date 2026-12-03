@@ -48,9 +48,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.MissionField
 import com.groovycow.misionessecundarias.domain.model.MissionModality
+import com.groovycow.misionessecundarias.ui.missions.formatMissionDateTime
 import com.groovycow.misionessecundarias.ui.missions.preview.MissionPreviewScreen
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.toMessage
@@ -132,7 +134,10 @@ fun CreateMissionScreen(
             state.modality == null -> {
                 ModalitySelector(
                     modifier = Modifier.padding(padding),
+                    drafts = state.drafts,
+                    isLoadingDrafts = state.isLoadingDrafts,
                     onSelect = viewModel::onModalitySelected,
+                    onDraftSelected = viewModel::onDraftSelected,
                 )
             }
 
@@ -247,10 +252,17 @@ fun CreateMissionScreen(
 @Composable
 private fun ModalitySelector(
     modifier: Modifier,
+    drafts: List<Mission>,
+    isLoadingDrafts: Boolean,
     onSelect: (MissionModality) -> Unit,
+    onDraftSelected: (Mission) -> Unit,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(20.dp),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
@@ -270,6 +282,41 @@ private fun ModalitySelector(
             description = "Actividad que se realiza a distancia, sin ubicación física.",
             onClick = { onSelect(MissionModality.REMOTA) },
         )
+
+        if (isLoadingDrafts) {
+            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+        } else if (drafts.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Tus borradores",
+                style = MaterialTheme.typography.titleLarge,
+                color = ForestGreen,
+                fontWeight = FontWeight.Bold,
+            )
+            Text("Continúa un borrador guardado y publícalo cuando esté listo.")
+            drafts.forEach { draft ->
+                DraftCard(draft = draft, onClick = { onDraftSelected(draft) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftCard(
+    draft: Mission,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = CreamSurface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(draft.title, color = ForestGreen, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(formatMissionDateTime(draft.dateTime), color = BarkBrown)
+        }
     }
 }
 
@@ -310,7 +357,12 @@ private fun MissionDraftForm(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = if (state.modality == MissionModality.CAMPO) "Misión de Campo" else "Misión Remota",
+            text =
+                when {
+                    state.editingDraftId != null -> "Editar borrador"
+                    state.modality == MissionModality.CAMPO -> "Misión de Campo"
+                    else -> "Misión Remota"
+                },
             style = MaterialTheme.typography.titleLarge,
             color = ForestGreen,
             fontWeight = FontWeight.Bold,
@@ -441,7 +493,7 @@ private fun MissionDraftForm(
             if (state.isSaving) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
             } else {
-                Text("Guardar borrador")
+                Text(if (state.editingDraftId != null) "Guardar cambios" else "Guardar borrador")
             }
         }
         Spacer(Modifier.height(8.dp))

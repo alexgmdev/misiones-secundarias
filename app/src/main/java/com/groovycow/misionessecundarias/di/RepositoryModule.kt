@@ -49,6 +49,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetModerationReportsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyNotificationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetOwnMissionStrikesUseCase
@@ -62,6 +63,7 @@ import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkNotificationReadUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkReportInReviewUseCase
+import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.RatePublisherUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
@@ -74,6 +76,7 @@ import com.groovycow.misionessecundarias.domain.usecase.SubmitMissionStrikeAppea
 import com.groovycow.misionessecundarias.domain.usecase.SuspendReportedMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.usecase.VerifyMissionCompletionUseCase
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
@@ -133,7 +136,10 @@ val repositoryModule =
         factory { GetMissionsUseCase(get()) }
         factory { CreateMissionUseCase(get()) }
         factory { GetMyMissionsUseCase(get()) }
+        factory { GetMyDraftsUseCase(get()) }
         factory { PublishMissionUseCase(get(), Clock.system(ZoneId.of("America/Bogota"))) }
+        factory { PublishMissionByIdUseCase(get(), get()) }
+        factory { UpdateMissionDraftUseCase(get()) }
         factory { ApplyToMissionUseCase(get()) }
         factory { CancelApplicationUseCase(get()) }
         factory { GetMyApplicationsUseCase(get()) }
@@ -182,8 +188,8 @@ val repositoryModule =
 
         // ViewModels
         viewModel { MissionViewModel(get(), get()) }
-        viewModel { CreateMissionViewModel(get(), get()) }
-        viewModel { PublishMissionViewModel(get()) }
+        viewModel { CreateMissionViewModel(get(), get(), get(), get()) }
+        viewModel { PublishMissionViewModel(get(), get()) }
         viewModel { EditMissionViewModel(get()) }
         viewModel { RatePublisherViewModel(get()) }
         viewModel { PublisherReputationViewModel(get()) }

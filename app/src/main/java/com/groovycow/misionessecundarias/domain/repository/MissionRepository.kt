@@ -8,6 +8,12 @@ interface MissionRepository {
     /** Guarda un borrador de misión asociado al usuario autenticado. */
     suspend fun createMission(draft: CreateMissionDraft): Mission
 
+    /** Actualiza un borrador propio sin cambiar su estado. */
+    suspend fun updateMissionDraft(
+        id: String,
+        draft: CreateMissionDraft,
+    ): Mission
+
     /** Cambia a publicada una misión propia y devuelve el estado resultante. */
     suspend fun publishMission(id: String): Mission
 
@@ -25,6 +31,9 @@ interface MissionRepository {
 
     /** Misiones creadas por el usuario autenticado, en cualquier estado (incluye borradores). */
     suspend fun getMyMissions(): List<Mission>
+
+    /** Borradores creados por el usuario autenticado. */
+    suspend fun getMyDrafts(): List<Mission>
 
     suspend fun getPublishedMissions(): List<Mission>
 
