@@ -335,7 +335,12 @@ private fun MissionDraftForm(
             enabled = !state.isSaving,
         )
         MissionInputField(
-            label = "Requisitos (ropa, agua, materiales)",
+            label =
+                if (state.modality == MissionModality.REMOTA) {
+                    "Requerimientos digitales (software, conexión, materiales)"
+                } else {
+                    "Requisitos (ropa, agua, materiales)"
+                },
             value = state.requirements,
             onValueChange = viewModel::onRequirementsChange,
             error = state.fieldErrors[MissionField.REQUIREMENTS],

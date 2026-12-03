@@ -157,6 +157,29 @@ class CreateMissionViewModelTest {
         assertEquals("Certificado y refrigerio", draftSlot.captured.reward)
     }
 
+    @Test
+    fun remoteDraftIsPersistedWithoutPhysicalLocation() {
+        val viewModel = newViewModel()
+        viewModel.onModalitySelected(MissionModality.REMOTA)
+        viewModel.onTitleChange("Diseño de Afiche")
+        viewModel.onDescriptionChange("Colaboración virtual de diseño")
+        viewModel.onRequirementsChange("Software de diseño")
+        viewModel.onMaxParticipantsChange("3")
+        viewModel.onDateChange(LocalDate.of(2026, 11, 15))
+        viewModel.onTimeChange(LocalTime.of(10, 0))
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { createMissionUseCase(capture(draftSlot)) } returns Result.success(remoteMission)
+
+        viewModel.saveDraft()
+
+        assertEquals(MissionModality.REMOTA, draftSlot.captured.modality)
+        assertEquals("", draftSlot.captured.meetingPoint)
+        assertNull(draftSlot.captured.latitude)
+        assertNull(draftSlot.captured.longitude)
+        assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+        coVerify(exactly = 1) { createMissionUseCase(any()) }
+    }
+
     private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)
 
     private fun CreateMissionViewModel.fillValidDraft() {
@@ -187,6 +210,22 @@ class CreateMissionViewModelTest {
                 location = "0101000020E6100000",
                 meetingPoint = "Parque Dog Cali",
                 maxParticipants = 2,
+                status = "Borrador",
+                publisherProfile = null,
+            )
+        val remoteMission =
+            Mission(
+                id = "remote-mission-id",
+                publisherId = "publisher-id",
+                title = "Diseño de Afiche",
+                description = "Colaboración virtual de diseño",
+                category = null,
+                requirements = "Software de diseño",
+                modality = "remota",
+                dateTime = "2026-11-15T10:00:00-05:00",
+                location = null,
+                meetingPoint = null,
+                maxParticipants = 3,
                 status = "Borrador",
                 publisherProfile = null,
             )
