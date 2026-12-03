@@ -169,6 +169,7 @@ fun ModerationReportsScreen(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        item { PanicAlertsSection() }
                         item {
                             QueueSummary(state.reports.size, state.reports.count { it.reportPriority == ReportPriority.ALTA })
                         }
