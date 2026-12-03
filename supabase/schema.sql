@@ -757,3 +757,241 @@ $$;
 
 COMMENT ON FUNCTION public.dismiss_moderation_report(UUID) IS 'Archiva un reporte infundado como Desestimado sin aplicar sanciones.';
 GRANT EXECUTE ON FUNCTION public.dismiss_moderation_report(UUID) TO authenticated;
+
+-- ==========================================
+-- FORO Y CONSULTAS DE MISIÓN
+-- ==========================================
+
+-- Tablas para Preguntas del Foro
+CREATE TABLE IF NOT EXISTS public.mission_forum_questions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mission_id UUID NOT NULL REFERENCES public.missions(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL CHECK (char_length(trim(title)) BETWEEN 5 AND 120),
+    content TEXT NOT NULL CHECK (char_length(trim(content)) BETWEEN 10 AND 2000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_interaction_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_questions_mission_interaction
+ON public.mission_forum_questions (mission_id, last_interaction_at DESC);
+
+ALTER TABLE public.mission_forum_questions ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT ON public.mission_forum_questions TO authenticated;
+
+DROP POLICY IF EXISTS "Mission participants read forum questions" ON public.mission_forum_questions;
+CREATE POLICY "Mission participants read forum questions"
+ON public.mission_forum_questions
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.missions m
+        WHERE m.id = mission_forum_questions.mission_id
+          AND m.publisher_id = auth.uid()
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM public.applications a
+        WHERE a.mission_id = mission_forum_questions.mission_id
+          AND a.solver_id = auth.uid()
+          AND a.status IN ('Postulado', 'Aceptado')
+    )
+);
+
+DROP POLICY IF EXISTS "Mission participants create forum questions" ON public.mission_forum_questions;
+CREATE POLICY "Mission participants create forum questions"
+ON public.mission_forum_questions
+FOR INSERT TO authenticated
+WITH CHECK (
+    author_id = auth.uid()
+    AND (
+        EXISTS (
+            SELECT 1
+            FROM public.missions m
+            WHERE m.id = mission_forum_questions.mission_id
+              AND m.publisher_id = auth.uid()
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM public.applications a
+            WHERE a.mission_id = mission_forum_questions.mission_id
+              AND a.solver_id = auth.uid()
+              AND a.status IN ('Postulado', 'Aceptado')
+        )
+    )
+);
+
+-- Tablas para Respuestas del Foro
+CREATE TABLE IF NOT EXISTS public.mission_forum_replies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    question_id UUID NOT NULL
+        REFERENCES public.mission_forum_questions(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+    content TEXT NOT NULL
+        CHECK (char_length(trim(content)) BETWEEN 1 AND 2000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_replies_question_created
+ON public.mission_forum_replies (question_id, created_at ASC);
+
+ALTER TABLE public.mission_forum_replies ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT ON public.mission_forum_replies TO authenticated;
+
+DROP POLICY IF EXISTS "Participants read forum replies" ON public.mission_forum_replies;
+CREATE POLICY "Participants read forum replies"
+ON public.mission_forum_replies
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.mission_forum_questions q
+        WHERE q.id = mission_forum_replies.question_id
+    )
+);
+
+DROP POLICY IF EXISTS "Participants create forum replies" ON public.mission_forum_replies;
+CREATE POLICY "Participants create forum replies"
+ON public.mission_forum_replies
+FOR INSERT TO authenticated
+WITH CHECK (
+    author_id = auth.uid()
+    AND EXISTS (
+        SELECT 1
+        FROM public.mission_forum_questions q
+        WHERE q.id = mission_forum_replies.question_id
+    )
+);
+
+CREATE OR REPLACE FUNCTION public.update_forum_question_interaction()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    UPDATE public.mission_forum_questions
+    SET last_interaction_at = NEW.created_at
+    WHERE id = NEW.question_id;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_forum_reply_interaction ON public.mission_forum_replies;
+CREATE TRIGGER trg_forum_reply_interaction
+AFTER INSERT ON public.mission_forum_replies
+FOR EACH ROW
+EXECUTE FUNCTION public.update_forum_question_interaction();
+
+-- Tablas para Propuestas y Votaciones del Foro
+CREATE TABLE IF NOT EXISTS public.mission_forum_proposals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mission_id UUID NOT NULL
+        REFERENCES public.missions(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL
+        CHECK (char_length(trim(title)) BETWEEN 5 AND 120),
+    description TEXT NOT NULL
+        CHECK (char_length(trim(description)) BETWEEN 10 AND 1000),
+    option_for TEXT NOT NULL
+        CHECK (char_length(trim(option_for)) BETWEEN 1 AND 80),
+    option_against TEXT NOT NULL
+        CHECK (char_length(trim(option_against)) BETWEEN 1 AND 80),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.mission_forum_votes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    proposal_id UUID NOT NULL
+        REFERENCES public.mission_forum_proposals(id) ON DELETE CASCADE,
+    voter_id UUID NOT NULL
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+    vote_for BOOLEAN NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT unique_vote_per_proposal UNIQUE (proposal_id, voter_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_forum_proposals_mission
+ON public.mission_forum_proposals (mission_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_forum_votes_proposal
+ON public.mission_forum_votes (proposal_id);
+
+ALTER TABLE public.mission_forum_proposals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mission_forum_votes ENABLE ROW LEVEL SECURITY;
+
+GRANT SELECT, INSERT ON public.mission_forum_proposals TO authenticated;
+GRANT SELECT, INSERT ON public.mission_forum_votes TO authenticated;
+
+DROP POLICY IF EXISTS "Participants read forum proposals" ON public.mission_forum_proposals;
+CREATE POLICY "Participants read forum proposals"
+ON public.mission_forum_proposals
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1 FROM public.missions m
+        WHERE m.id = mission_forum_proposals.mission_id
+          AND m.publisher_id = auth.uid()
+    )
+    OR EXISTS (
+        SELECT 1 FROM public.applications a
+        WHERE a.mission_id = mission_forum_proposals.mission_id
+          AND a.solver_id = auth.uid()
+          AND a.status IN ('Postulado', 'Aceptado')
+    )
+);
+
+DROP POLICY IF EXISTS "Publishers create forum proposals" ON public.mission_forum_proposals;
+CREATE POLICY "Publishers create forum proposals"
+ON public.mission_forum_proposals
+FOR INSERT TO authenticated
+WITH CHECK (
+    author_id = auth.uid()
+    AND EXISTS (
+        SELECT 1 FROM public.missions m
+        WHERE m.id = mission_forum_proposals.mission_id
+          AND m.publisher_id = auth.uid()
+    )
+);
+
+DROP POLICY IF EXISTS "Participants read forum votes" ON public.mission_forum_votes;
+CREATE POLICY "Participants read forum votes"
+ON public.mission_forum_votes
+FOR SELECT TO authenticated
+USING (
+    EXISTS (
+        SELECT 1
+        FROM public.mission_forum_proposals p
+        WHERE p.id = mission_forum_votes.proposal_id
+    )
+);
+
+DROP POLICY IF EXISTS "Participants vote once" ON public.mission_forum_votes;
+CREATE POLICY "Participants vote once"
+ON public.mission_forum_votes
+FOR INSERT TO authenticated
+WITH CHECK (
+    voter_id = auth.uid()
+    AND EXISTS (
+        SELECT 1
+        FROM public.mission_forum_proposals p
+        WHERE p.id = mission_forum_votes.proposal_id
+          AND (
+              EXISTS (
+                  SELECT 1 FROM public.missions m
+                  WHERE m.id = p.mission_id
+                    AND m.publisher_id = auth.uid()
+              )
+              OR EXISTS (
+                  SELECT 1 FROM public.applications a
+                  WHERE a.mission_id = p.mission_id
+                    AND a.solver_id = auth.uid()
+                    AND a.status IN ('Postulado', 'Aceptado')
+              )
+          )
+    )
+);
