@@ -53,10 +53,10 @@ fun MissionPreviewScreen(
     val date = draft.date
     val time = draft.time
     val formattedDate =
-        if (date != null && time != null) {
-            formatMissionDateTime(MissionDateTime.toIsoOffset(date, time))
-        } else {
-            "Fecha por definir"
+        when {
+            draft.consensusDate -> "Fecha por consensuar en foro"
+            date != null && time != null -> formatMissionDateTime(MissionDateTime.toIsoOffset(date, time))
+            else -> "Fecha por definir"
         }
 
     Column(

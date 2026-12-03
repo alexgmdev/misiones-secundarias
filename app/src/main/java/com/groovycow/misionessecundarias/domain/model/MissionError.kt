@@ -82,6 +82,15 @@ sealed interface MissionError {
 
     /** Los datos descriptivos enviados están incompletos. */
     data object InvalidDetails : MissionError
+
+    /** No se indicó el motivo del cambio de fecha. */
+    data object ReasonRequired : MissionError
+
+    /** El motivo del cambio de fecha supera el máximo permitido. */
+    data object ReasonTooLong : MissionError
+
+    /** La nueva fecha coincide con la fecha actual de la misión. */
+    data object DateUnchanged : MissionError
 }
 
 /** Campo del formulario asociado a un error de validación. */

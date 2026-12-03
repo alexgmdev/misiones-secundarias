@@ -180,6 +180,31 @@ class CreateMissionViewModelTest {
         coVerify(exactly = 1) { createMissionUseCase(any()) }
     }
 
+    @Test
+    fun consensusDraftIsPersistedWithoutDateOrTime() {
+        val viewModel = newViewModel()
+        viewModel.onModalitySelected(MissionModality.CAMPO)
+        viewModel.onTitleChange("Jornada por consensuar")
+        viewModel.onDescriptionChange("Actividad a coordinar con los interesados")
+        viewModel.onRequirementsChange("Guantes")
+        viewModel.onMeetingPointChange("Parque Dog Cali")
+        viewModel.onLatitudeChange("3.45")
+        viewModel.onLongitudeChange("-76.53")
+        viewModel.onMaxParticipantsChange("2")
+        viewModel.onConsensusDateChange(true)
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { createMissionUseCase(capture(draftSlot)) } returns
+            Result.success(createdMission.copy(consensusDate = true, dateTime = null))
+
+        viewModel.saveDraft()
+
+        assertTrue(draftSlot.captured.consensusDate)
+        assertNull(draftSlot.captured.date)
+        assertNull(draftSlot.captured.time)
+        assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+        coVerify(exactly = 1) { createMissionUseCase(any()) }
+    }
+
     private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)
 
     private fun CreateMissionViewModel.fillValidDraft() {

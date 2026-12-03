@@ -34,11 +34,13 @@ class MissionDraftValidator(
             errors[MissionField.MAX_PARTICIPANTS] = MissionError.MinimumParticipants
         }
 
-        when {
-            draft.date == null -> errors[MissionField.DATE] = MissionError.DateRequired
-            draft.date.isBefore(LocalDate.now(clock)) -> errors[MissionField.DATE] = MissionError.DateInPast
+        if (!draft.consensusDate) {
+            when {
+                draft.date == null -> errors[MissionField.DATE] = MissionError.DateRequired
+                draft.date.isBefore(LocalDate.now(clock)) -> errors[MissionField.DATE] = MissionError.DateInPast
+            }
+            if (draft.time == null) errors[MissionField.TIME] = MissionError.TimeRequired
         }
-        if (draft.time == null) errors[MissionField.TIME] = MissionError.TimeRequired
 
         return MissionValidationResult(errors)
     }
