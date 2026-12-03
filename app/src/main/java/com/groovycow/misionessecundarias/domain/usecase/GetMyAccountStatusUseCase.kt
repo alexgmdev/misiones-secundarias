@@ -1,19 +1,12 @@
 package com.groovycow.misionessecundarias.domain.usecase
 
+import com.groovycow.misionessecundarias.domain.model.AccountStatus
 import com.groovycow.misionessecundarias.domain.repository.AccountAccessRepository
-import kotlin.coroutines.cancellation.CancellationException
 
-class GetMyAccountStatusUseCase(private val repository: AccountAccessRepository) {
-    suspend operator fun invoke(): Result<Boolean> =
-        try {
-            Result.success(repository.getMyAccountStatus().equals(SUSPENDED_STATUS, ignoreCase = true))
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (exception: Exception) {
-            Result.failure(exception)
-        }
+/** Indica si la cuenta está suspendida; conserva su contrato `Boolean` y delega en [GetAccountStatusUseCase]. */
+class GetMyAccountStatusUseCase(repository: AccountAccessRepository) {
+    private val getAccountStatus = GetAccountStatusUseCase(repository)
 
-    private companion object {
-        const val SUSPENDED_STATUS = "Suspendida"
-    }
+    /** @return `true` solo cuando la cuenta está suspendida (desactivada y activa devuelven `false`). */
+    suspend operator fun invoke(): Result<Boolean> = getAccountStatus().map { it == AccountStatus.SUSPENDED }
 }

@@ -50,6 +50,12 @@ interface ModerationRepository {
         reason: String,
     ): Boolean
 
+    /** Desactiva y anonimiza la cuenta del usuario reportado, resuelve el reporte y registra la sanción (HU-012). */
+    suspend fun deactivateReportedUser(
+        reportId: String,
+        reason: String,
+    ): Boolean
+
     /**
      * Envía un reporte de misión o usuario mediante el RPC `submit_moderation_report`.
      *

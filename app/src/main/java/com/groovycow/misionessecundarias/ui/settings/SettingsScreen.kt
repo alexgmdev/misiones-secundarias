@@ -23,6 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,7 +51,9 @@ fun SettingsScreen(
     onOpenGuide: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit = {},
     onOpenMyReports: () -> Unit = {},
+    onAccountDeactivated: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel(),
+    deactivateViewModel: DeactivateAccountViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
 
@@ -273,6 +276,8 @@ fun SettingsScreen(
                             Text("Cerrar sesión", fontWeight = FontWeight.ExtraBold)
                         }
                     }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    DeactivateAccountButton(onClick = deactivateViewModel::open, enabled = !state.isSigningOut)
                 }
             }
         }
@@ -286,6 +291,8 @@ fun SettingsScreen(
         )
     }
 
+    DeactivateAccountDialogHost(deactivateViewModel, onAccountDeactivated)
+
     state.error?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::dismissError,
@@ -297,6 +304,47 @@ fun SettingsScreen(
                     Text("Aceptar", color = ForestGreen, fontWeight = FontWeight.Bold)
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun DeactivateAccountButton(
+    onClick: () -> Unit,
+    enabled: Boolean,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(2.dp, AlertCoral),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = AlertCoral),
+    ) {
+        Text("Eliminar / Desactivar cuenta", fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun DeactivateAccountDialogHost(
+    viewModel: DeactivateAccountViewModel,
+    onAccountDeactivated: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            if (event == DeactivateAccountEvent.Deactivated) onAccountDeactivated()
+        }
+    }
+    if (state.isDialogVisible) {
+        DeactivateAccountDialog(
+            state = state,
+            onPasswordChange = viewModel::onPasswordChange,
+            onConfirm = viewModel::confirm,
+            onDismiss = viewModel::dismiss,
         )
     }
 }

@@ -2,10 +2,12 @@ package com.groovycow.misionessecundarias.ui.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.groovycow.misionessecundarias.domain.model.AccountStatus
 import com.groovycow.misionessecundarias.domain.model.SessionState
-import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.IsProfileCompleteUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ObserveSessionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SignOutUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,16 +38,20 @@ enum class StartDestination {
  *
  * @param observeSession Caso de uso que observa el estado de la sesión.
  * @param isProfileComplete Caso de uso del gate de perfil completo (HU-005); cualquier fallo deja pasar.
+ * @param getAccountStatus Caso de uso del estado de la cuenta (activa, suspendida o desactivada).
+ * @param signOut Cierra la sesión cuando se detecta una cuenta desactivada (HU-012).
  */
 class SessionViewModel(
     observeSession: ObserveSessionUseCase,
     private val isProfileComplete: IsProfileCompleteUseCase,
-    private val getMyAccountStatus: GetMyAccountStatusUseCase,
+    private val getAccountStatus: GetAccountStatusUseCase,
+    private val signOut: SignOutUseCase,
 ) : ViewModel() {
     private val _startDestination = MutableStateFlow(StartDestination.LOADING)
     private val _isLoggedIn = MutableStateFlow(false)
     private val _isSessionResolved = MutableStateFlow(false)
     private val _isAccountSuspended = MutableStateFlow(false)
+    private val _accountDeactivatedNotice = MutableStateFlow(false)
 
     /** Destino inicial: LOADING hasta conocer el estado de la sesión, luego fijo. */
     val startDestination: StateFlow<StartDestination> = _startDestination.asStateFlow()
@@ -57,6 +63,14 @@ class SessionViewModel(
     val isSessionResolved: StateFlow<Boolean> = _isSessionResolved.asStateFlow()
 
     val isAccountSuspended: StateFlow<Boolean> = _isAccountSuspended.asStateFlow()
+
+    /** `true` cuando se detectó una cuenta desactivada y se debe mostrar Login con "Esta cuenta está desactivada" (HU-012). */
+    val accountDeactivatedNotice: StateFlow<Boolean> = _accountDeactivatedNotice.asStateFlow()
+
+    /** Marca como atendido el aviso de cuenta desactivada. */
+    fun consumeAccountDeactivatedNotice() {
+        _accountDeactivatedNotice.value = false
+    }
 
     init {
         viewModelScope.launch {
@@ -95,8 +109,12 @@ class SessionViewModel(
 
     fun checkAccountAccess(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val result = getMyAccountStatus()
-            val suspended = result.getOrElse { _isAccountSuspended.value }
+            val result = getAccountStatus()
+            if (result.getOrNull() == AccountStatus.DEACTIVATED) {
+                handleDeactivatedAccount()
+                return@launch
+            }
+            val suspended = result.map { it == AccountStatus.SUSPENDED }.getOrElse { _isAccountSuspended.value }
             if (result.isSuccess) _isAccountSuspended.value = suspended
             onResult(suspended)
         }
@@ -107,10 +125,24 @@ class SessionViewModel(
         checkAccountAccess { }
     }
 
+    /** Cierra la sesión local y remota de una cuenta desactivada; nunca lleva a la apelación. */
+    private suspend fun handleDeactivatedAccount() {
+        _accountDeactivatedNotice.value = true
+        signOut()
+        updateLoginState(false)
+    }
+
     private suspend fun resolveAuthenticatedStart(): StartDestination {
-        val suspended = getMyAccountStatus().getOrDefault(false)
-        _isAccountSuspended.value = suspended
-        if (suspended) return StartDestination.ACCOUNT_APPEAL
-        return if (isProfileComplete().getOrDefault(true)) StartDestination.MAIN_MENU else StartDestination.PROFILE_SETUP
+        val status = getAccountStatus().getOrDefault(AccountStatus.ACTIVE)
+        _isAccountSuspended.value = status == AccountStatus.SUSPENDED
+        return when {
+            status == AccountStatus.DEACTIVATED -> {
+                handleDeactivatedAccount()
+                StartDestination.LOGIN
+            }
+            status == AccountStatus.SUSPENDED -> StartDestination.ACCOUNT_APPEAL
+            isProfileComplete().getOrDefault(true) -> StartDestination.MAIN_MENU
+            else -> StartDestination.PROFILE_SETUP
+        }
     }
 }

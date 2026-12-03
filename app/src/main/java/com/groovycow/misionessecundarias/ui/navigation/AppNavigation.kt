@@ -155,6 +155,7 @@ fun AppNavigation() {
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
     val isAccountSuspended by sessionViewModel.isAccountSuspended.collectAsState()
     val isSessionResolved by sessionViewModel.isSessionResolved.collectAsState()
+    val accountDeactivatedNotice by sessionViewModel.accountDeactivatedNotice.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val selectedMissionState = remember { mutableStateOf<Mission?>(null) }
     var selectedMission by selectedMissionState
@@ -197,6 +198,13 @@ fun AppNavigation() {
                 SESSION_REQUIRED_NOTICE
             }
         destination = AppDestination.Welcome
+    }
+
+    AccountDeactivatedEffect(accountDeactivatedNotice) {
+        selectedMission = null
+        loginNotice = ACCOUNT_DEACTIVATED_NOTICE
+        destination = AppDestination.Login
+        sessionViewModel.consumeAccountDeactivatedNotice()
     }
 
     val currentDestination = destination
@@ -485,6 +493,11 @@ private fun AppNavigationDestinationHost(
                     loginNotice = SIGNED_OUT_NOTICE
                     destination = AppDestination.Welcome
                 },
+                onAccountDeactivated = {
+                    sessionViewModel.updateLoginState(false)
+                    loginNotice = ACCOUNT_DEACTIVATED_SELF_NOTICE
+                    destination = AppDestination.Welcome
+                },
             )
         }
 
@@ -544,6 +557,18 @@ private fun AppNavigationDestinationHost(
     publicProfileUserId?.let { userId ->
         PublicProfileSheet(userId = userId, onDismiss = { publicProfileUserId = null })
     }
+}
+
+/**
+ * Cuenta desactivada detectada al iniciar, al volver a la app o tras el login (HU-012): Login con aviso, nunca la apelación.
+ * Se declara después de [SessionRedirectEffect] para que su destino prevalezca sobre la redirección a Welcome.
+ */
+@Composable
+private fun AccountDeactivatedEffect(
+    notice: Boolean,
+    onDeactivated: () -> Unit,
+) {
+    LaunchedEffect(notice) { if (notice) onDeactivated() }
 }
 
 @Composable
@@ -631,6 +656,8 @@ private fun MainMenuDestinationScreen(
 private const val PASSWORD_CHANGED_NOTICE = "Contraseña actualizada. Inicia sesión con tu nueva contraseña"
 private const val SESSION_REQUIRED_NOTICE = "Debes iniciar sesión para ingresar a la aplicación"
 private const val SIGNED_OUT_NOTICE = "Sesión cerrada correctamente"
+private const val ACCOUNT_DEACTIVATED_NOTICE = "Esta cuenta está desactivada"
+private const val ACCOUNT_DEACTIVATED_SELF_NOTICE = "Tu cuenta fue desactivada"
 
 private fun resolveInitialDestination(
     current: AppDestination?,

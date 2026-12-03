@@ -40,6 +40,7 @@ import com.groovycow.misionessecundarias.domain.usecase.ConfirmArrivalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetAdminMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetApplicantPublicProfileUseCase
@@ -65,6 +66,7 @@ import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkNotificationReadUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkReportInReviewUseCase
+import com.groovycow.misionessecundarias.domain.usecase.ModeratorDeactivateUserUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.RatePublisherUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
@@ -105,6 +107,7 @@ import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewM
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ModeratorDeactivateAccountViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportStatusActionViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionSuspensionViewModel
@@ -175,6 +178,8 @@ val repositoryModule =
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
         factory { GetMyAccountStatusUseCase(get()) }
+        factory { GetAccountStatusUseCase(get()) }
+        factory { ModeratorDeactivateUserUseCase(get()) }
         factory { SubmitAccountAppealUseCase(get()) }
         factory { MarkReportInReviewUseCase(get()) }
         factory { SetReportedMissionVisibilityUseCase(get()) }
@@ -225,6 +230,9 @@ val repositoryModule =
         }
         viewModel { parameters ->
             ReportedUserSuspensionViewModel(parameters.get<ModerationReport>(), get())
+        }
+        viewModel { parameters ->
+            ModeratorDeactivateAccountViewModel(parameters.get<ModerationReport>().id, get())
         }
         viewModel { AccountAppealViewModel(get()) }
         viewModel { parameters ->

@@ -151,6 +151,25 @@ class ModerationRepositoryImpl(
                 .decodeAs<Boolean>()
         }
 
+    override suspend fun deactivateReportedUser(
+        reportId: String,
+        reason: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                supabase.postgrest
+                    .rpc(
+                        "moderator_deactivate_account",
+                        buildJsonObject {
+                            put("p_report_id", reportId)
+                            put("p_reason", reason.trim())
+                        },
+                    ).decodeAs<Boolean>()
+            } catch (exception: RestException) {
+                throw AccountDeactivationErrorMapper.map("${exception.error} ${exception.description.orEmpty()}", exception)
+            }
+        }
+
     override suspend fun submitReport(report: NewReport) {
         withContext(Dispatchers.IO) {
             try {
