@@ -4,7 +4,9 @@ import com.groovycow.misionessecundarias.domain.model.ModerationError
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ModerationSanction
 import com.groovycow.misionessecundarias.domain.model.ModerationValidationException
+import com.groovycow.misionessecundarias.domain.model.MyReport
 import com.groovycow.misionessecundarias.domain.model.NewReport
+import com.groovycow.misionessecundarias.domain.model.PublicReportStatus
 import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
@@ -21,6 +23,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -166,6 +169,15 @@ class ModerationRepositoryImpl(
         }
     }
 
+    override suspend fun getMyReports(): List<MyReport> =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest.rpc("get_my_reports")
+                .decodeList<MyReportDto>()
+                .map {
+                    MyReport(it.id, it.targetType, it.targetLabel, it.reason, PublicReportStatus.fromDb(it.publicStatus), it.createdAt)
+                }
+        }
+
     private suspend fun fetchReportsInternal(
         priorityFilter: ReportPriority?,
         statusFilter: ReportStatus?,
@@ -199,3 +211,14 @@ class ModerationRepositoryImpl(
 
 @Serializable
 private data class ModerationUserRoleDto(val role: String? = "user")
+
+/** Las 6 columnas que devuelve `get_my_reports()`; nunca incluye prioridad ni sanciones. */
+@Serializable
+private data class MyReportDto(
+    val id: String,
+    @SerialName("target_type") val targetType: String,
+    @SerialName("target_label") val targetLabel: String,
+    val reason: String,
+    @SerialName("public_status") val publicStatus: String,
+    @SerialName("created_at") val createdAt: String,
+)

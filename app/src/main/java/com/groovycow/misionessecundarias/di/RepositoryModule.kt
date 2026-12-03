@@ -52,6 +52,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCas
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyNotificationsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyReportsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetOwnMissionStrikesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
@@ -109,6 +110,7 @@ import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionVisibility
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserSuspensionViewModel
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
+import com.groovycow.misionessecundarias.ui.reports.MyReportsViewModel
 import com.groovycow.misionessecundarias.ui.reports.ReportViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
@@ -166,6 +168,7 @@ val repositoryModule =
         factory { LoadParticipantReflectionUseCase(get(), get()) }
         factory { GetModerationReportsUseCase(get()) }
         factory { SubmitReportUseCase(get()) }
+        factory { GetMyReportsUseCase(get()) }
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
         factory { GetMyAccountStatusUseCase(get()) }
@@ -208,6 +211,7 @@ val repositoryModule =
         viewModel { AdminMenuViewModel(get()) }
         viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { ModerationReportsViewModel(get()) }
+        viewModel { MyReportsViewModel(get()) }
         viewModel { parameters -> ReportViewModel(parameters.get<ReportTarget>(), get()) }
         viewModel { parameters ->
             ReportedMissionDetailViewModel(parameters.get<ModerationReport>(), get())

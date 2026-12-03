@@ -49,6 +49,7 @@ fun SettingsScreen(
     onChangePassword: () -> Unit = {},
     onOpenGuide: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit = {},
+    onOpenMyReports: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -123,6 +124,28 @@ fun SettingsScreen(
                             ),
                     ) {
                         Text("Cambiar contraseña", fontWeight = FontWeight.ExtraBold)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Consulta el estado de los reportes que enviaste.",
+                        color = BarkBrown,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onOpenMyReports,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(54.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor = RiverTeal,
+                                contentColor = CreamSurface,
+                            ),
+                    ) {
+                        Text("Mis reportes", fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }

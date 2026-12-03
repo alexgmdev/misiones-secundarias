@@ -48,6 +48,7 @@ import com.groovycow.misionessecundarias.ui.profile.ProfileSummaryViewModel
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
 import com.groovycow.misionessecundarias.ui.profile.publicprofile.PublicProfileSheet
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
+import com.groovycow.misionessecundarias.ui.reports.MyReportsScreen
 import com.groovycow.misionessecundarias.ui.settings.ChangePasswordScreen
 import com.groovycow.misionessecundarias.ui.settings.SettingsScreen
 import org.koin.androidx.compose.koinViewModel
@@ -117,6 +118,9 @@ sealed interface AppDestination {
 
     /** Cambio de contraseña con la sesión activa, abierto desde Ajustes → Seguridad (HU-010). */
     data object ChangePassword : AppDestination
+
+    /** Seguimiento de los reportes enviados por el usuario (HU-103). */
+    data object MyReports : AppDestination
 
     /** Panel Administrativo exclusivo para moderadores y administradores. */
     data object AdminPanel : AppDestination
@@ -204,7 +208,7 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.Login || currentDestination == AppDestination.Register) {
         destination = AppDestination.Welcome
     }
-    BackHandler(enabled = currentDestination == AppDestination.ChangePassword) {
+    BackHandler(enabled = currentDestination == AppDestination.ChangePassword || currentDestination == AppDestination.MyReports) {
         destination = AppDestination.Settings
     }
     BackHandler(
@@ -466,6 +470,7 @@ private fun AppNavigationDestinationHost(
             SettingsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onChangePassword = { destination = AppDestination.ChangePassword },
+                onOpenMyReports = { destination = AppDestination.MyReports },
                 onOpenGuide = { destination = ProfileFlowDestination.Onboarding(fromSettings = true) },
                 onSignedOut = {
                     sessionViewModel.updateLoginState(false)
@@ -473,6 +478,10 @@ private fun AppNavigationDestinationHost(
                     destination = AppDestination.Welcome
                 },
             )
+        }
+
+        AppDestination.MyReports -> {
+            MyReportsScreen(onBack = { destination = AppDestination.Settings })
         }
 
         AppDestination.ChangePassword -> {
