@@ -135,6 +135,8 @@ class AuthRepositoryImpl(
 
     override fun currentUserEmail(): String? = client.auth.currentUserOrNull()?.email
 
+    override fun currentUserId(): String? = client.auth.currentUserOrNull()?.id
+
     /** Importa los tokens del login por celular y recupera el usuario antes de continuar. */
     private suspend fun importPhoneSession(body: String) {
         val json = Json.parseToJsonElement(body).jsonObject

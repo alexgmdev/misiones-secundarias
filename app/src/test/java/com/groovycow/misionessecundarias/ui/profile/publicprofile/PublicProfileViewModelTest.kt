@@ -5,10 +5,12 @@ import com.groovycow.misionessecundarias.domain.model.Gender
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
+import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +24,7 @@ class PublicProfileViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val getPublicProfile = mockk<GetPublicProfileUseCase>()
+    private val getCurrentUserId = mockk<GetCurrentUserIdUseCase>().also { every { it() } returns "me" }
 
     private fun profile(photoUrl: String? = "https://x/foto.jpg") =
         PublicProfile(
@@ -36,7 +39,7 @@ class PublicProfileViewModelTest {
     @Test
     fun loadShowsPublicProfile() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
 
         vm.load("u2")
 
@@ -51,7 +54,7 @@ class PublicProfileViewModelTest {
     @Test
     fun profileWithoutPhotoLoadsWithoutFailing() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile(photoUrl = null))
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
 
         vm.load("u2")
 
@@ -62,7 +65,7 @@ class PublicProfileViewModelTest {
     @Test
     fun loadFailureShowsErrorAndRetryRecovers() {
         coEvery { getPublicProfile("u2") } returns Result.failure(ProfileException(ProfileError.ServerError))
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
 
         vm.load("u2")
         assertEquals(ProfileError.ServerError, vm.uiState.value.error)
@@ -79,7 +82,7 @@ class PublicProfileViewModelTest {
     @Test
     fun noConnectionIsReported() {
         coEvery { getPublicProfile("u2") } returns Result.failure(ProfileException(ProfileError.NoConnection))
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
 
         vm.load("u2")
 
@@ -89,7 +92,7 @@ class PublicProfileViewModelTest {
     @Test
     fun unknownFailureMapsToServerError() {
         coEvery { getPublicProfile("u2") } returns Result.failure(IllegalStateException("boom"))
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
 
         vm.load("u2")
 
@@ -100,7 +103,7 @@ class PublicProfileViewModelTest {
     fun loadingAnotherUserReplacesPreviousProfile() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
         coEvery { getPublicProfile("u3") } returns Result.success(profile().copy(id = "u3", nickname = "LauraP"))
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
         vm.load("u2")
 
         vm.load("u3")
@@ -111,11 +114,42 @@ class PublicProfileViewModelTest {
     @Test
     fun loadingSameUserTwiceDoesNotRefetch() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
-        val vm = PublicProfileViewModel(getPublicProfile)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
 
         vm.load("u2")
         vm.load("u2")
 
         coVerify(exactly = 1) { getPublicProfile("u2") }
+    }
+
+    @Test
+    fun otherMemberProfileIsNotOwn() {
+        coEvery { getPublicProfile("u2") } returns Result.success(profile())
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+
+        vm.load("u2")
+
+        assertFalse(vm.uiState.value.isOwnProfile)
+    }
+
+    @Test
+    fun sessionUserProfileIsOwn() {
+        coEvery { getPublicProfile("me") } returns Result.success(profile().copy(id = "me"))
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+
+        vm.load("me")
+
+        assertTrue(vm.uiState.value.isOwnProfile)
+    }
+
+    @Test
+    fun withoutSessionProfileIsNotOwn() {
+        every { getCurrentUserId() } returns null
+        coEvery { getPublicProfile("u2") } returns Result.success(profile())
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+
+        vm.load("u2")
+
+        assertFalse(vm.uiState.value.isOwnProfile)
     }
 }

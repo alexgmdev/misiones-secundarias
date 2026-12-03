@@ -8,6 +8,7 @@ import com.groovycow.misionessecundarias.domain.repository.PhotoCompressor
 import com.groovycow.misionessecundarias.domain.repository.ProfileRepository
 import com.groovycow.misionessecundarias.domain.usecase.CompleteInitialProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompressProfilePhotoUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionHistoryUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionLogbookSectionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyProfileUseCase
@@ -41,6 +42,7 @@ val profileModule =
         factory { IsProfileCompleteUseCase(get()) }
         factory { GetMyProfileUseCase(get()) }
         factory { GetPublicProfileUseCase(get()) }
+        factory { GetCurrentUserIdUseCase(get()) }
         factory { CompressProfilePhotoUseCase(get()) }
         factory { UploadProfilePhotoUseCase(get()) }
         factory { UpdateProfileUseCase(get(), get()) }
@@ -53,6 +55,6 @@ val profileModule =
         viewModel { MyProfileViewModel(get()) }
         viewModel { EditProfileViewModel(get(), get(), get(), get()) }
         viewModel { ProfileSummaryViewModel(get()) }
-        viewModel { PublicProfileViewModel(get()) }
+        viewModel { PublicProfileViewModel(get(), get()) }
         viewModel { MissionHistoryViewModel(get(), get()) }
     }

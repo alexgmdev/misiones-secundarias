@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
+import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,20 +20,24 @@ import kotlinx.coroutines.launch
  * @property profile Perfil público cargado, o null mientras no se ha cargado.
  * @property isLoading `true` mientras se consulta el perfil.
  * @property error Error de la última carga, o null.
+ * @property isOwnProfile `true` si el perfil consultado es el del usuario de la sesión (HU-099 oculta "Reportar usuario").
  */
 data class PublicProfileUiState(
     val profile: PublicProfile? = null,
     val isLoading: Boolean = false,
     val error: ProfileError? = null,
+    val isOwnProfile: Boolean = false,
 )
 
 /**
  * ViewModel de la ficha pública (HU-007), identificado por el usuario consultado.
  *
  * @param getPublicProfile Caso de uso que obtiene el perfil público de otro usuario.
+ * @param getCurrentUserId Caso de uso que entrega el usuario de la sesión, para detectar el perfil propio.
  */
 class PublicProfileViewModel(
     private val getPublicProfile: GetPublicProfileUseCase,
+    private val getCurrentUserId: GetCurrentUserIdUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PublicProfileUiState())
 
@@ -61,7 +66,10 @@ class PublicProfileViewModel(
         _uiState.value = PublicProfileUiState(isLoading = true)
         viewModelScope.launch {
             getPublicProfile(userId)
-                .onSuccess { profile -> _uiState.value = PublicProfileUiState(profile = profile) }
+                .onSuccess {
+                        profile ->
+                    _uiState.value = PublicProfileUiState(profile = profile, isOwnProfile = userId == getCurrentUserId())
+                }
                 .onFailure { throwable ->
                     val error = (throwable as? ProfileException)?.error ?: ProfileError.ServerError
                     _uiState.value = PublicProfileUiState(error = error)
