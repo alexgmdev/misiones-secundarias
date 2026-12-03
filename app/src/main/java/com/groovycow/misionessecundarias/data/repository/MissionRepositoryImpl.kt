@@ -44,14 +44,19 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             } else {
                 null
             }
-        val date = requireNotNull(draft.date) { "La fecha de inicio es obligatoria." }
-        val time = requireNotNull(draft.time) { "La hora de inicio es obligatoria." }
+        val dateTime =
+            if (draft.consensusDate) {
+                null
+            } else {
+                val date = requireNotNull(draft.date) { "La fecha de inicio es obligatoria." }
+                val time = requireNotNull(draft.time) { "La hora de inicio es obligatoria." }
+                MissionDateTime.toIsoOffset(date, time)
+            }
         val title = draft.title.trim()
         val description = draft.description.trim()
         val category = draft.category?.trim()?.takeIf(String::isNotEmpty)
         val requirements = draft.requirements.trim()
         val reward = draft.reward.trim().takeIf(String::isNotEmpty)
-        val dateTime = MissionDateTime.toIsoOffset(date, time)
         val meetingPoint =
             draft.meetingPoint.trim().takeIf {
                 draft.modality == MissionModality.CAMPO && it.isNotEmpty()
@@ -73,6 +78,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                         reward = reward,
                         maxParticipants = draft.maxParticipants,
                         status = "Borrador",
+                        consensusDate = draft.consensusDate,
                     ),
                 ) {
                     select(columns = Columns.raw("id"))
@@ -94,6 +100,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             reward = reward,
             maxParticipants = draft.maxParticipants,
             status = "Borrador",
+            consensusDate = draft.consensusDate,
             publisherProfile = null,
         )
     }
@@ -260,12 +267,13 @@ private data class MissionInsertDto(
     val category: String?,
     val requirements: String,
     val modality: String,
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String?,
     val location: String?,
     @SerialName("meeting_point") val meetingPoint: String?,
     val reward: String?,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("consensus_date") val consensusDate: Boolean,
 )
 
 @Serializable

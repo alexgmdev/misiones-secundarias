@@ -166,7 +166,10 @@ private fun PublishedMissionCard(mission: Mission) {
         DetailField("Categoría", mission.category)
         DetailField("Requisitos", mission.requirements)
         DetailField("Modalidad", mission.modality)
-        DetailField("Fecha", mission.dateTime.replace('T', ' ').take(16))
+        DetailField(
+            "Fecha",
+            mission.dateTime?.replace('T', ' ')?.take(16) ?: "Fecha por consensuar en foro",
+        )
         DetailField("Ubicación aproximada", mission.location)
         DetailField("Punto de encuentro", mission.meetingPoint)
         DetailField("Recompensa", mission.reward)

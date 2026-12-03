@@ -76,6 +76,20 @@ class PublishMissionUseCaseTest {
         }
 
     @Test
+    fun shouldPublishConsensusDraftWithoutDateTime() =
+        runTest {
+            val consensusDraft = validDraft.copy(dateTime = null, consensusDate = true)
+            val published = consensusDraft.copy(status = "Publicada")
+            coEvery { repository.publishMission(consensusDraft.id) } returns published
+
+            val result = useCase(consensusDraft)
+
+            assertTrue(result.isSuccess)
+            assertEquals(published, result.getOrNull())
+            coVerify(exactly = 1) { repository.publishMission(consensusDraft.id) }
+        }
+
+    @Test
     fun shouldReturnRepositoryFailure() =
         runTest {
             val exception = IllegalStateException("No fue posible publicar")

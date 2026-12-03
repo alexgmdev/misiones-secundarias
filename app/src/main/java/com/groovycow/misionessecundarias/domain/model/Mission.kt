@@ -12,12 +12,14 @@ data class Mission(
     val category: String? = null,
     val requirements: String? = null,
     val modality: String,
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
     val location: String? = null,
     @SerialName("meeting_point") val meetingPoint: String? = null,
     val reward: String? = null,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    /** La fecha y hora se acordarán por votación en el foro (HU-022). */
+    @SerialName("consensus_date") val consensusDate: Boolean = false,
     @SerialName("moderation_hidden") val moderationHidden: Boolean = false,
     @SerialName("profiles") val publisherProfile: PublisherProfile? = null,
 )

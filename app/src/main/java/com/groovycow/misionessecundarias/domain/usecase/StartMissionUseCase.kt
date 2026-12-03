@@ -58,8 +58,9 @@ class StartMissionUseCase(
     }
 
     private fun hasStarted(mission: Mission): Boolean {
+        val dateTime = mission.dateTime ?: throw MissionValidationException(MissionError.InvalidDateTime)
         val start =
-            runCatching { OffsetDateTime.parse(mission.dateTime) }.getOrNull()
+            runCatching { OffsetDateTime.parse(dateTime) }.getOrNull()
                 ?: throw MissionValidationException(MissionError.InvalidDateTime)
         return !clock.instant().isBefore(start.toInstant())
     }
