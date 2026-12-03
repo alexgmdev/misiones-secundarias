@@ -85,7 +85,9 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             try {
                 deleteMissionDraftInternal(id)
             } catch (exception: Exception) {
-                LOGGER.log(Level.SEVERE, "Fallo al eliminar el borrador", exception)
+                // Solo la primera línea: el mensaje completo de PostgREST incluye cabeceras con el token.
+                val detail = exception.message?.lineSequence()?.firstOrNull() ?: exception::class.simpleName
+                LOGGER.log(Level.SEVERE, "Fallo al eliminar el borrador: $detail")
                 throw exception
             }
         }
