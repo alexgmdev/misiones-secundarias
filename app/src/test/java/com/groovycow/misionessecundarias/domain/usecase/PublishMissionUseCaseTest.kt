@@ -76,6 +76,20 @@ class PublishMissionUseCaseTest {
         }
 
     @Test
+    fun shouldPublishRemoteDraftWithoutMeetingPointOrLocation() =
+        runTest {
+            val remoteDraft = validDraft.copy(modality = "remota", location = null, meetingPoint = null)
+            val published = remoteDraft.copy(status = "Publicada")
+            coEvery { repository.publishMission(remoteDraft.id) } returns published
+
+            val result = useCase(remoteDraft)
+
+            assertTrue(result.isSuccess)
+            assertEquals(published, result.getOrNull())
+            coVerify(exactly = 1) { repository.publishMission(remoteDraft.id) }
+        }
+
+    @Test
     fun shouldReturnRepositoryFailure() =
         runTest {
             val exception = IllegalStateException("No fue posible publicar")
