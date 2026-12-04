@@ -134,6 +134,7 @@ class CreateMissionViewModel(
                 maxParticipants = mission.maxParticipants.toString(),
                 date = scheduled?.toLocalDate(),
                 time = scheduled?.toLocalTime(),
+                consensusDate = mission.consensusDate,
                 editingDraftId = mission.id,
                 fieldErrors = emptyMap(),
                 submissionError = null,
@@ -226,7 +227,7 @@ class CreateMissionViewModel(
         }
     }
 
-    /** Restablece el formulario para un nuevo borrador y recarga los borradores. */
+    /**
      * Marca o desmarca que la fecha y hora se consensuarán en el foro (HU-022).
      * Al marcarla se descartan los errores de fecha y hora.
      */

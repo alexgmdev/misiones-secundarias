@@ -77,8 +77,8 @@ import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkNotificationReadUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkReportInReviewUseCase
-import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ProposeMissionDateChangeUseCase
+import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.RatePublisherUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
@@ -219,7 +219,6 @@ val repositoryModule =
         viewModel { MissionViewModel(get(), get()) }
         viewModel { CreateMissionViewModel(get(), get(), get(), get(), get()) }
         viewModel { PublishMissionViewModel(get(), get()) }
-        viewModel { EditMissionViewModel(get()) }
         viewModel { MissionForumViewModel(get(), get()) }
         viewModel { MissionForumThreadViewModel(get(), get()) }
 
@@ -228,8 +227,6 @@ val repositoryModule =
         factory { CreateMissionForumProposalUseCase(get()) }
         factory { VoteOnMissionForumProposalUseCase(get()) }
         viewModel { MissionForumProposalViewModel(get(), get(), get()) }
-        viewModel { CreateMissionViewModel(get(), get()) }
-        viewModel { PublishMissionViewModel(get()) }
         viewModel { EditMissionViewModel(get(), get()) }
         viewModel { RatePublisherViewModel(get()) }
         viewModel { PublisherReputationViewModel(get()) }

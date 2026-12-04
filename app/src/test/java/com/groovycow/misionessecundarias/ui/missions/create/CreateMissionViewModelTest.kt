@@ -201,6 +201,25 @@ class CreateMissionViewModelTest {
     }
 
     @Test
+    fun selectingConsensusDraftKeepsConsensusFlagAndWithoutDateTime() {
+        val draft =
+            createdMission.copy(
+                status = "Borrador",
+                consensusDate = true,
+                dateTime = null,
+                location = "POINT(-76.53 3.45)",
+            )
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        val viewModel = newViewModel()
+
+        viewModel.onDraftSelected(draft)
+
+        assertTrue(viewModel.uiState.value.consensusDate)
+        assertNull(viewModel.uiState.value.date)
+        assertNull(viewModel.uiState.value.time)
+    }
+
+    @Test
     fun deletingDraftRemovesItFromTheAccountDrafts() {
         val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
         coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
@@ -236,6 +255,8 @@ class CreateMissionViewModelTest {
             deleteMissionDraftUseCase,
             validator,
         )
+
+    @Test
     fun remoteDraftIsPersistedWithoutPhysicalLocation() {
         val viewModel = newViewModel()
         viewModel.onModalitySelected(MissionModality.REMOTA)
@@ -282,8 +303,6 @@ class CreateMissionViewModelTest {
         assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
         coVerify(exactly = 1) { createMissionUseCase(any()) }
     }
-
-    private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)
 
     private fun CreateMissionViewModel.fillValidDraft() {
         onModalitySelected(MissionModality.CAMPO)
