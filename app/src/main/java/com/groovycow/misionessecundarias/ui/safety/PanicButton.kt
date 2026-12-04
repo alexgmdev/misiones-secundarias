@@ -4,26 +4,32 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.groovycow.misionessecundarias.ui.theme.NaturePalette.AlertCoral
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
+import com.groovycow.misionessecundarias.ui.theme.pixelBlock
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Botón flotante "Pánico" con confirmación de un toque y reintento (HU-073).
+ * Botón "SOS" pixel (bloque Redstone de 76 dp) con confirmación de un toque y reintento (HU-073).
  *
  * Mostrarlo solo mientras la misión está `En progreso`. Antes de enviar pide el permiso de ubicación si falta, pero
  * nunca bloquea: si se niega, la alerta se envía sin coordenadas.
@@ -41,50 +47,46 @@ fun PanicButton(
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.confirm() }
 
-    ExtendedFloatingActionButton(
-        onClick = { viewModel.request(missionId) },
-        modifier = modifier,
-        containerColor = AlertCoral,
-        contentColor = Color.White,
-        icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-        text = { Text("Pánico", fontWeight = FontWeight.ExtraBold) },
-    )
+    Box(
+        modifier =
+            modifier
+                .padding(bottom = 5.dp)
+                .size(76.dp)
+                .pixelBlock(PixelColors.Redstone)
+                .clearAndSetSemantics {
+                    contentDescription = "Botón de pánico: enviar alerta de emergencia"
+                    role = Role.Button
+                    onClick {
+                        viewModel.request(missionId)
+                        true
+                    }
+                }
+                .clickable(role = Role.Button) { viewModel.request(missionId) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("SOS", style = PixelTitleStyle.copy(fontSize = 14.sp), color = PixelColors.OnRedstone)
+    }
 
     if (state.showConfirm || state.isSending) {
-        AlertDialog(
-            onDismissRequest = viewModel::dismiss,
-            title = { Text(PANIC_CONFIRM_TITLE) },
-            text = { Text(PANIC_CONFIRM_MESSAGE) },
-            confirmButton = {
-                TextButton(
-                    enabled = !state.isSending,
-                    onClick = {
-                        val granted =
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-                                PackageManager.PERMISSION_GRANTED
-                        if (granted) viewModel.confirm() else permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                    },
-                ) {
-                    Text(if (state.isSending) "Enviando…" else "Enviar alerta", color = AlertCoral, fontWeight = FontWeight.Bold)
-                }
+        PanicConfirmDialog(
+            isSending = state.isSending,
+            onDismiss = viewModel::dismiss,
+            onConfirm = {
+                val granted =
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                if (granted) viewModel.confirm() else permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
             },
-            dismissButton = { TextButton(onClick = viewModel::dismiss, enabled = !state.isSending) { Text("Cancelar") } },
         )
     }
 
     state.message?.let { message ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissMessage,
-            title = { Text(if (state.isError) "No se pudo enviar" else "Alerta de emergencia") },
-            text = { Text(message) },
-            confirmButton = {
-                if (state.canRetry) {
-                    TextButton(onClick = viewModel::retry) { Text("Reintentar", color = AlertCoral, fontWeight = FontWeight.Bold) }
-                } else {
-                    TextButton(onClick = viewModel::dismissMessage) { Text("Aceptar") }
-                }
-            },
-            dismissButton = if (state.canRetry) ({ TextButton(onClick = viewModel::dismissMessage) { Text("Cerrar") } }) else null,
+        PanicResultDialog(
+            message = message,
+            isError = state.isError,
+            canRetry = state.canRetry,
+            onRetry = viewModel::retry,
+            onDismiss = viewModel::dismissMessage,
         )
     }
 }
