@@ -400,6 +400,7 @@ private fun AppNavigationDestinationHost(
                 },
                 onManageApplicants = { destination = AppDestination.MissionApplicants },
                 onEditMission = { destination = AppDestination.EditMission },
+                onMissionPublished = { published -> selectedMission = published },
                 onOpenForum = { destination = AppDestination.MissionForum },
             )
         }
@@ -684,6 +685,7 @@ private fun MissionDetailDestination(
     onBack: () -> Unit,
     onManageApplicants: () -> Unit,
     onEditMission: () -> Unit,
+    onMissionPublished: (Mission) -> Unit,
     onOpenForum: () -> Unit,
 ) {
     if (mission == null) {
@@ -709,6 +711,7 @@ private fun MissionDetailDestination(
         onBack = onBack,
         onManageApplicants = onManageApplicants,
         onEditMission = onEditMission,
+        onMissionPublished = onMissionPublished,
         onOpenForum = onOpenForum,
     )
 }
