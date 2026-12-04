@@ -77,6 +77,29 @@ CREATE TABLE missions (
 COMMENT ON COLUMN missions.meeting_point IS 'Punto de encuentro textual (solo misiones de campo)';
 COMMENT ON COLUMN missions.reward IS 'Recompensa informativa sin pasarela de pago (HU-024)';
 
+-- Vista pública de misiones para consultas con ubicación aproximada y perfiles
+CREATE OR REPLACE VIEW public.public_missions
+    WITH (security_invoker = true) AS
+SELECT id,
+       publisher_id,
+       title,
+       description,
+       category,
+       requirements,
+       meeting_point,
+       modality,
+       date_time,
+       max_participants,
+       status,
+       created_at,
+       ST_AsText(ST_SnapToGrid(location::geometry, 0.01)) AS location,
+       reward,
+       moderation_hidden
+FROM public.missions
+WHERE status <> 'Suspendida';
+
+GRANT SELECT ON public.public_missions TO anon, authenticated;
+
 -- Tabla de Postulaciones
 CREATE TABLE applications (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
