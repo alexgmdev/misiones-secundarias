@@ -131,7 +131,8 @@ private fun UserAuditContent(
     modifier: Modifier = Modifier,
 ) {
     val accountSuspended = audit.sanctions.any { it.sanctionType == "Suspensión de cuenta" && it.status == "Activa" }
-    val effectiveReport = if (accountSuspended) report.copy(status = "Resuelto") else report
+    val accountDeactivated = audit.sanctions.any { it.sanctionType == "Desactivación de cuenta" && it.status == "Activa" }
+    val effectiveReport = if (accountSuspended || accountDeactivated) report.copy(status = "Resuelto") else report
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -163,11 +164,21 @@ private fun UserAuditContent(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Spacer(Modifier.height(10.dp))
-                ReportedUserSuspensionAction(
-                    report = report,
-                    accountStatus = if (accountSuspended) "Suspendida" else "Activa",
-                    onSuspended = onAccountSuspended,
-                )
+                if (!accountDeactivated) {
+                    ReportedUserSuspensionAction(
+                        report = report,
+                        accountStatus = if (accountSuspended) "Suspendida" else "Activa",
+                        onSuspended = onAccountSuspended,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    ModeratorDeactivateAccountAction(
+                        report = report,
+                        nickname = audit.profile.nickname ?: audit.profile.fullName ?: "este usuario",
+                        onDeactivated = onAccountSuspended,
+                    )
+                } else {
+                    Text("Cuenta desactivada", color = UserAuditForest, fontWeight = FontWeight.Bold)
+                }
             }
         }
         item {
@@ -218,7 +229,11 @@ private fun ReportedProfileCard(
         AuditField("Miembro desde", audit.profile.createdAt?.take(10))
         AuditField(
             "Estado de la cuenta",
-            if (audit.sanctions.any { it.sanctionType == "Suspensión de cuenta" && it.status == "Activa" }) "Suspendida" else "Activa",
+            when {
+                audit.sanctions.any { it.sanctionType == "Desactivación de cuenta" && it.status == "Activa" } -> "Desactivada"
+                audit.sanctions.any { it.sanctionType == "Suspensión de cuenta" && it.status == "Activa" } -> "Suspendida"
+                else -> "Activa"
+            },
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Reporte investigado #${report.id.takeLast(8)}", style = MaterialTheme.typography.labelMedium, color = UserAuditBrown)

@@ -103,4 +103,11 @@ interface AuthRepository {
      * @return Correo de la sesión, o `null` si no hay sesión o el usuario no tiene correo.
      */
     fun currentUserEmail(): String?
+
+    /**
+     * Obtiene el identificador del usuario de la sesión activa.
+     *
+     * @return UUID del usuario, o `null` si no hay sesión.
+     */
+    fun currentUserId(): String?
 }

@@ -11,17 +11,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.model.ProgressSignalKind
+import com.groovycow.misionessecundarias.ui.safety.PanicButton
 import org.koin.androidx.compose.koinViewModel
 
-/** Acciones del solucionador mientras participa en una misión en curso (HU-057, HU-058, HU-059 y HU-063). */
+/** Acciones del solucionador mientras participa en una misión en curso (HU-057, HU-058, HU-059, HU-063 y HU-074). */
 @Composable
-fun SolverLiveActions(application: MyApplication) {
+fun SolverLiveActions(
+    application: MyApplication,
+    onLeftMission: (String) -> Unit = {},
+) {
     if (application.status != "Aceptado") return
     if (application.mission.status == "Cancelada") {
         // Sin este aviso, tras una rendición aprobada los botones desaparecerían sin explicación (HU-063).
@@ -37,6 +42,8 @@ fun SolverLiveActions(application: MyApplication) {
             SolverMoodButton(application.missionId)
             ProgressSignalButtons(application.missionId)
             SurrenderVoteSection(application.missionId)
+            AbandonMissionSection(application, onLeftMission)
+            PanicButton(application.missionId, Modifier.align(Alignment.End))
         }
     }
 }

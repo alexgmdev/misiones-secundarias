@@ -40,4 +40,7 @@ interface ProfileRepository {
      * @param userId Identificador del usuario.
      */
     suspend fun getPublicProfile(userId: String): PublicProfile
+
+    /** Borra `{uid}/foto.jpg` del bucket `avatars` (HU-012); no falla si el archivo no existe. */
+    suspend fun deleteMyPhoto()
 }

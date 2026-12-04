@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.ui.safety.PanicButton
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
@@ -66,6 +67,7 @@ fun LiveMissionPanelScreen(
     missionTitle: String,
     onBack: () -> Unit,
     onMissionCompleted: (Mission) -> Unit = {},
+    missionInProgress: Boolean = false,
     viewModel: LivePanelViewModel = koinViewModel(),
     checklistViewModel: ChecklistViewModel = koinViewModel(),
     pausesViewModel: PausesViewModel = koinViewModel(),
@@ -100,6 +102,7 @@ fun LiveMissionPanelScreen(
 
     Scaffold(
         containerColor = LiveSand,
+        floatingActionButton = { if (missionInProgress) PanicButton(missionId) },
         topBar = {
             TopAppBar(
                 title = {

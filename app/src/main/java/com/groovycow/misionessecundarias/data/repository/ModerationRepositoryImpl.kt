@@ -4,6 +4,9 @@ import com.groovycow.misionessecundarias.domain.model.ModerationError
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ModerationSanction
 import com.groovycow.misionessecundarias.domain.model.ModerationValidationException
+import com.groovycow.misionessecundarias.domain.model.MyReport
+import com.groovycow.misionessecundarias.domain.model.NewReport
+import com.groovycow.misionessecundarias.domain.model.PublicReportStatus
 import com.groovycow.misionessecundarias.domain.model.ReceivedUserReport
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
@@ -11,6 +14,7 @@ import com.groovycow.misionessecundarias.domain.model.ReportStatus
 import com.groovycow.misionessecundarias.domain.model.ReportedUserProfile
 import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
@@ -19,6 +23,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -155,6 +160,52 @@ class ModerationRepositoryImpl(
                 .decodeAs<Boolean>()
         }
 
+    override suspend fun deactivateReportedUser(
+        reportId: String,
+        reason: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                supabase.postgrest
+                    .rpc(
+                        "moderator_deactivate_account",
+                        buildJsonObject {
+                            put("p_report_id", reportId)
+                            put("p_reason", reason.trim())
+                        },
+                    ).decodeAs<Boolean>()
+            } catch (exception: RestException) {
+                throw AccountDeactivationErrorMapper.map("${exception.error} ${exception.description.orEmpty()}", exception)
+            }
+        }
+
+    override suspend fun submitReport(report: NewReport) {
+        withContext(Dispatchers.IO) {
+            try {
+                supabase.postgrest.rpc(
+                    "submit_moderation_report",
+                    buildJsonObject {
+                        put("p_target_type", report.target.dbType)
+                        put("p_target_id", report.target.id)
+                        put("p_reason", report.reason.label)
+                        put("p_details", report.details.trim())
+                    },
+                )
+            } catch (exception: RestException) {
+                throw SubmitReportErrorMapper.map("${exception.error} ${exception.description.orEmpty()}", exception)
+            }
+        }
+    }
+
+    override suspend fun getMyReports(): List<MyReport> =
+        withContext(Dispatchers.IO) {
+            supabase.postgrest.rpc("get_my_reports")
+                .decodeList<MyReportDto>()
+                .map {
+                    MyReport(it.id, it.targetType, it.targetLabel, it.reason, PublicReportStatus.fromDb(it.publicStatus), it.createdAt)
+                }
+        }
+
     private suspend fun fetchReportsInternal(
         priorityFilter: ReportPriority?,
         statusFilter: ReportStatus?,
@@ -188,3 +239,14 @@ class ModerationRepositoryImpl(
 
 @Serializable
 private data class ModerationUserRoleDto(val role: String? = "user")
+
+/** Las 6 columnas que devuelve `get_my_reports()`; nunca incluye prioridad ni sanciones. */
+@Serializable
+private data class MyReportDto(
+    val id: String,
+    @SerialName("target_type") val targetType: String,
+    @SerialName("target_label") val targetLabel: String,
+    val reason: String,
+    @SerialName("public_status") val publicStatus: String,
+    @SerialName("created_at") val createdAt: String,
+)

@@ -69,6 +69,11 @@ class ProfileRepositoryImpl(
             "${bucket.publicUrl(path)}?v=${System.currentTimeMillis()}"
         }
 
+    override suspend fun deleteMyPhoto() =
+        io {
+            supabase.storage.from(BUCKET).delete("${currentUserId()}/$PHOTO_FILE")
+        }
+
     override suspend fun updateProfile(update: ProfileUpdate) =
         io {
             val body =

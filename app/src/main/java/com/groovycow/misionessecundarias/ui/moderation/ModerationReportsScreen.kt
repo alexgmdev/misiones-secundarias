@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -37,9 +38,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,6 +56,9 @@ import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ReportPriority
 import com.groovycow.misionessecundarias.domain.model.ReportSortOrder
 import com.groovycow.misionessecundarias.domain.model.ReportStatus
+import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_MESSAGE
+import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_TITLE
+import com.groovycow.misionessecundarias.ui.components.SignOutConfirmDialog
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -65,10 +71,33 @@ import org.koin.androidx.compose.koinViewModel
 fun ModerationReportsScreen(
     onBack: () -> Unit,
     onOpenReport: (ModerationReport) -> Unit,
+    onSignedOut: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ModerationReportsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val signOutViewModel: ModeratorSignOutViewModel = koinViewModel()
+    val signOutState by signOutViewModel.uiState.collectAsState()
+    LaunchedEffect(signOutViewModel) {
+        signOutViewModel.events.collect { onSignedOut() }
+    }
+    if (signOutState.showConfirm || signOutState.isSigningOut) {
+        SignOutConfirmDialog(
+            title = MODERATOR_SIGN_OUT_TITLE,
+            message = MODERATOR_SIGN_OUT_MESSAGE,
+            onConfirm = signOutViewModel::confirm,
+            onDismiss = signOutViewModel::dismiss,
+            isLoading = signOutState.isSigningOut,
+        )
+    }
+    signOutState.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = signOutViewModel::dismissError,
+            title = { Text("No fue posible cerrar sesión") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = signOutViewModel::dismissError) { Text("Aceptar") } },
+        )
+    }
 
     Scaffold(
         containerColor = ModerationSand,
@@ -91,6 +120,9 @@ fun ModerationReportsScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = signOutViewModel::requestSignOut) {
+                        Text("Salir", color = ModerationForest, fontWeight = FontWeight.Bold)
+                    }
                     IconButton(onClick = viewModel::loadReports) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -137,6 +169,7 @@ fun ModerationReportsScreen(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        item { PanicAlertsSection() }
                         item {
                             QueueSummary(state.reports.size, state.reports.count { it.reportPriority == ReportPriority.ALTA })
                         }

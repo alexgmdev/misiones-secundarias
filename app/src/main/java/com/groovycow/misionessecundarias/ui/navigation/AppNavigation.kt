@@ -1,5 +1,6 @@
 package com.groovycow.misionessecundarias.ui.navigation
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -47,42 +49,44 @@ import com.groovycow.misionessecundarias.ui.notifications.NotificationsUiState
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
 import com.groovycow.misionessecundarias.ui.profile.ProfileSummaryViewModel
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
+import com.groovycow.misionessecundarias.ui.profile.publicprofile.PublicProfileSheet
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
+import com.groovycow.misionessecundarias.ui.reports.MyReportsScreen
 import com.groovycow.misionessecundarias.ui.settings.ChangePasswordScreen
 import com.groovycow.misionessecundarias.ui.settings.SettingsScreen
 import org.koin.androidx.compose.koinViewModel
 
-/** Destinos de la navegaciÃƒÂ³n manual de la aplicaciÃƒÂ³n. */
+/** Destinos de la navegación manual de la aplicación. */
 sealed interface AppDestination {
-    /** Portada para elegir entre iniciar sesiÃƒÂ³n y crear una cuenta. */
+    /** Portada para elegir entre iniciar sesión y crear una cuenta. */
     data object Welcome : AppDestination
 
-    /** Inicio de sesiÃƒÂ³n (HU-002). */
+    /** Inicio de sesión (HU-002). */
     data object Login : AppDestination
 
     /** Registro de cuenta (HU-001). */
     data object Register : AppDestination
 
-    /** Solicitud del cÃƒÂ³digo de recuperaciÃƒÂ³n de contraseÃƒÂ±a (HU-003). */
+    /** Solicitud del código de recuperación de contraseña (HU-003). */
     data object RequestCode : AppDestination
 
     /**
-     * Ingreso del cÃƒÂ³digo y nueva contraseÃƒÂ±a (HU-004).
+     * Ingreso del código y nueva contraseña (HU-004).
      *
-     * @property email Correo al que se enviÃƒÂ³ el cÃƒÂ³digo.
+     * @property email Correo al que se envió el código.
      */
     data class ResetPassword(val email: String) : AppDestination
 
-    /** ConfiguraciÃƒÂ³n inicial de perfil obligatoria, "Crea tu perfil" (HU-005). */
+    /** Configuración inicial de perfil obligatoria, "Crea tu perfil" (HU-005). */
     data object InitialProfile : AppDestination
 
-    /** Transitorio tras iniciar sesiÃƒÂ³n: consulta si el perfil estÃƒÂ¡ completo (gate, D10). */
+    /** Transitorio tras iniciar sesión: consulta si el perfil está completo (gate, D10). */
     data object CheckingProfile : AppDestination
 
-    /** Acceso limitado para presentar apelaciÃƒÂ³n por suspensiÃƒÂ³n de cuenta. */
+    /** Acceso limitado para presentar apelación por suspensión de cuenta. */
     data object AccountAppeal : AppDestination
 
-    /** MenÃƒÂº principal (`menu-principal`). */
+    /** Menú principal (`menu-principal`). */
     data object MainMenu : AppDestination
 
     /** Bandeja de notificaciones personales. */
@@ -91,58 +95,61 @@ sealed interface AppDestination {
     /** Lista de misiones. */
     data object MissionList : AppDestination
 
-    /** Formulario para crear un borrador de misiÃƒÂ³n (HU-016). */
+    /** Formulario para crear un borrador de misión (HU-016). */
     data object PublishMission : AppDestination
 
-    /** Detalle de la misiÃƒÂ³n seleccionada. */
+    /** Detalle de la misión seleccionada. */
     data object MissionDetail : AppDestination
 
     data object MissionForum : AppDestination
 
-    /** EdiciÃƒÂ³n de una misiÃƒÂ³n seleccionada por su publicador. */
+    /** Edición de una misión seleccionada por su publicador. */
     data object EditMission : AppDestination
 
     /** Misiones creadas por el usuario, alcanzable desde el estado de las misiones. */
     data object MyMissions : AppDestination
 
-    /** GestiÃƒÂ³n de postulantes de la misiÃƒÂ³n seleccionada (HU-041, HU-044 y HU-045). */
+    /** Gestión de postulantes de la misión seleccionada (HU-041, HU-044 y HU-045). */
     data object MissionApplicants : AppDestination
 
-    /** Panel de ejecuciÃƒÂ³n en vivo con avatares de los solucionadores (HU-051). */
+    /** Panel de ejecución en vivo con avatares de los solucionadores (HU-051). */
     data object LiveMissionPanel : AppDestination
 
     /** Postulaciones del usuario. */
     data object MyApplications : AppDestination
 
-    /** Ajustes de la aplicaciÃƒÂ³n y cierre de sesiÃƒÂ³n. */
+    /** Ajustes de la aplicación y cierre de sesión. */
     data object Settings : AppDestination
 
-    /** Cambio de contraseÃƒÂ±a con la sesiÃƒÂ³n activa, abierto desde Ajustes Ã¢â€ â€™ Seguridad (HU-010). */
+    /** Cambio de contraseña con la sesión activa, abierto desde Ajustes → Seguridad (HU-010). */
     data object ChangePassword : AppDestination
+
+    /** Seguimiento de los reportes enviados por el usuario (HU-103). */
+    data object MyReports : AppDestination
 
     /** Panel Administrativo exclusivo para moderadores y administradores. */
     data object AdminPanel : AppDestination
 
-    /** Cola de Reportes de ModeraciÃƒÂ³n (HU - ModeraciÃƒÂ³n y Seguridad). */
+    /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
     data object ModerationReports : AppDestination
 
-    /** Contexto de una misiÃƒÂ³n denunciada para auditorÃƒÂ­a. */
+    /** Contexto de una misión denunciada para auditoría. */
     data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
 
-    /** Expediente de un usuario denunciado para auditorÃƒÂ­a. */
+    /** Expediente de un usuario denunciado para auditoría. */
     data class ReportedUserDetail(val report: ModerationReport) : AppDestination
 
     /**
-     * Pantalla de funcionalidad aÃƒÂºn no implementada.
+     * Pantalla de funcionalidad aún no implementada.
      *
-     * @property menuDestination OpciÃƒÂ³n del menÃƒÂº que la originÃƒÂ³.
+     * @property menuDestination Opción del menú que la originó.
      */
     data class Placeholder(val menuDestination: MainMenuDestination) : AppDestination
 }
 
 /**
- * RaÃƒÂ­z de la navegaciÃƒÂ³n: espera a conocer la sesiÃƒÂ³n guardada, fija el destino inicial una sola vez
- * (Welcome sin sesiÃƒÂ³n, MainMenu con sesiÃƒÂ³n) y luego enruta entre destinos.
+ * Raíz de la navegación: espera a conocer la sesión guardada, fija el destino inicial una sola vez
+ * (Welcome sin sesión, MainMenu con sesión) y luego enruta entre destinos.
  */
 @Composable
 fun AppNavigation() {
@@ -151,6 +158,7 @@ fun AppNavigation() {
     val isLoggedIn by sessionViewModel.isLoggedIn.collectAsState()
     val isAccountSuspended by sessionViewModel.isAccountSuspended.collectAsState()
     val isSessionResolved by sessionViewModel.isSessionResolved.collectAsState()
+    val accountDeactivatedNotice by sessionViewModel.accountDeactivatedNotice.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val selectedMissionState = remember { mutableStateOf<Mission?>(null) }
     var selectedMission by selectedMissionState
@@ -195,6 +203,13 @@ fun AppNavigation() {
         destination = AppDestination.Welcome
     }
 
+    AccountDeactivatedEffect(accountDeactivatedNotice) {
+        selectedMission = null
+        loginNotice = ACCOUNT_DEACTIVATED_NOTICE
+        destination = AppDestination.Login
+        sessionViewModel.consumeAccountDeactivatedNotice()
+    }
+
     val currentDestination = destination
     if (currentDestination == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -206,7 +221,7 @@ fun AppNavigation() {
     BackHandler(enabled = currentDestination == AppDestination.Login || currentDestination == AppDestination.Register) {
         destination = AppDestination.Welcome
     }
-    BackHandler(enabled = currentDestination == AppDestination.ChangePassword) {
+    BackHandler(enabled = currentDestination == AppDestination.ChangePassword || currentDestination == AppDestination.MyReports) {
         destination = AppDestination.Settings
     }
     BackHandler(
@@ -239,7 +254,7 @@ fun AppNavigation() {
 }
 
 @Composable
-@Suppress("CyclomaticComplexMethod")
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 private fun AppNavigationDestinationHost(
     currentDestination: AppDestination,
     sessionViewModel: SessionViewModel,
@@ -252,6 +267,12 @@ private fun AppNavigationDestinationHost(
     var detailOrigin by detailOriginState
     var destination by destinationState
     var loginNotice by loginNoticeState
+    var publicProfileUserId by remember { mutableStateOf<String?>(null) }
+    val signOutToLogin = {
+        sessionViewModel.updateLoginState(false)
+        loginNotice = SIGNED_OUT_NOTICE
+        destination = AppDestination.Login
+    }
 
     when (currentDestination) {
         AppDestination.Welcome -> {
@@ -328,7 +349,7 @@ private fun AppNavigationDestinationHost(
 
         AppDestination.InitialProfile -> {
             InitialProfileScreen(
-                // Punto ÃƒÂºnico de navegaciÃƒÂ³n tras guardar el perfil inicial.
+                // Punto único de navegación tras guardar el perfil inicial.
                 onProfileCompleted = { destination = ProfileFlowDestination.Onboarding(fromSettings = false) },
             )
         }
@@ -340,6 +361,7 @@ private fun AppNavigationDestinationHost(
                 onEditProfile = { destination = ProfileFlowDestination.EditProfile },
                 onOpenHistory = { destination = ProfileFlowDestination.MissionHistory },
                 onProfileEdited = { destination = ProfileFlowDestination.MyProfile },
+                onHistoryBack = { destination = ProfileFlowDestination.MyProfile },
                 onOnboardingFinished = { fromSettings ->
                     destination = if (fromSettings) AppDestination.Settings else AppDestination.MainMenu
                 },
@@ -387,6 +409,7 @@ private fun AppNavigationDestinationHost(
                 },
                 onManageApplicants = { destination = AppDestination.MissionApplicants },
                 onEditMission = { destination = AppDestination.EditMission },
+                onPublisherClick = { publisherId -> publicProfileUserId = publisherId },
                 onMissionPublished = { published -> selectedMission = published },
                 onOpenForum = { destination = AppDestination.MissionForum },
             )
@@ -427,6 +450,7 @@ private fun AppNavigationDestinationHost(
                 LiveMissionPanelScreen(
                     missionId = mission.id,
                     missionTitle = mission.title,
+                    missionInProgress = mission.status == "En progreso",
                     onBack = { destination = AppDestination.MissionApplicants },
                     onMissionCompleted = { completed ->
                         selectedMission = completed
@@ -437,10 +461,15 @@ private fun AppNavigationDestinationHost(
         }
 
         AppDestination.MyApplications -> {
+            val localContext = LocalContext.current
             MyApplicationsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onExploreMissions = { destination = AppDestination.MissionList },
                 onMyMissions = { destination = AppDestination.MyMissions },
+                onLeftMission = { notice ->
+                    Toast.makeText(localContext, notice, Toast.LENGTH_LONG).show()
+                    destination = AppDestination.MainMenu
+                },
             )
         }
 
@@ -448,13 +477,23 @@ private fun AppNavigationDestinationHost(
             SettingsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onChangePassword = { destination = AppDestination.ChangePassword },
+                onOpenMyReports = { destination = AppDestination.MyReports },
                 onOpenGuide = { destination = ProfileFlowDestination.Onboarding(fromSettings = true) },
                 onSignedOut = {
                     sessionViewModel.updateLoginState(false)
                     loginNotice = SIGNED_OUT_NOTICE
                     destination = AppDestination.Welcome
                 },
+                onAccountDeactivated = {
+                    sessionViewModel.updateLoginState(false)
+                    loginNotice = ACCOUNT_DEACTIVATED_SELF_NOTICE
+                    destination = AppDestination.Welcome
+                },
             )
+        }
+
+        AppDestination.MyReports -> {
+            MyReportsScreen(onBack = { destination = AppDestination.Settings })
         }
 
         AppDestination.ChangePassword -> {
@@ -465,6 +504,7 @@ private fun AppNavigationDestinationHost(
             AdminPanelScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onOpenReports = { destination = AppDestination.ModerationReports },
+                onSignedOut = { signOutToLogin() },
             )
         }
 
@@ -474,7 +514,7 @@ private fun AppNavigationDestinationHost(
                 onOpenReport = { report ->
                     destination =
                         when {
-                            report.targetType.equals("MisiÃƒÂ³n", ignoreCase = true) -> AppDestination.ReportedMissionDetail(report)
+                            report.targetType.equals("Misión", ignoreCase = true) -> AppDestination.ReportedMissionDetail(report)
                             report.targetType.equals("Usuario", ignoreCase = true) -> AppDestination.ReportedUserDetail(report)
                             else -> AppDestination.ModerationReports
                         }
@@ -503,6 +543,23 @@ private fun AppNavigationDestinationHost(
             )
         }
     }
+
+    // Ficha pública de otro usuario (HU-007), superpuesta sobre la pantalla de origen.
+    publicProfileUserId?.let { userId ->
+        PublicProfileSheet(userId = userId, onDismiss = { publicProfileUserId = null })
+    }
+}
+
+/**
+ * Cuenta desactivada detectada al iniciar, al volver a la app o tras el login (HU-012): Login con aviso, nunca la apelación.
+ * Se declara después de [SessionRedirectEffect] para que su destino prevalezca sobre la redirección a Welcome.
+ */
+@Composable
+private fun AccountDeactivatedEffect(
+    notice: Boolean,
+    onDeactivated: () -> Unit,
+) {
+    LaunchedEffect(notice) { if (notice) onDeactivated() }
 }
 
 @Composable
@@ -607,10 +664,12 @@ private fun MainMenuDestinationScreen(
     )
 }
 
-/** Mensaje mostrado en el login tras restablecer la contraseÃƒÂ±a. */
-private const val PASSWORD_CHANGED_NOTICE = "ContraseÃƒÂ±a actualizada. Inicia sesiÃƒÂ³n con tu nueva contraseÃƒÂ±a"
-private const val SESSION_REQUIRED_NOTICE = "Debes iniciar sesiÃƒÂ³n para ingresar a la aplicaciÃƒÂ³n"
-private const val SIGNED_OUT_NOTICE = "SesiÃƒÂ³n cerrada correctamente"
+/** Mensaje mostrado en el login tras restablecer la contraseña. */
+private const val PASSWORD_CHANGED_NOTICE = "Contraseña actualizada. Inicia sesión con tu nueva contraseña"
+private const val SESSION_REQUIRED_NOTICE = "Debes iniciar sesión para ingresar a la aplicación"
+private const val SIGNED_OUT_NOTICE = "Sesión cerrada correctamente"
+private const val ACCOUNT_DEACTIVATED_NOTICE = "Esta cuenta está desactivada"
+private const val ACCOUNT_DEACTIVATED_SELF_NOTICE = "Tu cuenta fue desactivada"
 
 private fun resolveInitialDestination(
     current: AppDestination?,
@@ -636,7 +695,7 @@ private fun shouldRedirectToWelcome(
     }
 }
 
-/** Traduce el destino inicial resuelto por [SessionViewModel] (`null` mientras carga la sesiÃƒÂ³n). */
+/** Traduce el destino inicial resuelto por [SessionViewModel] (`null` mientras carga la sesión). */
 private fun StartDestination.toAppDestination(): AppDestination? =
     when (this) {
         StartDestination.LOADING -> null
@@ -646,7 +705,7 @@ private fun StartDestination.toAppDestination(): AppDestination? =
         StartDestination.ACCOUNT_APPEAL -> AppDestination.AccountAppeal
     }
 
-/** Traduce una opciÃƒÂ³n del menÃƒÂº principal al destino de navegaciÃƒÂ³n correspondiente. */
+/** Traduce una opción del menú principal al destino de navegación correspondiente. */
 private fun MainMenuDestination.toAppDestination(): AppDestination =
     when (this) {
         MainMenuDestination.SEARCH_MISSIONS -> AppDestination.MissionList
@@ -655,16 +714,17 @@ private fun MainMenuDestination.toAppDestination(): AppDestination =
         MainMenuDestination.SETTINGS -> AppDestination.Settings
         MainMenuDestination.PROFILE -> ProfileFlowDestination.MyProfile
         MainMenuDestination.AVATAR -> ProfileFlowDestination.EditProfile
+        MainMenuDestination.HISTORY -> ProfileFlowDestination.MissionHistory
         MainMenuDestination.ADMIN_PANEL -> AppDestination.AdminPanel
         else -> AppDestination.Placeholder(this)
     }
 
 /**
- * Detalle de misiÃƒÂ³n; si no hay misiÃƒÂ³n seleccionada invoca [onMissingMission] para volver a la lista.
+ * Detalle de misión; si no hay misión seleccionada invoca [onMissingMission] para volver a la lista.
  *
- * @param mission MisiÃƒÂ³n seleccionada, o `null` si no hay ninguna.
- * @param onMissingMission AcciÃƒÂ³n cuando no hay misiÃƒÂ³n seleccionada.
- * @param onBack AcciÃƒÂ³n al volver desde el detalle.
+ * @param mission Misión seleccionada, o `null` si no hay ninguna.
+ * @param onMissingMission Acción cuando no hay misión seleccionada.
+ * @param onBack Acción al volver desde el detalle.
  */
 @Composable
 private fun MissionDetailDestination(
@@ -673,6 +733,7 @@ private fun MissionDetailDestination(
     onBack: () -> Unit,
     onManageApplicants: () -> Unit,
     onEditMission: () -> Unit,
+    onPublisherClick: (String) -> Unit,
     onMissionPublished: (Mission) -> Unit,
     onOpenForum: () -> Unit,
 ) {
@@ -700,6 +761,7 @@ private fun MissionDetailDestination(
         onBack = onBack,
         onManageApplicants = onManageApplicants,
         onEditMission = onEditMission,
+        onPublisherClick = { onPublisherClick(mission.publisherId) },
         onMissionPublished = onMissionPublished,
         onOpenForum = onOpenForum,
     )

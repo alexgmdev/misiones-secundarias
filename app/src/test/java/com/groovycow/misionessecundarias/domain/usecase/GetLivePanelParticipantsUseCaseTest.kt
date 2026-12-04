@@ -31,6 +31,17 @@ class GetLivePanelParticipantsUseCaseTest {
         }
 
     @Test
+    fun excludesParticipantsWhoAbandonedTheMission() =
+        runTest {
+            coEvery { repository.getMissionApplicants("mission-1") } returns
+                listOf(applicant("a1", "Aceptado"), applicant("a2", "Abandonado"))
+
+            val result = GetLivePanelParticipantsUseCase(repository)("mission-1")
+
+            assertEquals(listOf("a1"), result.getOrNull()?.map { it.id })
+        }
+
+    @Test
     fun returnsEmptyListWhenNobodyWasAccepted() =
         runTest {
             coEvery { repository.getMissionApplicants("mission-1") } returns

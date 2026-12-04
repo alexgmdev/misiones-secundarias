@@ -109,7 +109,7 @@ CREATE TABLE applications (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     mission_id UUID REFERENCES missions(id) ON DELETE CASCADE NOT NULL,
     solver_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
-    status TEXT DEFAULT 'Postulado' CHECK (status IN ('Postulado', 'Aceptado', 'Rechazado', 'Cancelada por moderación')),
+    status TEXT DEFAULT 'Postulado' CHECK (status IN ('Postulado', 'Aceptado', 'Rechazado', 'Cancelada por moderación', 'Abandonado')),
     applied_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     CONSTRAINT unique_application UNIQUE (mission_id, solver_id)
 );
@@ -256,6 +256,17 @@ CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.
 CREATE POLICY "Moderators read user appeals" ON user_appeals FOR SELECT TO authenticated
     USING (EXISTS (SELECT 1 FROM profiles p WHERE p.id = auth.uid() AND p.role = 'moderator'));
 
+-- HU-012: desactivación lógica de cuentas (cambio: supabase/changes/2026-12-02_hu012_02_migracion.sql)
+CREATE TABLE IF NOT EXISTS public.account_deactivations (
+    user_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+    deactivated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    deactivated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL, -- NULL = el propio usuario
+    source_report_id UUID REFERENCES public.moderation_reports(id) ON DELETE SET NULL,
+    reason TEXT
+);
+ALTER TABLE public.account_deactivations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.account_deactivations FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.is_active_account()
 RETURNS BOOLEAN
 LANGUAGE SQL
@@ -267,10 +278,27 @@ AS $$
         SELECT 1 FROM public.profiles p
          WHERE p.id = auth.uid()
            AND NOT EXISTS (SELECT 1 FROM public.account_suspensions s WHERE s.user_id = p.id)
+           AND NOT EXISTS (SELECT 1 FROM public.account_deactivations d WHERE d.user_id = p.id)
     );
 $$;
 REVOKE ALL ON FUNCTION public.is_active_account() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.is_active_account() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_my_account_status()
+RETURNS TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+    SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM public.account_deactivations WHERE user_id = auth.uid()) THEN 'Desactivada'
+        WHEN EXISTS (SELECT 1 FROM public.account_suspensions WHERE user_id = auth.uid()) THEN 'Suspendida'
+        ELSE 'Activa'
+    END;
+$$;
+REVOKE ALL ON FUNCTION public.get_my_account_status() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_my_account_status() TO authenticated;
 
 DO $$
 DECLARE v_table TEXT;
@@ -737,6 +765,707 @@ CREATE POLICY "Accepted solvers send progress signals" ON mission_progress_signa
 GRANT SELECT ON public.mission_progress_signals TO authenticated;
 GRANT INSERT (mission_id, solver_id, kind) ON public.mission_progress_signals TO authenticated;
 
+-- Hora del último cambio de ánimo, para las alertas del panel (HU-061)
+ALTER TABLE public.mission_moods
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL;
+
+-- La hora la fija siempre la base de datos, aunque el cliente envíe otra.
+CREATE OR REPLACE FUNCTION public.touch_mission_mood()
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $function$
+BEGIN
+    NEW.updated_at = now();
+    RETURN NEW;
+END
+$function$;
+
+DROP TRIGGER IF EXISTS mission_moods_touch ON public.mission_moods;
+CREATE TRIGGER mission_moods_touch BEFORE INSERT OR UPDATE ON public.mission_moods
+    FOR EACH ROW EXECUTE FUNCTION public.touch_mission_mood();
+
+-- Solicitudes de rendición anticipada (HU-062)
+CREATE TABLE IF NOT EXISTS public.mission_surrender_requests (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    mission_id UUID REFERENCES public.missions(id) ON DELETE CASCADE NOT NULL,
+    status TEXT DEFAULT 'abierta' NOT NULL CHECK (status IN ('abierta', 'aprobada', 'rechazada')),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+-- Solo puede haber una votación abierta por misión.
+CREATE UNIQUE INDEX IF NOT EXISTS mission_surrender_one_open_idx
+    ON public.mission_surrender_requests (mission_id) WHERE status = 'abierta';
+
+ALTER TABLE public.mission_surrender_requests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Participants read surrender requests" ON public.mission_surrender_requests;
+CREATE POLICY "Participants read surrender requests" ON public.mission_surrender_requests
+    FOR SELECT TO authenticated
+    USING (
+        auth.uid() IN (SELECT publisher_id FROM public.missions WHERE id = mission_id)
+        OR EXISTS (SELECT 1 FROM public.applications a
+                    WHERE a.mission_id = mission_surrender_requests.mission_id
+                      AND a.solver_id = auth.uid() AND a.status = 'Aceptado'));
+
+DROP POLICY IF EXISTS "Publishers request surrender" ON public.mission_surrender_requests;
+CREATE POLICY "Publishers request surrender" ON public.mission_surrender_requests
+    FOR INSERT TO authenticated
+    WITH CHECK (EXISTS (
+        SELECT 1 FROM public.missions m
+         WHERE m.id = mission_surrender_requests.mission_id AND m.publisher_id = auth.uid()
+           AND m.status = 'En progreso'));
+
+-- El cliente solo indica la misión: el estado y la fecha los fija la base de datos.
+GRANT SELECT ON public.mission_surrender_requests TO authenticated;
+GRANT INSERT (mission_id) ON public.mission_surrender_requests TO authenticated;
+
+-- Votos de rendición anticipada y resolución de la votación (HU-063)
+CREATE TABLE IF NOT EXISTS public.mission_surrender_votes (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    request_id UUID REFERENCES public.mission_surrender_requests(id) ON DELETE CASCADE NOT NULL,
+    solver_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    approves BOOLEAN NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    CONSTRAINT mission_surrender_one_vote_per_solver UNIQUE (request_id, solver_id)
+);
+
+ALTER TABLE public.mission_surrender_votes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Read surrender votes" ON public.mission_surrender_votes;
+CREATE POLICY "Read surrender votes" ON public.mission_surrender_votes FOR SELECT TO authenticated
+    USING (
+        auth.uid() = solver_id
+        OR EXISTS (SELECT 1 FROM public.mission_surrender_requests r JOIN public.missions m ON m.id = r.mission_id
+                    WHERE r.id = mission_surrender_votes.request_id AND m.publisher_id = auth.uid()));
+
+DROP POLICY IF EXISTS "Accepted solvers vote surrender" ON public.mission_surrender_votes;
+CREATE POLICY "Accepted solvers vote surrender" ON public.mission_surrender_votes FOR INSERT TO authenticated
+    WITH CHECK (auth.uid() = solver_id AND EXISTS (
+        SELECT 1 FROM public.mission_surrender_requests r
+          JOIN public.missions m ON m.id = r.mission_id
+          JOIN public.applications a ON a.mission_id = r.mission_id
+         WHERE r.id = mission_surrender_votes.request_id AND r.status = 'abierta' AND m.status = 'En progreso'
+           AND a.solver_id = auth.uid() AND a.status = 'Aceptado'));
+
+-- Cuenta los votos y resuelve la votación: con el 70% la misión queda cancelada y,
+-- cuando ese porcentaje ya es imposible, la solicitud se rechaza.
+CREATE OR REPLACE FUNCTION public.resolve_mission_surrender()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $resolve$
+DECLARE
+    target_mission UUID;
+    solvers INTEGER;
+    approvals INTEGER;
+    rejections INTEGER;
+    needed INTEGER;
+BEGIN
+    -- El bloqueo evita que dos votos simultáneos cuenten por separado.
+    SELECT r.mission_id INTO target_mission FROM public.mission_surrender_requests r
+     WHERE r.id = NEW.request_id AND r.status = 'abierta' FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'La votación ya está cerrada.';
+    END IF;
+
+    SELECT count(*), count(*) FILTER (WHERE v.approves), count(*) FILTER (WHERE NOT v.approves)
+      INTO solvers, approvals, rejections
+      FROM public.applications a
+      LEFT JOIN public.mission_surrender_votes v ON v.request_id = NEW.request_id AND v.solver_id = a.solver_id
+     WHERE a.mission_id = target_mission AND a.status = 'Aceptado';
+
+    needed := (solvers * 70 + 99) / 100;
+
+    IF approvals >= needed THEN
+        UPDATE public.missions SET status = 'Cancelada' WHERE id = target_mission AND status = 'En progreso';
+        UPDATE public.mission_surrender_requests SET status = 'aprobada' WHERE id = NEW.request_id;
+    ELSIF solvers - rejections < needed THEN
+        UPDATE public.mission_surrender_requests SET status = 'rechazada' WHERE id = NEW.request_id;
+    END IF;
+    RETURN NULL;
+END
+$resolve$;
+
+REVOKE ALL ON FUNCTION public.resolve_mission_surrender() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS mission_surrender_votes_resolve ON public.mission_surrender_votes;
+CREATE TRIGGER mission_surrender_votes_resolve AFTER INSERT ON public.mission_surrender_votes
+    FOR EACH ROW EXECUTE FUNCTION public.resolve_mission_surrender();
+
+GRANT SELECT ON public.mission_surrender_votes TO authenticated;
+GRANT INSERT (request_id, solver_id, approves) ON public.mission_surrender_votes TO authenticated;
+
+-- HU-098/HU-099: reportar misión o usuario (cambio: supabase/changes/2026-12-02_hu098_02_migracion.sql)
+CREATE UNIQUE INDEX IF NOT EXISTS moderation_reports_open_unique
+ON public.moderation_reports (reporter_id, target_type, target_id)
+WHERE status IN ('Pendiente', 'En revisión');
+
+CREATE OR REPLACE FUNCTION public.submit_moderation_report(
+    p_target_type text,
+    p_target_id uuid,
+    p_reason text,
+    p_details text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $submit$
+DECLARE
+    v_uid uuid := auth.uid();
+    v_details text := NULLIF(btrim(COALESCE(p_details, '')), '');
+    v_priority text;
+    v_id uuid;
+BEGIN
+    IF v_uid IS NULL OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Sesión no válida' USING ERRCODE = '42501';
+    END IF;
+
+    IF p_target_type IS NULL OR p_target_type NOT IN ('Misión', 'Usuario') OR p_target_id IS NULL THEN
+        RAISE EXCEPTION 'Lo que intentas reportar no es válido';
+    END IF;
+
+    IF p_reason IS NULL OR btrim(p_reason) = '' THEN
+        RAISE EXCEPTION 'Selecciona un motivo';
+    END IF;
+
+    IF (p_target_type = 'Misión' AND p_reason NOT IN
+            ('Información falsa', 'Estafa o fraude', 'Actividad peligrosa', 'Contenido inapropiado', 'Otro'))
+       OR (p_target_type = 'Usuario' AND p_reason NOT IN
+            ('Conducta irrespetuosa', 'Acoso', 'Suplantación', 'Comportamiento peligroso', 'Otro')) THEN
+        RAISE EXCEPTION 'Selecciona un motivo';
+    END IF;
+
+    IF p_reason = 'Otro' AND (v_details IS NULL OR char_length(v_details) < 10) THEN
+        RAISE EXCEPTION 'Describe el motivo (mínimo 10 caracteres)';
+    END IF;
+
+    IF v_details IS NOT NULL AND char_length(v_details) > 500 THEN
+        RAISE EXCEPTION 'La descripción no puede superar 500 caracteres';
+    END IF;
+
+    IF p_target_type = 'Usuario' THEN
+        IF p_target_id = v_uid THEN
+            RAISE EXCEPTION 'No puedes reportarte a ti mismo';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM public.profiles AS p WHERE p.id = p_target_id) THEN
+            RAISE EXCEPTION 'Lo que intentas reportar ya no está disponible';
+        END IF;
+    ELSE
+        IF NOT EXISTS (SELECT 1 FROM public.missions AS m WHERE m.id = p_target_id) THEN
+            RAISE EXCEPTION 'Lo que intentas reportar ya no está disponible';
+        END IF;
+        IF EXISTS (SELECT 1 FROM public.missions AS m WHERE m.id = p_target_id AND m.publisher_id = v_uid) THEN
+            RAISE EXCEPTION 'No puedes reportar tu propia misión';
+        END IF;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.moderation_reports AS r
+        WHERE r.reporter_id = v_uid
+          AND r.target_type = p_target_type
+          AND r.target_id = p_target_id::text
+          AND r.status IN ('Pendiente', 'En revisión')
+    ) THEN
+        RAISE EXCEPTION 'Ya tienes un reporte abierto sobre esto';
+    END IF;
+
+    v_priority := CASE
+        WHEN p_reason IN ('Actividad peligrosa', 'Comportamiento peligroso', 'Acoso') THEN 'Alta'
+        ELSE 'Media'
+    END;
+
+    INSERT INTO public.moderation_reports (reporter_id, target_type, target_id, reason, details, priority, status)
+    VALUES (v_uid, p_target_type, p_target_id::text, p_reason, v_details, v_priority, 'Pendiente')
+    RETURNING id INTO v_id;
+
+    RETURN v_id;
+END;
+$submit$;
+
+COMMENT ON FUNCTION public.submit_moderation_report(text, uuid, text, text)
+IS 'HU-098/HU-099: registra un reporte de misión o usuario con las reglas de negocio en el servidor';
+
+REVOKE ALL ON FUNCTION public.submit_moderation_report(text, uuid, text, text)
+FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_moderation_report(text, uuid, text, text)
+TO authenticated;
+
+-- HU-103: Mis reportes (cambio: supabase/changes/2026-12-02_hu103_02_migracion.sql)
+CREATE OR REPLACE FUNCTION public.get_my_reports()
+RETURNS TABLE (
+    id uuid,
+    target_type text,
+    target_label text,
+    reason text,
+    public_status text,
+    created_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $get$
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Sesión no válida' USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        r.id,
+        r.target_type,
+        COALESCE(
+            CASE r.target_type
+                WHEN 'Misión' THEN (
+                    SELECT m.title
+                    FROM public.missions AS m
+                    WHERE r.target_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                      AND m.id = r.target_id::uuid
+                )
+                WHEN 'Usuario' THEN (
+                    SELECT COALESCE(NULLIF(btrim(p.nickname), ''), NULLIF(btrim(p.full_name), ''), 'Usuario')
+                    FROM public.profiles AS p
+                    WHERE r.target_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                      AND p.id = r.target_id::uuid
+                )
+            END,
+            'Contenido no disponible'
+        ) AS target_label,
+        r.reason,
+        CASE r.status
+            WHEN 'En revisión' THEN 'En revisión por moderación'
+            WHEN 'Resuelto' THEN 'Resuelto'
+            WHEN 'Desestimado' THEN 'Resuelto'
+            ELSE 'Recibido'
+        END AS public_status,
+        r.created_at
+    FROM public.moderation_reports AS r
+    WHERE r.reporter_id = auth.uid()
+    ORDER BY r.created_at DESC;
+END;
+$get$;
+
+COMMENT ON FUNCTION public.get_my_reports()
+IS 'HU-103: reportes enviados por el usuario actual con estado público; no expone prioridad ni sanciones';
+
+REVOKE ALL ON FUNCTION public.get_my_reports() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_reports() TO authenticated;
+
+-- HU-074: abandono voluntario de una misión en curso. El estado 'Abandonado' se agrega al CHECK de applications
+-- (constraint applications_status_check, ver arriba). Sin columnas ni grants nuevos en applications.
+-- Registro de la hora del abandono; los clientes solo leen, las escrituras pasan por el RPC.
+CREATE TABLE public.mission_abandonments (
+    application_id UUID PRIMARY KEY REFERENCES public.applications(id) ON DELETE CASCADE,
+    mission_id UUID NOT NULL REFERENCES public.missions(id) ON DELETE CASCADE,
+    solver_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    abandoned_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX mission_abandonments_mission_idx ON public.mission_abandonments (mission_id);
+
+ALTER TABLE public.mission_abandonments ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Solver or publisher reads abandonments" ON public.mission_abandonments
+    FOR SELECT TO authenticated
+    USING (
+        solver_id = auth.uid()
+        OR EXISTS (
+            SELECT 1 FROM public.missions AS m
+            WHERE m.id = mission_abandonments.mission_id AND m.publisher_id = auth.uid()
+        )
+    );
+
+CREATE POLICY active_account_required_mission_abandonments ON public.mission_abandonments
+    AS RESTRICTIVE FOR ALL TO authenticated
+    USING (public.is_active_account())
+    WITH CHECK (public.is_active_account());
+
+REVOKE ALL ON public.mission_abandonments FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.mission_abandonments TO authenticated;
+
+-- 3) RPC: valida, cambia el estado, registra, notifica y reevalúa una rendición abierta.
+CREATE FUNCTION public.abandon_mission(p_application_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $abandon$
+DECLARE
+    v_app RECORD;
+    v_mission RECORD;
+    v_name TEXT;
+    v_request_id UUID;
+    v_solvers INTEGER;
+    v_approvals INTEGER;
+    v_rejections INTEGER;
+    v_needed INTEGER;
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Tu cuenta no está activa' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT a.id, a.mission_id, a.solver_id, a.status INTO v_app
+    FROM public.applications AS a
+    WHERE a.id = p_application_id
+    FOR UPDATE;
+
+    IF NOT FOUND OR v_app.solver_id <> auth.uid() THEN
+        RAISE EXCEPTION 'Esta postulación no te pertenece' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT m.title, m.publisher_id, m.status INTO v_mission
+    FROM public.missions AS m
+    WHERE m.id = v_app.mission_id
+    FOR SHARE;
+
+    IF v_app.status <> 'Aceptado' OR v_mission.status IS DISTINCT FROM 'En progreso' THEN
+        RAISE EXCEPTION 'Solo puedes abandonar una misión en progreso' USING ERRCODE = 'P0001';
+    END IF;
+
+    UPDATE public.applications SET status = 'Abandonado' WHERE id = v_app.id;
+
+    INSERT INTO public.mission_abandonments (application_id, mission_id, solver_id)
+    VALUES (v_app.id, v_app.mission_id, v_app.solver_id);
+
+    SELECT COALESCE(NULLIF(btrim(p.nickname), ''), NULLIF(btrim(p.full_name), ''), 'Un participante') INTO v_name
+    FROM public.profiles AS p
+    WHERE p.id = v_app.solver_id;
+
+    INSERT INTO public.user_notifications (user_id, title, message, source_report_id)
+    VALUES (
+        v_mission.publisher_id,
+        'Un participante abandonó la misión',
+        COALESCE(v_name, 'Un participante') || ' abandonó la misión «' || v_mission.title || '».',
+        NULL
+    );
+
+    -- Reevalúa una votación de rendición abierta con la misma fórmula de resolve_mission_surrender().
+    -- Si no queda ningún solucionador aceptado, la solicitud se deja abierta.
+    SELECT r.id INTO v_request_id
+    FROM public.mission_surrender_requests AS r
+    WHERE r.mission_id = v_app.mission_id AND r.status = 'abierta'
+    FOR UPDATE;
+
+    IF FOUND THEN
+        SELECT count(*), count(*) FILTER (WHERE v.approves), count(*) FILTER (WHERE NOT v.approves)
+          INTO v_solvers, v_approvals, v_rejections
+        FROM public.applications AS a
+        LEFT JOIN public.mission_surrender_votes AS v ON v.request_id = v_request_id AND v.solver_id = a.solver_id
+        WHERE a.mission_id = v_app.mission_id AND a.status = 'Aceptado';
+
+        IF v_solvers > 0 THEN
+            v_needed := (v_solvers * 70 + 99) / 100;
+            IF v_approvals >= v_needed THEN
+                UPDATE public.missions SET status = 'Cancelada' WHERE id = v_app.mission_id AND status = 'En progreso';
+                UPDATE public.mission_surrender_requests SET status = 'aprobada' WHERE id = v_request_id;
+            ELSIF v_solvers - v_rejections < v_needed THEN
+                UPDATE public.mission_surrender_requests SET status = 'rechazada' WHERE id = v_request_id;
+            END IF;
+        END IF;
+    END IF;
+END;
+$abandon$;
+
+COMMENT ON FUNCTION public.abandon_mission(UUID)
+IS 'HU-074: el solucionador Aceptado abandona una misión En progreso; registra, notifica al publicador y reevalúa la rendición abierta';
+
+REVOKE ALL ON FUNCTION public.abandon_mission(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.abandon_mission(UUID) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- HU-073: botón de pánico (supabase/changes/2026-12-02_hu073_*)
+-- 1) Tabla de alertas.
+CREATE TABLE public.mission_panic_alerts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mission_id UUID NOT NULL REFERENCES public.missions(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    accuracy_m REAL,
+    status TEXT NOT NULL DEFAULT 'Abierta' CHECK (status IN ('Abierta', 'Atendida')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT mission_panic_alerts_lat_range CHECK (latitude IS NULL OR latitude BETWEEN -90 AND 90),
+    CONSTRAINT mission_panic_alerts_lon_range CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180),
+    CONSTRAINT mission_panic_alerts_coords_pair CHECK ((latitude IS NULL) = (longitude IS NULL))
+);
+
+CREATE INDEX mission_panic_alerts_status_created_idx ON public.mission_panic_alerts (status, created_at DESC);
+
+ALTER TABLE public.mission_panic_alerts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users read own panic alerts" ON public.mission_panic_alerts
+    FOR SELECT TO authenticated
+    USING (user_id = auth.uid());
+
+CREATE POLICY "Moderators read panic alerts" ON public.mission_panic_alerts
+    FOR SELECT TO authenticated
+    USING (EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'moderator'));
+
+CREATE POLICY active_account_required_mission_panic_alerts ON public.mission_panic_alerts
+    AS RESTRICTIVE FOR ALL TO authenticated
+    USING (public.is_active_account())
+    WITH CHECK (public.is_active_account());
+
+REVOKE ALL ON public.mission_panic_alerts FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.mission_panic_alerts TO authenticated;
+
+-- 2) RPC de envío. Un reenvío del mismo usuario en la misma misión dentro de 60 s devuelve la alerta ya
+--    registrada sin duplicarla ni volver a notificar (reintentos y dobles toques).
+CREATE FUNCTION public.send_panic_alert(
+    p_mission_id UUID,
+    p_latitude DOUBLE PRECISION DEFAULT NULL,
+    p_longitude DOUBLE PRECISION DEFAULT NULL,
+    p_accuracy_m REAL DEFAULT NULL
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $panic$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_mission RECORD;
+    v_participates BOOLEAN;
+    v_name TEXT;
+    v_alert_id UUID;
+BEGIN
+    IF v_uid IS NULL OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Tu cuenta no está activa' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT m.title, m.publisher_id, m.status INTO v_mission
+    FROM public.missions AS m
+    WHERE m.id = p_mission_id;
+
+    v_participates := FOUND AND (
+        v_mission.publisher_id = v_uid
+        OR EXISTS (
+            SELECT 1 FROM public.applications AS a
+            WHERE a.mission_id = p_mission_id AND a.solver_id = v_uid AND a.status = 'Aceptado'
+        )
+    );
+
+    IF NOT v_participates THEN
+        RAISE EXCEPTION 'Solo los participantes de la misión pueden enviar alertas' USING ERRCODE = '42501';
+    END IF;
+
+    IF v_mission.status IS DISTINCT FROM 'En progreso' THEN
+        RAISE EXCEPTION 'La misión no está en progreso' USING ERRCODE = 'P0001';
+    END IF;
+
+    IF (p_latitude IS NULL) <> (p_longitude IS NULL) THEN
+        RAISE EXCEPTION 'La ubicación de la alerta es inválida' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT x.id INTO v_alert_id
+    FROM public.mission_panic_alerts AS x
+    WHERE x.mission_id = p_mission_id AND x.user_id = v_uid AND x.created_at > now() - interval '60 seconds'
+    ORDER BY x.created_at DESC
+    LIMIT 1;
+
+    IF v_alert_id IS NOT NULL THEN
+        RETURN v_alert_id;
+    END IF;
+
+    INSERT INTO public.mission_panic_alerts (mission_id, user_id, latitude, longitude, accuracy_m)
+    VALUES (p_mission_id, v_uid, p_latitude, p_longitude, p_accuracy_m)
+    RETURNING id INTO v_alert_id;
+
+    SELECT COALESCE(NULLIF(btrim(p.nickname), ''), NULLIF(btrim(p.full_name), ''), 'Un participante') INTO v_name
+    FROM public.profiles AS p
+    WHERE p.id = v_uid;
+
+    INSERT INTO public.user_notifications (user_id, title, message, source_report_id)
+    SELECT p.id,
+           'Alerta de emergencia',
+           COALESCE(v_name, 'Un participante') || ' activó el botón de pánico en «' || v_mission.title || '»',
+           NULL
+    FROM public.profiles AS p
+    WHERE p.role = 'moderator';
+
+    RETURN v_alert_id;
+END;
+$panic$;
+
+COMMENT ON FUNCTION public.send_panic_alert(UUID, DOUBLE PRECISION, DOUBLE PRECISION, REAL)
+IS 'HU-073: el participante (Aceptado o publicador) de una misión En progreso envía una alerta de pánico y se notifica a los moderadores';
+
+REVOKE ALL ON FUNCTION public.send_panic_alert(UUID, DOUBLE PRECISION, DOUBLE PRECISION, REAL) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.send_panic_alert(UUID, DOUBLE PRECISION, DOUBLE PRECISION, REAL) TO authenticated;
+
+-- 3) RPC de lectura para moderación: alertas Abiertas, la más reciente primero, con usuario y misión.
+CREATE FUNCTION public.get_open_panic_alerts()
+RETURNS TABLE (
+    id UUID,
+    mission_id UUID,
+    mission_title TEXT,
+    user_id UUID,
+    user_name TEXT,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    accuracy_m REAL,
+    created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $open$
+BEGIN
+    IF auth.uid() IS NULL OR NOT public.is_active_account()
+       OR NOT EXISTS (SELECT 1 FROM public.profiles AS pr WHERE pr.id = auth.uid() AND pr.role = 'moderator') THEN
+        RAISE EXCEPTION 'Solo moderación puede ver las alertas' USING ERRCODE = '42501';
+    END IF;
+
+    RETURN QUERY
+    SELECT a.id, a.mission_id, m.title, a.user_id,
+           COALESCE(NULLIF(btrim(p.nickname), ''), NULLIF(btrim(p.full_name), ''), 'Usuario'),
+           a.latitude, a.longitude, a.accuracy_m, a.created_at
+    FROM public.mission_panic_alerts AS a
+    JOIN public.missions AS m ON m.id = a.mission_id
+    JOIN public.profiles AS p ON p.id = a.user_id
+    WHERE a.status = 'Abierta'
+    ORDER BY a.created_at DESC;
+END;
+$open$;
+
+COMMENT ON FUNCTION public.get_open_panic_alerts()
+IS 'HU-073: alertas de pánico Abiertas (solo moderadores), más reciente primero';
+
+REVOKE ALL ON FUNCTION public.get_open_panic_alerts() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_open_panic_alerts() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+
+-- HU-012: desactivación lógica de cuenta
+-- 4) Lógica común (sin grant a clientes): registra, anonimiza y borra los datos personales privados.
+--    Misiones, postulaciones, bitácoras y reportes se conservan.
+CREATE OR REPLACE FUNCTION public.deactivate_account_internal(
+    p_user_id UUID, p_actor UUID, p_report_id UUID, p_reason TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+    PERFORM 1 FROM public.profiles WHERE id = p_user_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No se encontró el usuario.' USING ERRCODE = 'P0002';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.account_deactivations WHERE user_id = p_user_id) THEN
+        RAISE EXCEPTION 'La cuenta ya está desactivada.' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO public.account_deactivations (user_id, deactivated_by, source_report_id, reason)
+    VALUES (p_user_id, p_actor, p_report_id, p_reason);
+
+    UPDATE public.profiles
+       SET full_name = 'Usuario eliminado',
+           first_name = NULL,
+           last_name = NULL,
+           nickname = NULL,
+           description = NULL,
+           gender = NULL,
+           avatar_id = NULL,
+           photo_url = NULL,
+           avatar_url = NULL
+     WHERE id = p_user_id;
+
+    -- El celular es NOT NULL/UNIQUE en esa tabla: se elimina la fila completa (celular y fecha de nacimiento).
+    DELETE FROM public.profile_private WHERE id = p_user_id;
+
+    RETURN TRUE;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.deactivate_account_internal(UUID, UUID, UUID, TEXT) FROM PUBLIC, anon, authenticated;
+
+-- 5) Desactivación propia. La contraseña se revalida en la app (reautenticación de HU-010) antes de llamar.
+CREATE OR REPLACE FUNCTION public.deactivate_my_account()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF v_uid IS NULL OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Debes iniciar sesión con una cuenta activa.' USING ERRCODE = '42501';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.missions WHERE publisher_id = v_uid AND status = 'En progreso')
+       OR EXISTS (
+           SELECT 1 FROM public.applications AS a
+           JOIN public.missions AS m ON m.id = a.mission_id
+           WHERE a.solver_id = v_uid AND a.status = 'Aceptado' AND m.status = 'En progreso'
+       ) THEN
+        RAISE EXCEPTION 'No puedes desactivar tu cuenta mientras tengas misiones en progreso' USING ERRCODE = '22023';
+    END IF;
+    RETURN public.deactivate_account_internal(v_uid, NULL, NULL, NULL);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.deactivate_my_account() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.deactivate_my_account() TO authenticated;
+
+-- 6) Desactivación por moderador (sin contraseña ni bloqueo por misiones).
+CREATE OR REPLACE FUNCTION public.moderator_deactivate_account(p_report_id UUID, p_reason TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_role TEXT;
+    v_target_id TEXT;
+    v_report_status TEXT;
+    v_moderator_id UUID := auth.uid();
+    v_user_id UUID;
+    v_reason TEXT := btrim(coalesce(p_reason, ''));
+BEGIN
+    SELECT role INTO v_role FROM public.profiles WHERE id = v_moderator_id;
+    IF v_role IS DISTINCT FROM 'moderator' OR NOT public.is_active_account() THEN
+        RAISE EXCEPTION 'Solo moderación puede desactivar cuentas' USING ERRCODE = '42501';
+    END IF;
+    IF char_length(v_reason) NOT BETWEEN 1 AND 500 THEN
+        RAISE EXCEPTION 'El motivo debe contener entre 1 y 500 caracteres.' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT target_id, status INTO v_target_id, v_report_status
+      FROM public.moderation_reports
+     WHERE id = p_report_id AND target_type = 'Usuario'
+     FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No se encontró un reporte de usuario válido.' USING ERRCODE = 'P0002';
+    END IF;
+    IF v_report_status NOT IN ('Pendiente', 'En revisión') THEN
+        RAISE EXCEPTION 'Solo se pueden sancionar reportes activos.' USING ERRCODE = '22023';
+    END IF;
+    IF v_target_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        RAISE EXCEPTION 'El reporte no contiene un identificador de usuario válido.' USING ERRCODE = '22023';
+    END IF;
+    v_user_id := v_target_id::UUID;
+    IF v_user_id = v_moderator_id THEN
+        RAISE EXCEPTION 'No puedes desactivar tu propia cuenta desde moderación.' USING ERRCODE = '22023';
+    END IF;
+
+    PERFORM public.deactivate_account_internal(v_user_id, v_moderator_id, p_report_id, v_reason);
+    INSERT INTO public.moderation_sanctions
+        (user_id, moderator_id, source_report_id, sanction_type, reason, status)
+    VALUES
+        (v_user_id, v_moderator_id, p_report_id, 'Desactivación de cuenta', v_reason, 'Activa');
+    UPDATE public.moderation_reports SET status = 'Resuelto' WHERE id = p_report_id;
+
+    RETURN TRUE;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.moderator_deactivate_account(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.moderator_deactivate_account(UUID, TEXT) TO authenticated;
+
+-- 7) La app borra {uid}/foto.jpg antes del RPC (si falla, continúa).
+DROP POLICY IF EXISTS "avatars_delete_own" ON storage.objects;
+CREATE POLICY "avatars_delete_own" ON storage.objects
+    FOR DELETE TO authenticated
+    USING (bucket_id = 'avatars' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+
+-- ==========================================
+-- Traído de develop (moderación: desestimar reporte; foro y consultas de misión)
+-- ==========================================
 -- Función RPC para desestimar un reporte infundado (HU - Moderación y Seguridad)
 CREATE OR REPLACE FUNCTION public.dismiss_moderation_report(p_report_id UUID)
 RETURNS TEXT
@@ -1022,3 +1751,6 @@ WITH CHECK (
           )
     )
 );
+
+
+NOTIFY pgrst, 'reload schema';

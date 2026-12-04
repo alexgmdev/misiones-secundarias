@@ -120,6 +120,7 @@ jacocoTestReport/
 test-results/
 */test-results/
 reports/
+!app/src/**/ui/reports/
 *.exec
 
 # ============================================

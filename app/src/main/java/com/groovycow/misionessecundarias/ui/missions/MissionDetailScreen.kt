@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,17 +17,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +54,13 @@ import com.groovycow.misionessecundarias.domain.model.CapacityPolicy
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.PublisherReputation
+import com.groovycow.misionessecundarias.domain.model.ReportTarget
 import com.groovycow.misionessecundarias.domain.util.LocationValidator
 import com.groovycow.misionessecundarias.ui.applications.ApplicationUiState
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
+import com.groovycow.misionessecundarias.ui.reports.ReportSheet
 import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
 import com.groovycow.misionessecundarias.ui.theme.PixelButton
 import com.groovycow.misionessecundarias.ui.theme.PixelColors
@@ -64,6 +70,7 @@ import com.groovycow.misionessecundarias.ui.theme.PixelPanel
 import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -88,6 +95,7 @@ fun MissionDetailRoute(
     missionMeetingPoint: String? = null,
     onOpenForum: () -> Unit = {},
     onEditMission: () -> Unit = {},
+    onPublisherClick: () -> Unit = {},
     onMissionPublished: (Mission) -> Unit = {},
     applicationViewModel: ApplicationViewModel = koinViewModel(),
     reputationViewModel: PublisherReputationViewModel = koinViewModel(),
@@ -96,19 +104,13 @@ fun MissionDetailRoute(
 ) {
     val applicationState by applicationViewModel.uiState.collectAsState()
     val reputationState by reputationViewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var showReportSheet by remember { mutableStateOf(false) }
     val publishState by publishViewModel.uiState.collectAsState()
-    var showPublisherProfile by rememberSaveable(missionId) { mutableStateOf(false) }
 
     // El botón atrás del sistema vuelve a la pantalla anterior en lugar de cerrar la app.
-    BackHandler(enabled = !showPublisherProfile, onBack = onBack)
-
-    if (showPublisherProfile) {
-        BackHandler { showPublisherProfile = false }
-        Surface(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-            PublicProfileScreen(userId = publisherId, onBack = { showPublisherProfile = false })
-        }
-        return
-    }
+    BackHandler(onBack = onBack)
 
     LaunchedEffect(missionId) {
         applicationViewModel.loadMission(publisherId, missionId)
@@ -140,11 +142,18 @@ fun MissionDetailRoute(
         publisherReputation = reputationState.reputation,
         approximateZone = approximateZone,
         meetingPoint = missionMeetingPoint,
-        onOpenPublisherProfile = { showPublisherProfile = true },
+        onOpenPublisherProfile = onPublisherClick,
         onBack = onBack,
         onManageApplicants = onManageApplicants,
         onOpenForum = onOpenForum,
         onEditMission = onEditMission,
+        onReportMission =
+            if (!applicationState.isCheckingOwnership && !applicationState.isPublisher) {
+                { showReportSheet = true }
+            } else {
+                null
+            },
+        snackbarHostState = snackbarHostState,
         onPublishMission = { publishViewModel.publishById(missionId) },
         isPublishing = publishState.isPublishing,
         publishError = publishState.error,
@@ -159,6 +168,17 @@ fun MissionDetailRoute(
             }
         },
     )
+
+    if (showReportSheet) {
+        ReportSheet(
+            target = ReportTarget.Mission(missionId),
+            onDismiss = { showReportSheet = false },
+            onSent = { message ->
+                showReportSheet = false
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -251,6 +271,8 @@ fun MissionDetailScreen(
     onManageApplicants: () -> Unit = {},
     onOpenForum: () -> Unit = {},
     onEditMission: () -> Unit = {},
+    onReportMission: (() -> Unit)? = null,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onPublishMission: () -> Unit = {},
     isPublishing: Boolean = false,
     publishError: MissionError? = null,
@@ -320,9 +342,9 @@ fun MissionDetailScreen(
     val mode = missionDetailMode(applicationState, missionStatus)
     val isRemote = modality.equals("remota", ignoreCase = true)
 
-    Scaffold(containerColor = PixelColors.Night) { paddingValues ->
+    Scaffold(containerColor = PixelColors.Night, snackbarHost = { SnackbarHost(snackbarHostState) }) { paddingValues ->
         Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            DetailHeader(onBack = onBack, onOpenForum = onOpenForum)
+            DetailHeader(onBack = onBack, onOpenForum = onOpenForum, onReportMission = onReportMission)
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -395,6 +417,7 @@ fun MissionDetailScreen(
 private fun DetailHeader(
     onBack: () -> Unit,
     onOpenForum: () -> Unit,
+    onReportMission: (() -> Unit)? = null,
 ) {
     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         PixelButton(onClick = onBack) {
@@ -403,6 +426,29 @@ private fun DetailHeader(
         Spacer(Modifier.width(12.dp))
         Text("MISIÓN", style = PixelTitleStyle, color = PixelColors.Text, modifier = Modifier.weight(1f))
         PixelTextButton(text = "FORO", onClick = onOpenForum)
+        ReportMissionMenu(onReportMission)
+    }
+}
+
+/** Menú ⋮ con la opción "Reportar misión" (HU-098); no se muestra al publicador. */
+@Composable
+private fun ReportMissionMenu(onReportMission: (() -> Unit)?) {
+    if (onReportMission == null) return
+    var expanded by remember { mutableStateOf(false) }
+    Spacer(Modifier.width(8.dp))
+    Box {
+        PixelButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = "Más opciones", tint = PixelColors.Edge)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Reportar misión") },
+                onClick = {
+                    expanded = false
+                    onReportMission()
+                },
+            )
+        }
     }
 }
 

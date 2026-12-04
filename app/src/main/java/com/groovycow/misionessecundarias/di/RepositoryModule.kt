@@ -17,6 +17,7 @@ import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.UserNotificationRepositoryImpl
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
+import com.groovycow.misionessecundarias.domain.model.ReportTarget
 import com.groovycow.misionessecundarias.domain.repository.AccountAccessRepository
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
@@ -33,6 +34,7 @@ import com.groovycow.misionessecundarias.domain.repository.ModerationRepository
 import com.groovycow.misionessecundarias.domain.repository.PauseRepository
 import com.groovycow.misionessecundarias.domain.repository.RatingRepository
 import com.groovycow.misionessecundarias.domain.repository.UserNotificationRepository
+import com.groovycow.misionessecundarias.domain.usecase.AbandonMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.AddChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStrikeUseCase
@@ -49,6 +51,7 @@ import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCa
 import com.groovycow.misionessecundarias.domain.usecase.DeleteMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DismissModerationReportUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetAdminMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetApplicantPublicProfileUseCase
@@ -66,6 +69,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyNotificationsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyReportsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetOwnMissionStrikesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
@@ -77,6 +81,7 @@ import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkNotificationReadUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkReportInReviewUseCase
+import com.groovycow.misionessecundarias.domain.usecase.ModeratorDeactivateUserUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ProposeMissionDateChangeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
@@ -88,6 +93,7 @@ import com.groovycow.misionessecundarias.domain.usecase.SetReportedMissionVisibi
 import com.groovycow.misionessecundarias.domain.usecase.StartMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SubmitAccountAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SubmitMissionStrikeAppealUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SubmitReportUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SuspendReportedMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDetailsUseCase
@@ -111,6 +117,7 @@ import com.groovycow.misionessecundarias.ui.missions.MissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.PublicProfileViewModel
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionViewModel
+import com.groovycow.misionessecundarias.ui.missions.live.AbandonMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.ChecklistViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.CompleteMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.GenerateCodeViewModel
@@ -123,6 +130,7 @@ import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationV
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
 import com.groovycow.misionessecundarias.ui.moderation.DismissReportViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel
+import com.groovycow.misionessecundarias.ui.moderation.ModeratorDeactivateAccountViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportStatusActionViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionSuspensionViewModel
@@ -130,6 +138,8 @@ import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionVisibility
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserSuspensionViewModel
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
+import com.groovycow.misionessecundarias.ui.reports.MyReportsViewModel
+import com.groovycow.misionessecundarias.ui.reports.ReportViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import java.time.Clock
@@ -174,6 +184,7 @@ val repositoryModule =
         factory { GetOwnMissionStrikesUseCase(get()) }
         factory { SubmitMissionStrikeAppealUseCase(get()) }
         factory { UpdateApplicationStatusUseCase(get()) }
+        factory { AbandonMissionUseCase(get()) }
         factory { GetLivePanelParticipantsUseCase(get()) }
         factory { GetApplicantPublicProfileUseCase(get()) }
         factory { GetChecklistUseCase(get()) }
@@ -191,9 +202,13 @@ val repositoryModule =
         factory { SaveMissionLogbookUseCase(get()) }
         factory { LoadParticipantReflectionUseCase(get(), get()) }
         factory { GetModerationReportsUseCase(get()) }
+        factory { SubmitReportUseCase(get()) }
+        factory { GetMyReportsUseCase(get()) }
         factory { GetReportedMissionContextUseCase(get(), get()) }
         factory { GetReportedUserAuditUseCase(get()) }
         factory { GetMyAccountStatusUseCase(get()) }
+        factory { GetAccountStatusUseCase(get()) }
+        factory { ModeratorDeactivateUserUseCase(get()) }
         factory { SubmitAccountAppealUseCase(get()) }
         factory { MarkReportInReviewUseCase(get()) }
         factory { DismissModerationReportUseCase(get()) }
@@ -247,6 +262,9 @@ val repositoryModule =
         viewModel { AdminMenuViewModel(get()) }
         viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { ModerationReportsViewModel(get()) }
+        viewModel { MyReportsViewModel(get()) }
+        viewModel { AbandonMissionViewModel(get()) }
+        viewModel { parameters -> ReportViewModel(parameters.get<ReportTarget>(), get()) }
         viewModel { parameters ->
             DismissReportViewModel(parameters.get<ModerationReport>(), get())
         }
@@ -258,6 +276,9 @@ val repositoryModule =
         }
         viewModel { parameters ->
             ReportedUserSuspensionViewModel(parameters.get<ModerationReport>(), get())
+        }
+        viewModel { parameters ->
+            ModeratorDeactivateAccountViewModel(parameters.get<ModerationReport>().id, get())
         }
         viewModel { AccountAppealViewModel(get()) }
         viewModel { parameters ->

@@ -34,4 +34,11 @@ interface ApplicationRepository {
     ): Result<Unit>
 
     suspend fun getMyApplicationStatus(missionId: String): ApplicationStatusDto?
+
+    /**
+     * Retira al usuario actual de una misión en curso (HU-074).
+     *
+     * @throws IllegalStateException con un mensaje legible si el servidor rechaza la operación.
+     */
+    suspend fun abandonMission(applicationId: String)
 }
