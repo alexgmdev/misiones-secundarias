@@ -4,26 +4,32 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.PanicAlert
-import com.groovycow.misionessecundarias.ui.theme.NaturePalette.AlertCoral
+import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
+import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
+import com.groovycow.misionessecundarias.ui.theme.pixelBlock
 import org.koin.androidx.compose.koinViewModel
 
 /** Sección destacada "Alertas de emergencia" de la cola de moderación; no ocupa espacio si no hay alertas (HU-073). */
@@ -33,8 +39,15 @@ fun PanicAlertsSection(viewModel: PanicAlertsViewModel = koinViewModel()) {
     LaunchedEffect(viewModel) { viewModel.load() }
     if (!state.isVisible) return
 
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = "Alertas de emergencia", color = AlertCoral, fontWeight = FontWeight.ExtraBold)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(12.dp).background(PixelColors.Redstone))
+            Text(
+                text = "ALERTAS DE EMERGENCIA · ${state.alerts.size}",
+                style = PixelTitleStyle.copy(fontSize = 9.sp),
+                color = AlertPink,
+            )
+        }
         state.alerts.forEach { PanicAlertCard(it) }
     }
 }
@@ -42,23 +55,34 @@ fun PanicAlertsSection(viewModel: PanicAlertsViewModel = koinViewModel()) {
 @Composable
 private fun PanicAlertCard(alert: PanicAlert) {
     val context = LocalContext.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(2.dp, AlertCoral),
-        colors = CardDefaults.cardColors(),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(text = alert.userName, fontWeight = FontWeight.Bold)
-            Text(text = "Misión: ${alert.missionTitle}")
-            Text(text = "Hora: ${alert.createdAt.replace('T', ' ').substringBefore('.').removeSuffix("Z")} UTC")
-            Text(text = alert.coordinatesLabel)
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 5.dp).pixelBlock(AlertCardBackground, highlight = 0.08f)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).background(PixelColors.Redstone))
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("ALERTA DE ${alert.userName}", style = PixelTitleStyle.copy(fontSize = 10.sp), color = AlertPink)
+            Text("Misión: ${alert.missionTitle}", style = AlertBodyStyle, color = AlertDetail)
+            Text(
+                "Hora: ${alert.createdAt.replace('T', ' ').substringBefore('.').removeSuffix("Z")} UTC",
+                style = AlertBodyStyle,
+                color = AlertDetail,
+            )
+            Text(alert.coordinatesLabel, style = AlertBodyStyle, color = AlertDetail)
             if (alert.hasLocation) {
-                TextButton(onClick = { openMap(context, alert) }) { Text("Ver en mapa", color = AlertCoral) }
+                PixelTextButton(
+                    text = "VER EN MAPA",
+                    onClick = { openMap(context, alert) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = PixelColors.Redstone,
+                    textColor = PixelColors.OnRedstone,
+                )
             }
         }
     }
 }
+
+private val AlertPink = Color(0xFFFF9A8C)
+private val AlertDetail = Color(0xFFF3D6D0)
+private val AlertCardBackground = Color(0xFF2A1420)
+private val AlertBodyStyle = PixelBodyStyle.copy(fontSize = 8.sp)
 
 private fun openMap(
     context: Context,

@@ -1,16 +1,14 @@
 package com.groovycow.misionessecundarias.ui.moderation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -20,8 +18,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
+import com.groovycow.misionessecundarias.ui.profile.components.PixelTextField
+import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
+import com.groovycow.misionessecundarias.ui.theme.PixelButton
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelDialog
+import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
+import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -51,55 +59,99 @@ fun ModeratorDeactivateAccountAction(
     }
 
     if (state.isDeactivated) {
-        Text(state.message.orEmpty(), color = DeactivateGreen)
+        Text(state.message.orEmpty(), style = PixelBodyStyle, color = PixelColors.Grass)
         return
     }
-    Text("Desactiva y anonimiza la cuenta si la falta es irreparable.", color = DeactivateBrown)
-    Spacer(Modifier.height(10.dp))
-    Button(
-        onClick = { showDialog = true },
-        enabled = !state.isDeactivating,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = DeactivateRed),
-    ) { Text("Desactivar cuenta") }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(PixelColors.Edge)
+                .padding(4.dp)
+                .border(3.dp, PixelColors.Redstone)
+                .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("DESACTIVAR CUENTA", style = PixelTitleStyle.copy(fontSize = 9.sp), color = DeactivatePink)
+        Text(
+            "Desactiva y anonimiza la cuenta si la falta es irreparable.",
+            style = PixelBodyStyle.copy(fontSize = 7.sp),
+            color = PixelColors.MutedText,
+        )
+        val enabled = !state.isDeactivating
+        PixelButton(
+            onClick = if (enabled) ({ showDialog = true }) else ({}),
+            modifier = Modifier.fillMaxWidth().semantics { if (!enabled) disabled() },
+            color = if (enabled) PixelColors.Redstone else PixelColors.Slot,
+        ) {
+            Text("DESACTIVAR", style = PixelTitleStyle, color = if (enabled) PixelColors.OnRedstone else PixelColors.MutedText)
+        }
+    }
 
     if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!state.isDeactivating) showDialog = false },
-            title = { Text("¿Desactivar la cuenta de $nickname?") },
-            text = {
-                Column {
-                    Text("La cuenta se anonimizará y no podrá volver a ingresar. El reporte quedará resuelto.")
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = reason,
-                        onValueChange = { if (it.length <= 500) reason = it },
-                        label = { Text("Motivo") },
-                        supportingText = { Text("${reason.length}/500") },
-                        minLines = 3,
-                        maxLines = 5,
-                        enabled = !state.isDeactivating,
-                    )
-                    state.message?.takeIf { state.hasError }?.let {
-                        Spacer(Modifier.height(6.dp))
-                        Text(it, color = DeactivateRed)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deactivate(reason) }, enabled = !state.isDeactivating) {
-                    if (state.isDeactivating) {
-                        CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text("Desactivar")
-                    }
-                }
-            },
-            dismissButton = { TextButton(onClick = { showDialog = false }, enabled = !state.isDeactivating) { Text("Cancelar") } },
+        DeactivateConfirmDialog(
+            nickname = nickname,
+            state = state,
+            reason = reason,
+            onReasonChange = { reason = it },
+            onConfirm = { viewModel.deactivate(reason) },
+            onDismiss = { showDialog = false },
         )
     }
 }
 
-private val DeactivateGreen = Color(0xFF214E34)
-private val DeactivateBrown = Color(0xFF594A3C)
-private val DeactivateRed = Color(0xFF9A3028)
+@Composable
+private fun DeactivateConfirmDialog(
+    nickname: String,
+    state: ModeratorDeactivateAccountUiState,
+    reason: String,
+    onReasonChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PixelDialog(
+        title = "¿DESACTIVAR LA CUENTA DE $nickname?",
+        titleColor = DeactivatePink,
+        message = "La cuenta se anonimizará y no podrá volver a ingresar. El reporte quedará resuelto.",
+        onDismiss = { if (!state.isDeactivating) onDismiss() },
+    ) {
+        PixelTextField(
+            value = reason,
+            onValueChange = { if (!state.isDeactivating && it.length <= 500) onReasonChange(it) },
+            label = "MOTIVO",
+            singleLine = false,
+            minLines = 3,
+            counterText = "${reason.length}/500",
+        )
+        state.message?.takeIf { state.hasError }?.let {
+            Text(
+                it,
+                style = PixelBodyStyle,
+                color = DeactivatePink,
+                modifier = Modifier.fillMaxWidth().background(DeactivateErrorBackground).border(4.dp, PixelColors.Redstone).padding(12.dp),
+            )
+        }
+        val enabled = !state.isDeactivating
+        PixelButton(
+            onClick = if (enabled) onConfirm else ({}),
+            modifier = Modifier.fillMaxWidth().semantics { if (!enabled) disabled() },
+            color = if (enabled) PixelColors.Redstone else PixelColors.Slot,
+        ) {
+            if (state.isDeactivating) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = PixelColors.Text)
+            } else {
+                Text("DESACTIVAR", style = PixelTitleStyle, color = PixelColors.OnRedstone)
+            }
+        }
+        PixelTextButton(
+            text = "CANCELAR",
+            onClick = if (enabled) onDismiss else ({}),
+            modifier = Modifier.fillMaxWidth().semantics { if (!enabled) disabled() },
+            color = if (enabled) PixelColors.Stone else PixelColors.Slot,
+            textColor = if (enabled) PixelColors.Edge else PixelColors.MutedText,
+        )
+    }
+}
+
+private val DeactivatePink = Color(0xFFFF9A8C)
+private val DeactivateErrorBackground = Color(0xFF3A1512)

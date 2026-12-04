@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
@@ -177,6 +178,7 @@ fun PixelGenderSelector(
  * @param minLines Líneas mínimas cuando es multilínea.
  * @param errorText Mensaje de error bajo el campo, o null.
  * @param counterText Contador (por ejemplo "12/280") alineado a la derecha, o null.
+ * @param visualTransformation Transformación visual del texto (por ejemplo, ocultar una contraseña).
  */
 @Composable
 fun PixelTextField(
@@ -188,6 +190,7 @@ fun PixelTextField(
     minLines: Int = 1,
     errorText: String? = null,
     counterText: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = PixelBodyStyle, color = PixelColors.Gold)
@@ -199,6 +202,7 @@ fun PixelTextField(
             textStyle = PixelBodyStyle.copy(color = PixelColors.Text),
             cursorBrush = SolidColor(PixelColors.Gold),
             keyboardOptions = KeyboardOptions.Default,
+            visualTransformation = visualTransformation,
             modifier =
                 Modifier
                     .fillMaxWidth()
