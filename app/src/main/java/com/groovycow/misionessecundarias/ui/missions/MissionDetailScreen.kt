@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.groovycow.misionessecundarias.domain.model.CapacityPolicy
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.PublisherReputation
@@ -76,6 +77,14 @@ import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationV
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 
+/** Nota de cupo que se anexa al texto de participantes cuando hay lista de espera. */
+private fun capacityPolicyNote(policy: String): String =
+    if (policy == CapacityPolicy.LISTA_ESPERA.databaseValue) {
+        " Lista de espera habilitada al completar el cupo."
+    } else {
+        ""
+    }
+
 @Composable
 fun MissionDetailRoute(
     missionId: String,
@@ -85,6 +94,7 @@ fun MissionDetailRoute(
     missionDescription: String,
     missionDateTime: String?,
     maxParticipants: Int,
+    missionCapacityPolicy: String = CapacityPolicy.CERRAR.databaseValue,
     modality: String,
     category: String?,
     requirements: String?,
@@ -126,6 +136,7 @@ fun MissionDetailRoute(
         missionDescription = missionDescription,
         missionDateTime = missionDateTime,
         maxParticipants = maxParticipants,
+        missionCapacityPolicy = missionCapacityPolicy,
         modality = modality,
         category = category,
         requirements = requirements,
@@ -234,6 +245,7 @@ fun MissionDetailScreen(
     missionDescription: String,
     missionDateTime: String?,
     maxParticipants: Int,
+    missionCapacityPolicy: String = CapacityPolicy.CERRAR.databaseValue,
     modality: String,
     category: String?,
     requirements: String?,
@@ -424,7 +436,10 @@ fun MissionDetailScreen(
             Spacer(modifier = Modifier.height(14.dp))
             InfoSection(
                 title = "Participantes",
-                text = "Cupo mÃ¡ximo: $maxParticipants participantes. Los participantes aceptados aparecerÃ¡n aquÃ­.",
+                text =
+                    "Cupo máximo: $maxParticipants participantes. " +
+                        "Los participantes aceptados aparecerán aquí." +
+                        capacityPolicyNote(missionCapacityPolicy),
                 accentColor = RiverTeal,
                 backgroundColor = LightRiver,
             )

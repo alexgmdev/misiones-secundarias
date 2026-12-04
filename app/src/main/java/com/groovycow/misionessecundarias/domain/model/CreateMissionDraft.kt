@@ -31,4 +31,6 @@ data class CreateMissionDraft(
     val longitude: Double?,
     /** Número máximo de participantes. */
     val maxParticipants: Int,
+    /** Comportamiento al completar el cupo máximo (HU-037). */
+    val capacityPolicy: CapacityPolicy = CapacityPolicy.CERRAR,
 )

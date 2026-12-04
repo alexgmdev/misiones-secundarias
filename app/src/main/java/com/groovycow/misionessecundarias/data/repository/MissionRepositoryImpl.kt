@@ -67,6 +67,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                         set("meeting_point", dto.meetingPoint)
                         set("reward", dto.reward)
                         set("max_participants", dto.maxParticipants)
+                        set("capacity_policy", dto.capacityPolicy)
                         set("consensus_date", dto.consensusDate)
                     }) {
                         filter {
@@ -143,6 +144,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             reward = reward.trim().takeIf(String::isNotEmpty),
             maxParticipants = maxParticipants,
             status = "Borrador",
+            capacityPolicy = capacityPolicy.databaseValue,
             consensusDate = consensusDate,
         )
     }
@@ -162,6 +164,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             reward = reward,
             maxParticipants = maxParticipants,
             status = status,
+            capacityPolicy = capacityPolicy,
             consensusDate = consensusDate,
             publisherProfile = null,
         )
@@ -374,6 +377,7 @@ private data class MissionInsertDto(
     val reward: String?,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("capacity_policy") val capacityPolicy: String,
     @SerialName("consensus_date") val consensusDate: Boolean,
 )
 
