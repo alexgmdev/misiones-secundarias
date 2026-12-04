@@ -65,10 +65,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.groovycow.misionessecundarias.domain.model.Mission
+import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.PublisherReputation
 import com.groovycow.misionessecundarias.domain.util.LocationValidator
 import com.groovycow.misionessecundarias.ui.applications.ApplicationUiState
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
+import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
@@ -93,18 +96,28 @@ fun MissionDetailRoute(
     onManageApplicants: () -> Unit,
     onOpenForum: () -> Unit = {},
     onEditMission: () -> Unit = {},
+    onMissionPublished: (Mission) -> Unit = {},
     applicationViewModel: ApplicationViewModel = koinViewModel(),
     reputationViewModel: PublisherReputationViewModel = koinViewModel(),
     arrivalConfirmationViewModel: ArrivalConfirmationViewModel = koinViewModel(),
+    publishViewModel: PublishMissionViewModel = koinViewModel(),
 ) {
     val applicationState by applicationViewModel.uiState.collectAsState()
     val reputationState by reputationViewModel.uiState.collectAsState()
+    val publishState by publishViewModel.uiState.collectAsState()
 
     LaunchedEffect(missionId) {
         applicationViewModel.loadMission(publisherId, missionId)
+        publishViewModel.reset()
     }
     LaunchedEffect(publisherId) {
         reputationViewModel.load(publisherId)
+    }
+    LaunchedEffect(publishState.publishedMission) {
+        publishState.publishedMission?.let { published ->
+            onMissionPublished(published)
+            publishViewModel.reset()
+        }
     }
 
     MissionDetailScreen(
@@ -125,6 +138,9 @@ fun MissionDetailRoute(
         onManageApplicants = onManageApplicants,
         onOpenForum = onOpenForum,
         onEditMission = onEditMission,
+        onPublishMission = { publishViewModel.publishById(missionId) },
+        isPublishing = publishState.isPublishing,
+        publishError = publishState.error,
         onApply = { applicationViewModel.applyToMission(missionId) },
         onMarkOnWay = { applicationViewModel.markOnWay(missionId) },
         onArrived = { lat, lon -> applicationViewModel.markArrived(missionId, lat, lon) },
@@ -230,6 +246,9 @@ fun MissionDetailScreen(
     onManageApplicants: () -> Unit = {},
     onOpenForum: () -> Unit = {},
     onEditMission: () -> Unit = {},
+    onPublishMission: () -> Unit = {},
+    isPublishing: Boolean = false,
+    publishError: MissionError? = null,
     onApply: () -> Unit = {},
     onMarkOnWay: () -> Unit = {},
     onArrived: (Double?, Double?) -> Unit = { _, _ -> },
@@ -422,10 +441,14 @@ fun MissionDetailScreen(
             MissionActionSection(
                 applicationState = applicationState,
                 canEditMission = missionStatus == "Publicada",
+                isDraft = missionStatus == "Borrador",
+                isPublishing = isPublishing,
+                publishError = publishError,
                 onMarkOnWay = onMarkOnWay,
                 onApply = onApply,
                 onManageApplicants = onManageApplicants,
                 onEditMission = onEditMission,
+                onPublishMission = onPublishMission,
                 onValidateArrival = onValidateArrivalClick,
             )
 
@@ -474,10 +497,14 @@ fun MissionDetailScreen(
 private fun MissionActionSection(
     applicationState: ApplicationUiState,
     canEditMission: Boolean,
+    isDraft: Boolean,
+    isPublishing: Boolean,
+    publishError: MissionError?,
     onMarkOnWay: () -> Unit,
     onApply: () -> Unit,
     onManageApplicants: () -> Unit,
     onEditMission: () -> Unit,
+    onPublishMission: () -> Unit,
     onValidateArrival: () -> Unit,
 ) {
     if (applicationState.isAccepted) {
@@ -526,6 +553,35 @@ private fun MissionActionSection(
                     }
                 }
             }
+        }
+    } else if (applicationState.isPublisher && isDraft) {
+        Button(
+            onClick = onPublishMission,
+            enabled = !isPublishing,
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = LeafGreen,
+                    contentColor = CreamSurface,
+                ),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            if (isPublishing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = CreamSurface,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Text("Publicar misión", fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        publishError?.let { error ->
+            Text(
+                text = error.toMessage(),
+                color = AlertCoral,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     } else {
         Button(
