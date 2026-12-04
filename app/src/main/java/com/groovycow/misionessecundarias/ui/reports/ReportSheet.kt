@@ -1,43 +1,34 @@
 package com.groovycow.misionessecundarias.ui.reports
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.ReportTarget
 import com.groovycow.misionessecundarias.domain.validation.ReportValidator
-import com.groovycow.misionessecundarias.ui.theme.NaturePalette
+import com.groovycow.misionessecundarias.ui.profile.components.PixelTextField
+import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -70,100 +61,46 @@ fun ReportSheet(
     ModalBottomSheet(
         onDismissRequest = { if (!state.isSubmitting) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = NaturePalette.CreamSurface,
+        containerColor = PixelColors.Panel,
+        shape = RectangleShape,
+        dragHandle = null,
     ) {
+        Box(Modifier.fillMaxWidth().height(4.dp).background(PixelColors.Redstone))
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
                     .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = if (target is ReportTarget.Mission) "Reportar misión" else "Reportar usuario",
-                style = MaterialTheme.typography.titleLarge,
-                color = NaturePalette.ForestGreen,
-                fontWeight = FontWeight.ExtraBold,
+                text = if (target is ReportTarget.Mission) "REPORTAR MISIÓN" else "REPORTAR USUARIO",
+                style = PixelTitleStyle,
+                color = ReportPink,
             )
-            Text("¿Cuál es el motivo?", color = NaturePalette.BarkBrown, fontWeight = FontWeight.Bold)
-
-            state.reasons.forEach { reason ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = state.selectedReason == reason,
-                                enabled = !state.isSubmitting,
-                                role = Role.RadioButton,
-                                onClick = { viewModel.selectReason(reason) },
-                            ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = state.selectedReason == reason,
-                        onClick = null,
-                        colors =
-                            RadioButtonDefaults.colors(
-                                selectedColor = NaturePalette.ForestGreen,
-                                unselectedColor = NaturePalette.BarkBrown,
-                            ),
-                    )
-                    Text(
-                        reason.label,
-                        color = NaturePalette.BarkBrown,
-                        modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 10.dp),
-                    )
+            Text("¿CUÁL ES EL MOTIVO?", style = PixelBodyStyle.copy(fontSize = 8.sp), color = PixelColors.MutedText)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                state.reasons.forEach { reason ->
+                    ReasonRow(reason, state.selectedReason == reason, !state.isSubmitting) { viewModel.selectReason(reason) }
                 }
             }
-            state.reasonError?.let { FieldErrorText(it) }
+            state.reasonError?.let { ReportErrorBox(it) }
 
-            OutlinedTextField(
+            val required = state.selectedReason?.isOther == true
+            PixelTextField(
                 value = state.details,
                 onValueChange = viewModel::updateDetails,
-                label = { Text("Describe lo que pasó") },
-                enabled = !state.isSubmitting,
-                isError = state.detailsError != null,
+                label = if (required) "DESCRIBE LO QUE PASÓ (OBLIGATORIO)" else "DESCRIBE LO QUE PASÓ",
+                singleLine = false,
                 minLines = 3,
-                maxLines = 6,
-                supportingText = {
-                    Text("${state.details.length}/${ReportValidator.MAX_DETAILS}")
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors =
-                    OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NaturePalette.ForestGreen,
-                        unfocusedBorderColor = NaturePalette.BarkBrown,
-                        errorBorderColor = NaturePalette.AlertCoral,
-                    ),
-                modifier = Modifier.fillMaxWidth(),
+                errorText = state.detailsError,
+                counterText = "${state.details.length}/${ReportValidator.MAX_DETAILS}",
             )
-            state.detailsError?.let { FieldErrorText(it) }
-            state.error?.let { FieldErrorText(it) }
+            state.error?.let { ReportErrorBox(it) }
 
-            Spacer(modifier = Modifier.height(4.dp))
-            Button(
-                onClick = viewModel::submit,
-                enabled = !state.isSubmitting,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(3.dp, NaturePalette.ForestGreen),
-                colors = ButtonDefaults.buttonColors(containerColor = NaturePalette.EarthOrange, contentColor = NaturePalette.CreamSurface),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                if (state.isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = NaturePalette.CreamSurface)
-                } else {
-                    Text("Enviar reporte", fontWeight = FontWeight.ExtraBold)
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
+            SendReportButton(enabled = !state.isSubmitting, isSubmitting = state.isSubmitting, onClick = viewModel::submit)
         }
     }
-}
-
-@Composable
-private fun FieldErrorText(message: String) {
-    Text(message, color = NaturePalette.AlertCoral, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
 }
