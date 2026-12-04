@@ -1,6 +1,8 @@
 package com.groovycow.misionessecundarias.ui.onboarding
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
 
 /**
  * Página informativa del onboarding.
@@ -8,11 +10,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * @property title Título de la página.
  * @property body Texto explicativo.
  * @property icon Ícono principal.
+ * @property color Color del bloque pixel que enmarca el ícono.
  */
 internal data class OnboardingPage(
     val title: String,
     val body: String,
     val icon: ImageVector,
+    val color: Color = PixelColors.Grass,
 )
 
 /** Destinos posibles al cerrar el onboarding. */
