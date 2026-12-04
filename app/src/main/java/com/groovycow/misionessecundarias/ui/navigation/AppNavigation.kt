@@ -35,6 +35,7 @@ import com.groovycow.misionessecundarias.ui.auth.recovery.RequestCodeScreen
 import com.groovycow.misionessecundarias.ui.auth.recovery.ResetPasswordScreen
 import com.groovycow.misionessecundarias.ui.auth.register.RegisterScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionDetailRoute
+import com.groovycow.misionessecundarias.ui.missions.MissionForumScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionListScreen
 import com.groovycow.misionessecundarias.ui.missions.PostulantesScreen
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
@@ -99,6 +100,8 @@ sealed interface AppDestination {
 
     /** Detalle de la misión seleccionada. */
     data object MissionDetail : AppDestination
+
+    data object MissionForum : AppDestination
 
     /** Edición de una misión seleccionada por su publicador. */
     data object EditMission : AppDestination
@@ -225,6 +228,9 @@ fun AppNavigation() {
         enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
     ) {
         destination = AppDestination.ModerationReports
+    }
+    BackHandler(enabled = currentDestination == AppDestination.MissionForum) {
+        destination = AppDestination.MissionDetail
     }
     BackHandler(enabled = currentDestination == AppDestination.EditMission) {
         destination = AppDestination.MissionDetail
@@ -370,32 +376,19 @@ private fun AppNavigationDestinationHost(
 
         AppDestination.Notifications -> NotificationsScreen(onBack = { destination = AppDestination.MainMenu })
 
-        AppDestination.MissionList -> {
+        AppDestination.MissionList, AppDestination.MyMissions -> {
+            val startWithMine = destination == AppDestination.MyMissions
+            val origin = if (startWithMine) AppDestination.MyMissions else AppDestination.MissionList
             MissionListScreen(
                 onMissionClick = { mission ->
                     selectedMission = mission
-                    detailOrigin = AppDestination.MissionList
+                    detailOrigin = origin
                     destination = AppDestination.MissionDetail
                 },
-                onMyApplicationsClick = {
-                    destination = AppDestination.MyApplications
-                },
-                onBack = { destination = AppDestination.MainMenu },
-            )
-        }
-
-        AppDestination.MyMissions -> {
-            MissionListScreen(
-                onMissionClick = { mission ->
-                    selectedMission = mission
-                    detailOrigin = AppDestination.MyMissions
-                    destination = AppDestination.MissionDetail
-                },
-                onMyApplicationsClick = {
-                    destination = AppDestination.MyApplications
-                },
-                onBack = { destination = AppDestination.MyApplications },
-                startWithMyMissions = true,
+                onMyApplicationsClick = { destination = AppDestination.MyApplications },
+                onBack = { destination = if (startWithMine) AppDestination.MyApplications else AppDestination.MainMenu },
+                onPublishClick = { destination = AppDestination.PublishMission },
+                startWithMyMissions = startWithMine,
             )
         }
 
@@ -417,9 +410,17 @@ private fun AppNavigationDestinationHost(
                 onManageApplicants = { destination = AppDestination.MissionApplicants },
                 onEditMission = { destination = AppDestination.EditMission },
                 onPublisherClick = { publisherId -> publicProfileUserId = publisherId },
+                onMissionPublished = { published -> selectedMission = published },
+                onOpenForum = { destination = AppDestination.MissionForum },
             )
         }
 
+        AppDestination.MissionForum ->
+            MissionForumDestination(
+                selectedMission?.id,
+                selectedMission?.title,
+                destinationState,
+            )
         AppDestination.EditMission ->
             EditMissionDestination(
                 mission = selectedMission,
@@ -432,25 +433,15 @@ private fun AppNavigationDestinationHost(
             )
 
         AppDestination.MissionApplicants -> {
-            val mission = selectedMission
-            if (mission == null) {
-                destination = AppDestination.MissionList
-            } else {
-                PostulantesScreen(
-                    missionId = mission.id,
-                    missionTitle = mission.title,
-                    onBack = { destination = AppDestination.MissionDetail },
-                    missionStatus = mission.status,
-                    onOpenLivePanel = { destination = AppDestination.LiveMissionPanel },
-                    onMissionStarted = { started ->
-                        selectedMission = started
-                        destination = AppDestination.LiveMissionPanel
-                    },
-                    onOpenPublicProfile = { solverId -> publicProfileUserId = solverId },
-                )
-            }
+            MissionApplicantsDestination(
+                mission = selectedMission,
+                onNavigate = { destination = it },
+                onMissionStarted = { started ->
+                    selectedMission = started
+                    destination = AppDestination.LiveMissionPanel
+                },
+            )
         }
-
         AppDestination.LiveMissionPanel -> {
             val mission = selectedMission
             if (mission == null) {
@@ -569,6 +560,27 @@ private fun AccountDeactivatedEffect(
     onDeactivated: () -> Unit,
 ) {
     LaunchedEffect(notice) { if (notice) onDeactivated() }
+}
+
+@Composable
+private fun MissionApplicantsDestination(
+    mission: Mission?,
+    onNavigate: (AppDestination) -> Unit,
+    onMissionStarted: (Mission) -> Unit,
+) {
+    if (mission == null) {
+        onNavigate(AppDestination.MissionList)
+    } else {
+        PostulantesScreen(
+            missionId = mission.id,
+            missionTitle = mission.title,
+            onBack = { onNavigate(AppDestination.MissionDetail) },
+            missionStatus = mission.status,
+            maxParticipants = mission.maxParticipants,
+            onOpenLivePanel = { onNavigate(AppDestination.LiveMissionPanel) },
+            onMissionStarted = onMissionStarted,
+        )
+    }
 }
 
 @Composable
@@ -722,6 +734,8 @@ private fun MissionDetailDestination(
     onManageApplicants: () -> Unit,
     onEditMission: () -> Unit,
     onPublisherClick: (String) -> Unit,
+    onMissionPublished: (Mission) -> Unit,
+    onOpenForum: () -> Unit,
 ) {
     if (mission == null) {
         onMissingMission()
@@ -735,17 +749,21 @@ private fun MissionDetailDestination(
         missionDescription = mission.description,
         missionDateTime = mission.dateTime,
         maxParticipants = mission.maxParticipants,
+        missionCapacityPolicy = mission.capacityPolicy,
         modality = mission.modality,
         category = mission.category,
         requirements = mission.requirements,
         missionReward = mission.reward,
         missionStatus = mission.status,
+        missionMeetingPoint = mission.meetingPoint,
         publisherName = mission.publisherProfile?.fullName ?: "Usuario Desconocido",
         approximateZone = "Barrio San Fernando, Cali",
         onBack = onBack,
         onManageApplicants = onManageApplicants,
         onEditMission = onEditMission,
         onPublisherClick = { onPublisherClick(mission.publisherId) },
+        onMissionPublished = onMissionPublished,
+        onOpenForum = onOpenForum,
     )
 }
 
@@ -765,4 +783,21 @@ private fun EditMissionDestination(
         onBack = onBack,
         onSaved = onSaved,
     )
+}
+
+@Composable
+private fun MissionForumDestination(
+    missionId: String?,
+    missionTitle: String?,
+    destinationState: MutableState<AppDestination?>,
+) {
+    if (missionId == null || missionTitle == null) {
+        destinationState.value = AppDestination.MissionList
+    } else {
+        MissionForumScreen(
+            missionId = missionId,
+            missionTitle = missionTitle,
+            onBack = { destinationState.value = AppDestination.MissionDetail },
+        )
+    }
 }

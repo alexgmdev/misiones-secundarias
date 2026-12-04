@@ -4,6 +4,7 @@ package com.groovycow.misionessecundarias.data.repository
 import com.groovycow.misionessecundarias.domain.model.ApplicantPublicProfile
 import com.groovycow.misionessecundarias.domain.model.Application
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
+import com.groovycow.misionessecundarias.domain.model.CapacityPolicyRules
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.MyApplication
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
@@ -78,7 +79,7 @@ class ApplicationRepositoryImpl(
                     columns =
                         Columns.raw(
                             "id,mission_id,status," +
-                                "missions(publisher_id,max_participants,status)",
+                                "missions(publisher_id,max_participants,status,capacity_policy)",
                         ),
                 ) {
                     filter { eq("id", applicationId) }
@@ -135,7 +136,8 @@ class ApplicationRepositoryImpl(
 
         if (
             decision == ApplicationDecision.ACCEPT &&
-            acceptedCount + 1 >= target.mission.maxParticipants
+            acceptedCount + 1 >= target.mission.maxParticipants &&
+            CapacityPolicyRules.closesApplicationsWhenFull(target.mission.capacityPolicy)
         ) {
             supabase.from("missions").update({ set("status", "Asignada") }) {
                 filter {
@@ -175,13 +177,13 @@ class ApplicationRepositoryImpl(
             }
 
             val missionStart =
-                runCatching {
-                    OffsetDateTime.parse(application.mission.dateTime)
-                }.getOrElse {
-                    error("No fue posible validar la fecha de inicio de la misión.")
+                application.mission.dateTime?.let { dateTime ->
+                    runCatching { OffsetDateTime.parse(dateTime) }.getOrElse {
+                        error("No fue posible validar la fecha de inicio de la misión.")
+                    }
                 }
 
-            check(missionStart.isAfter(OffsetDateTime.now())) {
+            check(missionStart == null || missionStart.isAfter(OffsetDateTime.now())) {
                 "No puedes retirarte después de la hora de inicio de la misión."
             }
 
@@ -300,14 +302,16 @@ class ApplicationRepositoryImpl(
     }
 
     private fun sameInstant(
-        first: String,
-        second: String,
-    ): Boolean =
-        runCatching {
+        first: String?,
+        second: String?,
+    ): Boolean {
+        if (first == null || second == null) return false
+        return runCatching {
             OffsetDateTime.parse(first).toInstant() == OffsetDateTime.parse(second).toInstant()
         }.getOrElse {
             first == second
         }
+    }
 
     override suspend fun markOnWay(missionId: String): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -381,7 +385,7 @@ private data class ApplicationInsert(
 private data class MissionApplicationInfo(
     @SerialName("publisher_id") val publisherId: String,
     val status: String,
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
 )
 
 @Serializable
@@ -391,7 +395,7 @@ private data class AcceptedApplicationSchedule(
 
 @Serializable
 private data class MissionSchedule(
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
 )
 
 @Serializable
@@ -403,7 +407,7 @@ private data class CancellableApplication(
 
 @Serializable
 private data class CancellableMission(
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
     val status: String,
 )
 
@@ -423,6 +427,7 @@ private data class ApplicationDecisionMission(
     @SerialName("publisher_id") val publisherId: String,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("capacity_policy") val capacityPolicy: String = "cerrar",
 )
 
 @Serializable

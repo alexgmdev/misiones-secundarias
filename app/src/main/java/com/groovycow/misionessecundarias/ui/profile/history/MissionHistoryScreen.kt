@@ -232,4 +232,8 @@ private fun statusColor(status: String): Color =
         else -> NaturePalette.RiverTeal
     }
 
-private fun formatDate(iso: String): String = runCatching { OffsetDateTime.parse(iso).format(DATE_FORMAT) }.getOrDefault(iso)
+private fun formatDate(iso: String?): String =
+    iso?.let { runCatching { OffsetDateTime.parse(it).format(DATE_FORMAT) }.getOrDefault(it) } ?: DATE_PENDING_TEXT
+
+/** Texto para misiones cuya fecha se acordará por votación (HU-022). */
+private const val DATE_PENDING_TEXT = "Fecha por acordar"

@@ -27,7 +27,7 @@ class GetMissionHistoryUseCaseTest {
 
     private fun mission(
         id: String,
-        date: String,
+        date: String?,
         status: String = "Publicada",
     ) = Mission(
         id = id,
@@ -66,6 +66,19 @@ class GetMissionHistoryUseCaseTest {
             assertEquals(listOf(HistoryRole.SOLVER, HistoryRole.PUBLISHER), result.map { it.role })
             assertEquals("Desc m2", result[0].description)
             assertEquals("Req m2", result[0].requirements)
+        }
+
+    @Test
+    fun keepsMissionsWithDateByConsensusAtTheEnd() =
+        runTest {
+            coEvery { missions.getMyMissions() } returns
+                listOf(mission("m1", null), mission("m2", "2026-03-01T10:00:00Z"))
+            coEvery { applications.getMyApplications() } returns emptyList()
+
+            val result = useCase().getOrThrow()
+
+            assertEquals(listOf("m2", "m1"), result.map { it.missionId })
+            assertNull(result[1].dateTime)
         }
 
     @Test

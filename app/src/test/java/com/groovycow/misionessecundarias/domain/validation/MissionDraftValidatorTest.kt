@@ -90,6 +90,16 @@ class MissionDraftValidatorTest {
     }
 
     @Test
+    fun shouldNotRequireDateOrTimeWhenConsensusDateIsMarked() {
+        val result =
+            validator.validate(
+                validDraft.copy(date = null, time = null, consensusDate = true),
+            )
+
+        assertTrue(result.isValid)
+    }
+
+    @Test
     fun shouldNotRequirePhysicalLocationForRemoteMission() {
         val result =
             validator.validate(

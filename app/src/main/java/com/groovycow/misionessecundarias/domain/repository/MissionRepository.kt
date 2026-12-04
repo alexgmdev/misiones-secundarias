@@ -8,6 +8,15 @@ interface MissionRepository {
     /** Guarda un borrador de misión asociado al usuario autenticado. */
     suspend fun createMission(draft: CreateMissionDraft): Mission
 
+    /** Actualiza un borrador propio sin cambiar su estado. */
+    suspend fun updateMissionDraft(
+        id: String,
+        draft: CreateMissionDraft,
+    ): Mission
+
+    /** Elimina un borrador propio que aún no ha sido publicado. */
+    suspend fun deleteMissionDraft(id: String)
+
     /** Cambia a publicada una misión propia y devuelve el estado resultante. */
     suspend fun publishMission(id: String): Mission
 
@@ -23,8 +32,17 @@ interface MissionRepository {
         update: MissionDetailsUpdate,
     ): Mission
 
+    /** Actualiza la fecha y hora de una misión propia publicada (HU-033). */
+    suspend fun updateMissionDate(
+        id: String,
+        dateTime: String,
+    ): Mission
+
     /** Misiones creadas por el usuario autenticado, en cualquier estado (incluye borradores). */
     suspend fun getMyMissions(): List<Mission>
+
+    /** Borradores creados por el usuario autenticado. */
+    suspend fun getMyDrafts(): List<Mission>
 
     suspend fun getPublishedMissions(): List<Mission>
 

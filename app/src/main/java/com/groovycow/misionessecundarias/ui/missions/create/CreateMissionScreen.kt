@@ -17,10 +17,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -30,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,13 +47,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.groovycow.misionessecundarias.domain.model.CapacityPolicy
+import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.MissionField
 import com.groovycow.misionessecundarias.domain.model.MissionModality
+import com.groovycow.misionessecundarias.ui.missions.formatMissionDateTime
 import com.groovycow.misionessecundarias.ui.missions.preview.MissionPreviewScreen
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.toMessage
@@ -132,7 +139,13 @@ fun CreateMissionScreen(
             state.modality == null -> {
                 ModalitySelector(
                     modifier = Modifier.padding(padding),
+                    drafts = state.drafts,
+                    isLoadingDrafts = state.isLoadingDrafts,
+                    deletingDraftId = state.deletingDraftId,
+                    submissionError = state.submissionError,
                     onSelect = viewModel::onModalitySelected,
+                    onDraftSelected = viewModel::onDraftSelected,
+                    onDeleteDraft = viewModel::deleteDraft,
                 )
             }
 
@@ -224,7 +237,13 @@ fun CreateMissionScreen(
                         if (publishState.isPublishing) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Publicar Misión")
+                            Text(
+                                if (state.modality == MissionModality.REMOTA) {
+                                    "Publicar Misión Remota"
+                                } else {
+                                    "Publicar Misión"
+                                },
+                            )
                         }
                     }
                 }
@@ -247,10 +266,21 @@ fun CreateMissionScreen(
 @Composable
 private fun ModalitySelector(
     modifier: Modifier,
+    drafts: List<Mission>,
+    isLoadingDrafts: Boolean,
+    deletingDraftId: String?,
+    submissionError: MissionError?,
     onSelect: (MissionModality) -> Unit,
+    onDraftSelected: (Mission) -> Unit,
+    onDeleteDraft: (String) -> Unit,
 ) {
+    var draftToDelete by remember { mutableStateOf<Mission?>(null) }
     Column(
-        modifier = modifier.fillMaxSize().padding(20.dp),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
@@ -270,6 +300,110 @@ private fun ModalitySelector(
             description = "Actividad que se realiza a distancia, sin ubicación física.",
             onClick = { onSelect(MissionModality.REMOTA) },
         )
+
+        if (isLoadingDrafts) {
+            CircularProgressIndicator(modifier = Modifier.size(22.dp))
+        } else if (drafts.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Tus borradores",
+                style = MaterialTheme.typography.titleLarge,
+                color = ForestGreen,
+                fontWeight = FontWeight.Bold,
+            )
+            Text("Continúa un borrador guardado y publícalo cuando esté listo.")
+            drafts.forEach { draft ->
+                DraftCard(
+                    draft = draft,
+                    isDeleting = deletingDraftId == draft.id,
+                    onClick = { onDraftSelected(draft) },
+                    onDelete = { draftToDelete = draft },
+                )
+            }
+        }
+
+        submissionError?.let { error ->
+            Text(
+                text = error.toMessage(),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+
+    draftToDelete?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { if (deletingDraftId == null) draftToDelete = null },
+            title = { Text("Eliminar borrador") },
+            text = {
+                Text(
+                    "¿Seguro que quieres eliminar \"${draft.title}\"? " +
+                        "Esta acción no se puede deshacer.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteDraft(draft.id)
+                        draftToDelete = null
+                    },
+                    enabled = deletingDraftId == null,
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { draftToDelete = null },
+                    enabled = deletingDraftId == null,
+                ) {
+                    Text("Cancelar")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun DraftCard(
+    draft: Mission,
+    isDeleting: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = CreamSurface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !isDeleting, onClick = onClick)
+                    .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(draft.title, color = ForestGreen, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(formatMissionDateTime(draft.dateTime), color = BarkBrown)
+            }
+            if (isDeleting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = "Eliminar borrador",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -310,7 +444,12 @@ private fun MissionDraftForm(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = if (state.modality == MissionModality.CAMPO) "Misión de Campo" else "Misión Remota",
+            text =
+                when {
+                    state.editingDraftId != null -> "Editar borrador"
+                    state.modality == MissionModality.CAMPO -> "Misión de Campo"
+                    else -> "Misión Remota"
+                },
             style = MaterialTheme.typography.titleLarge,
             color = ForestGreen,
             fontWeight = FontWeight.Bold,
@@ -335,7 +474,12 @@ private fun MissionDraftForm(
             enabled = !state.isSaving,
         )
         MissionInputField(
-            label = "Requisitos (ropa, agua, materiales)",
+            label =
+                if (state.modality == MissionModality.REMOTA) {
+                    "Requerimientos digitales (software, conexión, materiales)"
+                } else {
+                    "Requisitos (ropa, agua, materiales)"
+                },
             value = state.requirements,
             onValueChange = viewModel::onRequirementsChange,
             error = state.fieldErrors[MissionField.REQUIREMENTS],
@@ -400,20 +544,42 @@ private fun MissionDraftForm(
             }
         }
 
-        DateTimePickerButton(
-            label = "Fecha de inicio",
-            value = state.date?.format(DATE_FORMAT),
-            error = state.fieldErrors[MissionField.DATE],
-            onClick = onChooseDate,
-            enabled = !state.isSaving,
-        )
-        DateTimePickerButton(
-            label = "Hora de inicio",
-            value = state.time?.format(TIME_FORMAT),
-            error = state.fieldErrors[MissionField.TIME],
-            onClick = onChooseTime,
-            enabled = !state.isSaving,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Checkbox(
+                checked = state.consensusDate,
+                onCheckedChange = viewModel::onConsensusDateChange,
+                enabled = !state.isSaving,
+            )
+            Text(
+                text = "Consensuar fecha y hora en el foro",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (state.consensusDate) {
+            Text(
+                text = "La misión se publicará con la etiqueta \"Fecha por consensuar en foro\".",
+                style = MaterialTheme.typography.bodySmall,
+                color = BarkBrown,
+            )
+        } else {
+            DateTimePickerButton(
+                label = "Fecha de inicio",
+                value = state.date?.format(DATE_FORMAT),
+                error = state.fieldErrors[MissionField.DATE],
+                onClick = onChooseDate,
+                enabled = !state.isSaving,
+            )
+            DateTimePickerButton(
+                label = "Hora de inicio",
+                value = state.time?.format(TIME_FORMAT),
+                error = state.fieldErrors[MissionField.TIME],
+                onClick = onChooseTime,
+                enabled = !state.isSaving,
+            )
+        }
         MissionInputField(
             label = "Cupo máximo",
             value = state.maxParticipants,
@@ -421,6 +587,24 @@ private fun MissionDraftForm(
             error = state.fieldErrors[MissionField.MAX_PARTICIPANTS],
             keyboardType = KeyboardType.Number,
             enabled = !state.isSaving,
+        )
+        Text(
+            text = "Al completar el cupo máximo",
+            style = MaterialTheme.typography.titleSmall,
+            color = ForestGreen,
+            fontWeight = FontWeight.SemiBold,
+        )
+        CapacityPolicyOption(
+            label = "Cerrar postulaciones automáticamente",
+            selected = state.capacityPolicy == CapacityPolicy.CERRAR,
+            enabled = !state.isSaving,
+            onSelect = { viewModel.onCapacityPolicyChange(CapacityPolicy.CERRAR) },
+        )
+        CapacityPolicyOption(
+            label = "Permitir postulantes en lista de espera",
+            selected = state.capacityPolicy == CapacityPolicy.LISTA_ESPERA,
+            enabled = !state.isSaving,
+            onSelect = { viewModel.onCapacityPolicyChange(CapacityPolicy.LISTA_ESPERA) },
         )
 
         state.submissionError?.let { error ->
@@ -441,10 +625,29 @@ private fun MissionDraftForm(
             if (state.isSaving) {
                 CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
             } else {
-                Text("Guardar borrador")
+                Text(if (state.editingDraftId != null) "Guardar cambios" else "Guardar borrador")
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun CapacityPolicyOption(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(enabled = enabled, onClick = onSelect),
+    ) {
+        RadioButton(selected = selected, onClick = onSelect, enabled = enabled)
+        Text(text = label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

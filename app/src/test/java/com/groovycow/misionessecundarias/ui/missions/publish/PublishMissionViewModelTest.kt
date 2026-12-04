@@ -3,6 +3,7 @@ package com.groovycow.misionessecundarias.ui.missions.publish
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.MissionValidationException
+import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -21,6 +22,7 @@ class PublishMissionViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val publishMissionUseCase = mockk<PublishMissionUseCase>()
+    private val publishMissionByIdUseCase = mockk<PublishMissionByIdUseCase>()
 
     @Test
     fun successfulPublicationExposesPublishedMission() {
@@ -75,7 +77,30 @@ class PublishMissionViewModelTest {
         assertEquals(draft.id, viewModel.uiState.value.draft?.id)
     }
 
-    private fun newViewModel() = PublishMissionViewModel(publishMissionUseCase)
+    @Test
+    fun successfulPublicationByIdExposesPublishedMission() {
+        val viewModel = newViewModel()
+        val published = draft.copy(status = "Publicada")
+        coEvery { publishMissionByIdUseCase(draft.id) } returns Result.success(published)
+
+        viewModel.publishById(draft.id)
+
+        assertEquals(published, viewModel.uiState.value.publishedMission)
+        assertFalse(viewModel.uiState.value.isPublishing)
+        coVerify(exactly = 1) { publishMissionByIdUseCase(draft.id) }
+    }
+
+    @Test
+    fun publicationByIdFailureShowsConnectionError() {
+        val viewModel = newViewModel()
+        coEvery { publishMissionByIdUseCase(draft.id) } returns Result.failure(IOException("offline"))
+
+        viewModel.publishById(draft.id)
+
+        assertEquals(MissionError.NoConnection, viewModel.uiState.value.error)
+    }
+
+    private fun newViewModel() = PublishMissionViewModel(publishMissionUseCase, publishMissionByIdUseCase)
 
     private companion object {
         val draft =

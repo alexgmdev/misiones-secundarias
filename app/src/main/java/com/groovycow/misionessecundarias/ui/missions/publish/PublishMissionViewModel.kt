@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.MissionValidationException
+import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ data class PublishMissionUiState(
 /** Ejecuta y representa la publicación de un borrador. */
 class PublishMissionViewModel(
     private val publishMissionUseCase: PublishMissionUseCase,
+    private val publishMissionByIdUseCase: PublishMissionByIdUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PublishMissionUiState())
 
@@ -49,6 +51,27 @@ class PublishMissionViewModel(
                             draft = mission,
                             error = exception.toMissionError(),
                         )
+                },
+            )
+        }
+    }
+
+    /**
+     * Publica un borrador propio a partir de su identificador.
+     *
+     * @param missionId Borrador que se desea publicar.
+     */
+    fun publishById(missionId: String) {
+        if (_uiState.value.isPublishing || _uiState.value.publishedMission != null) return
+        _uiState.value = PublishMissionUiState(isPublishing = true)
+
+        viewModelScope.launch {
+            publishMissionByIdUseCase(missionId).fold(
+                onSuccess = { published ->
+                    _uiState.value = PublishMissionUiState(publishedMission = published)
+                },
+                onFailure = { exception ->
+                    _uiState.value = PublishMissionUiState(error = exception.toMissionError())
                 },
             )
         }

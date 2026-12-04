@@ -16,6 +16,6 @@ data class MyApplication(
 data class AppliedMission(
     val id: String,
     val title: String,
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String? = null,
     val status: String,
 )

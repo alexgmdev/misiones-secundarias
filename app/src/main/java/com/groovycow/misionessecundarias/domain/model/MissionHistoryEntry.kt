@@ -14,7 +14,7 @@ enum class HistoryRole {
  *
  * @property missionId Identificador de la misión.
  * @property title Título.
- * @property dateTime Fecha y hora de la misión (ISO 8601).
+ * @property dateTime Fecha y hora de la misión (ISO 8601), o `null` si se acordará por votación en el foro.
  * @property status Estado de la misión.
  * @property role Rol del usuario en la misión.
  * @property description Descripción, o null si no se pudo obtener.
@@ -23,7 +23,7 @@ enum class HistoryRole {
 data class MissionHistoryEntry(
     val missionId: String,
     val title: String,
-    val dateTime: String,
+    val dateTime: String?,
     val status: String,
     val role: HistoryRole,
     val description: String? = null,
