@@ -81,6 +81,29 @@ COMMENT ON COLUMN missions.reward IS 'Recompensa informativa sin pasarela de pag
 COMMENT ON COLUMN missions.capacity_policy IS
     'Acción al completar el cupo: cerrar postulaciones o mantener lista de espera (HU-037).';
 
+-- Vista pública de misiones para consultas con ubicación aproximada y perfiles
+CREATE OR REPLACE VIEW public.public_missions
+    WITH (security_invoker = true) AS
+SELECT id,
+       publisher_id,
+       title,
+       description,
+       category,
+       requirements,
+       meeting_point,
+       modality,
+       date_time,
+       max_participants,
+       status,
+       created_at,
+       ST_AsText(ST_SnapToGrid(location::geometry, 0.01)) AS location,
+       reward,
+       moderation_hidden
+FROM public.missions
+WHERE status <> 'Suspendida';
+
+GRANT SELECT ON public.public_missions TO anon, authenticated;
+
 -- Tabla de Postulaciones
 CREATE TABLE applications (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,

@@ -1,11 +1,11 @@
 package com.groovycow.misionessecundarias.ui.navigation
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,26 +13,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -40,10 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.groovycow.misionessecundarias.R
 
 enum class MainMenuDestination(
     val title: String,
@@ -69,321 +66,475 @@ fun MainMenuScreen(
     avatar: (@Composable () -> Unit)? = null,
     showAdminPanel: Boolean = false,
 ) {
-    Scaffold(containerColor = SandBackground) { paddingValues ->
-        Row(
+    Scaffold(containerColor = PixelBg) { paddingValues ->
+        Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(12.dp),
+                    .padding(paddingValues),
         ) {
-            NatureSideRail(onNavigate = onNavigate)
-            Spacer(modifier = Modifier.width(14.dp))
-            MainMenuContent(
-                username = username,
-                avatar = avatar,
-                showAdminPanel = showAdminPanel,
-                onNavigate = onNavigate,
-                onOpenNotifications = onOpenNotifications,
-                unreadNotifications = unreadNotifications,
-                modifier = Modifier.weight(1f),
-            )
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 20.dp, bottom = 48.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Header superior: Perfil + Ajustes / Notificaciones
+                HeaderSection(
+                    username = username,
+                    avatar = avatar,
+                    onNavigate = onNavigate,
+                    onOpenNotifications = onOpenNotifications,
+                    unreadNotifications = unreadNotifications,
+                )
+
+                // Tarjeta de Nivel y XP
+                XpLevelCard()
+
+                // Título principal retro
+                TitleSection()
+
+                // Botón principal: VER MISIONES (Verde con icono ic_compass)
+                PixelArtButton(
+                    onClick = { onNavigate(MainMenuDestination.SEARCH_MISSIONS) },
+                    backgroundColor = PixelGreen,
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_compass),
+                                contentDescription = "Ver Misiones",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(36.dp),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "VER MISIONES",
+                                color = PixelBorder,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Encontrá tu próxima aventura",
+                            color = PixelBorder,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+
+                // Fila con 2 botones principales: PUBLICAR MISIÓN (Dorado) + MIS MISIONES (Azul)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    PixelArtButton(
+                        onClick = { onNavigate(MainMenuDestination.PUBLISH_MISSION) },
+                        backgroundColor = PixelGold,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Publicar Misión",
+                                tint = PixelBorder,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "PUBLICAR\nMISIÓN",
+                                color = PixelBorder,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                lineHeight = 16.sp,
+                            )
+                        }
+                    }
+
+                    PixelArtButton(
+                        onClick = { onNavigate(MainMenuDestination.MY_APPLICATIONS) },
+                        backgroundColor = PixelBlue,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.List,
+                                contentDescription = "Mis Misiones",
+                                tint = PixelBorder,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "MIS\nMISIONES",
+                                color = PixelBorder,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                lineHeight = 16.sp,
+                            )
+                        }
+                    }
+                }
+
+                // Botón HISTORIAL (Lila)
+                PixelArtButton(
+                    onClick = { onNavigate(MainMenuDestination.HISTORY) },
+                    backgroundColor = PixelPurple,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "⏱",
+                            fontSize = 22.sp,
+                            color = PixelBorder,
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "HISTORIAL",
+                            color = PixelBorder,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+
+                // Panel Administrativo (Lila) si corresponde
+                if (showAdminPanel) {
+                    PixelArtButton(
+                        onClick = { onNavigate(MainMenuDestination.ADMIN_PANEL) },
+                        backgroundColor = PixelPurple,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "🛡",
+                                fontSize = 22.sp,
+                                color = PixelBorder,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "PANEL ADMINISTRATIVO",
+                                color = PixelBorder,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Suelo decorativo estilo Pixel Art al final
+            PixelGroundFooter(modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
 @Composable
-private fun NatureSideRail(onNavigate: (MainMenuDestination) -> Unit) {
-    Column(
-        modifier =
-            Modifier
-                .width(72.dp)
-                .fillMaxHeight()
-                .background(MintPanel, RoundedCornerShape(28.dp))
-                .border(2.dp, RiverTeal, RoundedCornerShape(28.dp))
-                .padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        SideRailButton(
-            icon = Icons.Default.Person,
-            contentDescription = "Mi perfil",
-            onClick = { onNavigate(MainMenuDestination.PROFILE) },
-        )
-        SideRailButton(
-            icon = Icons.Default.Search,
-            contentDescription = "Historial",
-            onClick = { onNavigate(MainMenuDestination.HISTORY) },
-        )
-        SideRailButton(
-            icon = Icons.Default.ShoppingCart,
-            contentDescription = "Mochila",
-            onClick = { onNavigate(MainMenuDestination.COLLECTIONS) },
-        )
-        SideRailButton(
-            icon = Icons.Default.Settings,
-            contentDescription = "Ajustes",
-            onClick = { onNavigate(MainMenuDestination.SETTINGS) },
-        )
-    }
-}
-
-@Composable
-private fun SideRailButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    IconButton(
-        onClick = onClick,
-        modifier =
-            Modifier
-                .size(52.dp)
-                .background(CreamSurface, CircleShape)
-                .border(2.dp, LeafGreen, CircleShape),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = ForestGreen,
-            modifier = Modifier.size(29.dp),
-        )
-    }
-}
-
-@Composable
-private fun MainMenuContent(
+private fun HeaderSection(
     username: String?,
     avatar: (@Composable () -> Unit)?,
-    showAdminPanel: Boolean,
     onNavigate: (MainMenuDestination) -> Unit,
     onOpenNotifications: () -> Unit,
     unreadNotifications: Int,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Menú\nprincipal",
-                style = MaterialTheme.typography.headlineMedium,
-                color = ForestGreen,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            NotificationButton(onClick = onOpenNotifications, unreadCount = unreadNotifications)
-        }
-
-        Text(
-            text = "Hola, ${username?.takeIf { it.isNotBlank() } ?: "aventurero"}!",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = BarkBrown,
+        // Tarjeta de Perfil
+        PixelArtCard(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-        )
+                    .weight(1f)
+                    .clickable { onNavigate(MainMenuDestination.PROFILE) },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(42.dp)
+                            .background(PixelBlue)
+                            .border(2.dp, PixelBorder),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (avatar != null) {
+                        avatar()
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_profile),
+                            contentDescription = "Perfil",
+                            tint = PixelBorder,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = username?.takeIf { it.isNotBlank() }?.uppercase() ?: "TU NOMBRE",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Ver perfil",
+                        color = Color(0xFFA0AABF),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        GameAvatar(
-            onClick = { onNavigate(MainMenuDestination.AVATAR) },
-            avatar = avatar,
-        )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
-        GameMenuButton(
-            text = "Ver misiones",
-            backgroundColor = LightLeaf,
-            borderColor = LeafGreen,
-            onClick = { onNavigate(MainMenuDestination.SEARCH_MISSIONS) },
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        GameMenuButton(
-            text = "Publicar una misión",
-            backgroundColor = LightEarth,
-            borderColor = EarthOrange,
-            onClick = { onNavigate(MainMenuDestination.PUBLISH_MISSION) },
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        GameMenuButton(
-            text = "Estado de las misiones",
-            backgroundColor = LightRiver,
-            borderColor = RiverTeal,
-            onClick = { onNavigate(MainMenuDestination.MY_APPLICATIONS) },
-        )
-        if (showAdminPanel) {
-            Spacer(modifier = Modifier.height(14.dp))
-            GameMenuButton(
-                text = "Panel administrativo",
-                backgroundColor = MintPanel,
-                borderColor = RiverTeal,
-                onClick = { onNavigate(MainMenuDestination.ADMIN_PANEL) },
+        // Botón Ajustes con icono ic_settings
+        PixelArtButton(
+            onClick = { onNavigate(MainMenuDestination.SETTINGS) },
+            backgroundColor = PixelCardBg,
+            modifier = Modifier.size(52.dp),
+            shadowOffset = 4.dp,
+            paddingHorizontal = 6.dp,
+            paddingVertical = 6.dp,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = "Ajustes",
+                tint = Color.Unspecified,
+                modifier = Modifier.fillMaxSize(),
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        // Botón Notificaciones con badge pixel art
+        Box {
+            PixelArtButton(
+                onClick = onOpenNotifications,
+                backgroundColor = PixelCardBg,
+                modifier = Modifier.size(52.dp),
+                shadowOffset = 4.dp,
+                paddingHorizontal = 10.dp,
+                paddingVertical = 10.dp,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = "Notificaciones",
+                    tint = Color.White,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (unreadNotifications > 0) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(18.dp)
+                            .offset(x = 36.dp, y = (-2).dp)
+                            .background(Color(0xFFE85D3F))
+                            .border(2.dp, PixelBorder),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = unreadNotifications.coerceAtMost(9).toString(),
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun NotificationButton(
-    onClick: () -> Unit,
-    unreadCount: Int,
-) {
-    Box(contentAlignment = Alignment.TopEnd) {
-        IconButton(
-            onClick = onClick,
-            modifier =
-                Modifier
-                    .size(52.dp)
-                    .background(CreamSurface, CircleShape),
-        ) {
-            Icon(
-                Icons.Default.Notifications,
-                contentDescription = "Notificaciones",
-                tint = ForestGreen,
-                modifier = Modifier.size(31.dp),
-            )
-        }
-        if (unreadCount > 0) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(18.dp)
-                        .background(AlertCoral, CircleShape)
-                        .border(2.dp, CreamSurface, CircleShape),
-                contentAlignment = Alignment.Center,
+private fun XpLevelCard() {
+    PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = unreadCount.coerceAtMost(9).toString(),
+                    text = "NIVEL 1",
+                    color = PixelGold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "340 / 500 XP",
                     color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Barra de progreso pixel art dividida en bloques
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(20.dp)
+                        .background(PixelBg)
+                        .border(2.dp, PixelBorder)
+                        .padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (block in 1..10) {
+                    val isFilled = block <= 7
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(if (isFilled) PixelGold else PixelBg)
+                                .border(1.dp, if (isFilled) PixelBorder else Color.Transparent),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Te faltan 160 XP para el nivel 2",
+                color = Color(0xFFA0AABF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
 
 @Composable
-private fun GameAvatar(
-    onClick: () -> Unit,
-    avatar: (@Composable () -> Unit)? = null,
+private fun TitleSection() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = "MISIONES SECUNDARIAS",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            letterSpacing = 1.sp,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Reunite, jugá y construí con otros",
+            color = Color(0xFFA0AABF),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun PixelArtCard(
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = PixelCardBg,
+    borderColor: Color = PixelBorder,
+    borderWidth: Dp = 4.dp,
+    shadowOffset: Dp = 6.dp,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(modifier = modifier) {
         Box(
             modifier =
                 Modifier
-                    .size(148.dp)
-                    .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatar != null) {
-                avatar()
-            } else {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val radius = size.minDimension / 2
-                    drawCircle(color = SunYellow, radius = radius)
-                    drawCircle(color = RiverTeal, radius = radius * 0.82f)
-                    drawCircle(color = CreamSurface, radius = radius * 0.67f)
-                    drawCircle(
-                        color = LightLeaf,
-                        radius = radius * 0.16f,
-                        center = center.copy(x = center.x * 0.35f, y = center.y * 0.43f),
-                    )
-                    drawCircle(
-                        color = EarthOrange,
-                        radius = radius * 0.12f,
-                        center = center.copy(x = center.x * 1.75f, y = center.y * 1.55f),
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Personalizar avatar",
-                    tint = ForestGreen,
-                    modifier = Modifier.size(82.dp),
-                )
-            }
-            Text(
-                text = "1",
-                color = CreamSurface,
-                fontWeight = FontWeight.ExtraBold,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .background(EarthOrange, CircleShape)
-                        .border(3.dp, CreamSurface, CircleShape)
-                        .padding(horizontal = 11.dp, vertical = 6.dp),
-            )
-        }
-        Text(
-            text = "Aventurero · Nivel 1",
-            color = ForestGreen,
-            fontWeight = FontWeight.Bold,
+                    .matchParentSize()
+                    .offset(x = shadowOffset, y = shadowOffset)
+                    .background(borderColor),
         )
-        Text(
-            text = "Toca tu avatar para personalizarlo",
-            style = MaterialTheme.typography.bodySmall,
-            color = BarkBrown,
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(backgroundColor)
+                    .border(borderWidth, borderColor)
+                    .padding(14.dp),
+            content = content,
         )
     }
 }
 
 @Composable
-private fun GameMenuButton(
-    text: String,
-    backgroundColor: Color,
-    borderColor: Color,
+private fun PixelArtButton(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = PixelCardBg,
+    borderColor: Color = PixelBorder,
+    borderWidth: Dp = 4.dp,
+    shadowOffset: Dp = 6.dp,
+    paddingHorizontal: Dp = 14.dp,
+    paddingVertical: Dp = 12.dp,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    Card(
+    Box(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(72.dp)
-                .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(3.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            modifier.clickable(onClick = onClick),
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = ForestGreen,
-                textAlign = TextAlign.Center,
-            )
-        }
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .offset(x = shadowOffset, y = shadowOffset)
+                    .background(borderColor),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(backgroundColor)
+                    .border(borderWidth, borderColor)
+                    .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+            content = content,
+        )
     }
 }
 
-private val ForestGreen = Color(0xFF214E34)
-private val LeafGreen = Color(0xFF64A95C)
-private val LightLeaf = Color(0xFFDCEFD3)
-private val RiverTeal = Color(0xFF38A89D)
-private val LightRiver = Color(0xFFCDEDEA)
-private val EarthOrange = Color(0xFFE58A3A)
-private val LightEarth = Color(0xFFFFE2C2)
-private val SunYellow = Color(0xFFF2C94C)
-private val SandBackground = Color(0xFFF7F3E8)
-private val CreamSurface = Color(0xFFFFFCF3)
-private val MintPanel = Color(0xFFCBEBDD)
-private val BarkBrown = Color(0xFF594A3C)
-private val AlertCoral = Color(0xFFE85D3F)
+@Composable
+private fun PixelGroundFooter(modifier: Modifier = Modifier) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(24.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(PixelGrass),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .background(PixelDirt),
+        )
+    }
+}
+
+// Colores de la paleta Pixel Art
+private val PixelBg = Color(0xFF12172A)
+private val PixelCardBg = Color(0xFF1E2542)
+private val PixelBorder = Color(0xFF0B0D18)
+private val PixelGreen = Color(0xFF6FD45A)
+private val PixelGold = Color(0xFFF2B632)
+private val PixelBlue = Color(0xFF5BB3F0)
+private val PixelPurple = Color(0xFFB79CF5)
+private val PixelGrass = Color(0xFF5FB544)
+private val PixelDirt = Color(0xFF6B4A2F)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -411,6 +562,7 @@ fun FeaturePlaceholderScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-        )
+        ) {
+        }
     }
 }
