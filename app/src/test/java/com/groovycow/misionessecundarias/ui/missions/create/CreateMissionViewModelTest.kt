@@ -234,6 +234,21 @@ class CreateMissionViewModelTest {
     }
 
     @Test
+    fun selectingWaitingListDraftKeepsItsCapacityPolicyWhenSaving() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)", capacityPolicy = "lista_espera")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        val viewModel = newViewModel()
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { updateMissionDraftUseCase(draft.id, capture(draftSlot)) } returns Result.success(draft)
+
+        viewModel.onDraftSelected(draft)
+        viewModel.saveDraft()
+
+        assertEquals(CapacityPolicy.LISTA_ESPERA, viewModel.uiState.value.capacityPolicy)
+        assertEquals(CapacityPolicy.LISTA_ESPERA, draftSlot.captured.capacityPolicy)
+    }
+
+    @Test
     fun deletingDraftRemovesItFromTheAccountDrafts() {
         val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
         coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))

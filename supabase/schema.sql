@@ -65,6 +65,8 @@ CREATE TABLE missions (
     meeting_point TEXT NULL,
     reward TEXT NULL,
     max_participants INTEGER DEFAULT 2,
+    capacity_policy TEXT NOT NULL DEFAULT 'cerrar'
+        CONSTRAINT missions_capacity_policy_check CHECK (capacity_policy IN ('cerrar', 'lista_espera')),
     status TEXT DEFAULT 'Publicada' CHECK (status IN ('Borrador', 'Publicada', 'Asignada', 'En progreso', 'Completada', 'Cancelada', 'Reportada', 'Suspendida')),
     moderation_hidden BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
@@ -76,6 +78,8 @@ CREATE TABLE missions (
 );
 COMMENT ON COLUMN missions.meeting_point IS 'Punto de encuentro textual (solo misiones de campo)';
 COMMENT ON COLUMN missions.reward IS 'Recompensa informativa sin pasarela de pago (HU-024)';
+COMMENT ON COLUMN missions.capacity_policy IS
+    'Acción al completar el cupo: cerrar postulaciones o mantener lista de espera (HU-037).';
 
 -- Tabla de Postulaciones
 CREATE TABLE applications (

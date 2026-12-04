@@ -135,6 +135,9 @@ class CreateMissionViewModel(
                 latitude = point?.latitude?.toString().orEmpty(),
                 longitude = point?.longitude?.toString().orEmpty(),
                 maxParticipants = mission.maxParticipants.toString(),
+                capacityPolicy =
+                    CapacityPolicy.entries.firstOrNull { it.databaseValue == mission.capacityPolicy }
+                        ?: CapacityPolicy.CERRAR,
                 date = scheduled?.toLocalDate(),
                 time = scheduled?.toLocalTime(),
                 consensusDate = mission.consensusDate,

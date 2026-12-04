@@ -67,6 +67,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                         set("meeting_point", dto.meetingPoint)
                         set("reward", dto.reward)
                         set("max_participants", dto.maxParticipants)
+                        set("capacity_policy", dto.capacityPolicy)
                         set("consensus_date", dto.consensusDate)
                     }) {
                         filter {
