@@ -107,8 +107,8 @@ fun MainMenuScreen(
                             Icon(
                                 painter = painterResource(R.drawable.ic_compass),
                                 contentDescription = "Ver Misiones",
-                                tint = PixelBorder,
-                                modifier = Modifier.size(32.dp),
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(36.dp),
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
@@ -274,7 +274,7 @@ private fun HeaderSection(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "[${username?.takeIf { it.isNotBlank() }?.uppercase() ?: "TU NOMBRE"}]",
+                        text = username?.takeIf { it.isNotBlank() }?.uppercase() ?: "TU NOMBRE",
                         color = Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -296,14 +296,16 @@ private fun HeaderSection(
         PixelArtButton(
             onClick = { onNavigate(MainMenuDestination.SETTINGS) },
             backgroundColor = PixelCardBg,
-            modifier = Modifier.size(54.dp),
+            modifier = Modifier.size(52.dp),
             shadowOffset = 4.dp,
+            paddingHorizontal = 6.dp,
+            paddingVertical = 6.dp,
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_settings),
                 contentDescription = "Ajustes",
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
+                tint = Color.Unspecified,
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
@@ -314,14 +316,16 @@ private fun HeaderSection(
             PixelArtButton(
                 onClick = onOpenNotifications,
                 backgroundColor = PixelCardBg,
-                modifier = Modifier.size(54.dp),
+                modifier = Modifier.size(52.dp),
                 shadowOffset = 4.dp,
+                paddingHorizontal = 10.dp,
+                paddingVertical = 10.dp,
             ) {
                 Icon(
                     imageVector = Icons.Default.Notifications,
                     contentDescription = "Notificaciones",
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
             if (unreadNotifications > 0) {
@@ -414,7 +418,7 @@ private fun TitleSection() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "EL JUEGO DE LA VIDA",
+            text = "MISIONES SECUNDARIAS",
             color = Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -469,6 +473,8 @@ private fun PixelArtButton(
     borderColor: Color = PixelBorder,
     borderWidth: Dp = 4.dp,
     shadowOffset: Dp = 6.dp,
+    paddingHorizontal: Dp = 14.dp,
+    paddingVertical: Dp = 12.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -488,7 +494,7 @@ private fun PixelArtButton(
                     .fillMaxWidth()
                     .background(backgroundColor)
                     .border(borderWidth, borderColor)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
             content = content,
         )
     }
@@ -556,6 +562,7 @@ fun FeaturePlaceholderScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-        )
+        ) {
+        }
     }
 }
