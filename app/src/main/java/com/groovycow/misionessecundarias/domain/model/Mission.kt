@@ -23,6 +23,7 @@ data class Mission(
     /** La fecha y hora se acordarán por votación en el foro (HU-022). */
     @SerialName("consensus_date") val consensusDate: Boolean = false,
     @SerialName("moderation_hidden") val moderationHidden: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
     @SerialName("profiles") val publisherProfile: PublisherProfile? = null,
 )
 
