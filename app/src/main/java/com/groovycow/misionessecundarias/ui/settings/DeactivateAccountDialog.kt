@@ -2,31 +2,21 @@ package com.groovycow.misionessecundarias.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.groovycow.misionessecundarias.ui.profile.components.PixelTextField
+import com.groovycow.misionessecundarias.ui.components.PixelPasswordField
 import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
 import com.groovycow.misionessecundarias.ui.theme.PixelButton
 import com.groovycow.misionessecundarias.ui.theme.PixelColors
@@ -54,42 +44,20 @@ fun DeactivateAccountDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showPassword by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss) {
         PixelPanel {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("¿DESACTIVAR TU CUENTA?", style = PixelTitleStyle, color = DangerText)
                 Text(DEACTIVATE_ACCOUNT_WARNING, style = PixelBodyStyle, color = PixelColors.Text)
-                PasswordRow(state, showPassword, onPasswordChange) { showPassword = !showPassword }
+                PixelPasswordField(
+                    value = state.password,
+                    onValueChange = { if (!state.isLoading) onPasswordChange(it) },
+                    label = "CONTRASEÑA ACTUAL",
+                    errorText = state.passwordError,
+                )
                 state.error?.let { ErrorBox(it) }
                 DeactivateActions(state, onConfirm, onDismiss)
             }
-        }
-    }
-}
-
-@Composable
-private fun PasswordRow(
-    state: DeactivateAccountUiState,
-    showPassword: Boolean,
-    onPasswordChange: (String) -> Unit,
-    onToggle: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        PixelTextField(
-            value = state.password,
-            onValueChange = { if (!state.isLoading) onPasswordChange(it) },
-            label = "CONTRASEÑA ACTUAL",
-            errorText = state.passwordError,
-            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (showPassword) "OCULTAR" else "MOSTRAR",
-                style = PixelBodyStyle,
-                color = PixelColors.Gold,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onToggle).padding(vertical = 12.dp, horizontal = 4.dp),
-            )
         }
     }
 }
