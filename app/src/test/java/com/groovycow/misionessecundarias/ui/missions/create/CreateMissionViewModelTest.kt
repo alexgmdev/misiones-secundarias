@@ -182,7 +182,8 @@ class CreateMissionViewModelTest {
 
         assertEquals(CapacityPolicy.LISTA_ESPERA, draftSlot.captured.capacityPolicy)
     }
-    
+
+    @Test
     fun draftsOfTheAccountAreExposedForTheDraftsSection() {
         val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
         coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))

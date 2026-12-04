@@ -130,40 +130,6 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                 val time = requireNotNull(time) { "La hora de inicio es obligatoria." }
                 MissionDateTime.toIsoOffset(date, time)
             }
-        val title = draft.title.trim()
-        val description = draft.description.trim()
-        val category = draft.category?.trim()?.takeIf(String::isNotEmpty)
-        val requirements = draft.requirements.trim()
-        val reward = draft.reward.trim().takeIf(String::isNotEmpty)
-        val meetingPoint =
-            draft.meetingPoint.trim().takeIf {
-                draft.modality == MissionModality.CAMPO && it.isNotEmpty()
-            }
-
-        val savedId =
-            supabase.from("missions")
-                .insert(
-                    MissionInsertDto(
-                        publisherId = publisherId,
-                        title = title,
-                        description = description,
-                        category = category,
-                        requirements = requirements,
-                        modality = draft.modality.databaseValue,
-                        dateTime = dateTime,
-                        location = location,
-                        meetingPoint = meetingPoint,
-                        reward = reward,
-                        maxParticipants = draft.maxParticipants,
-                        status = "Borrador",
-                        capacityPolicy = draft.capacityPolicy.databaseValue,
-                        consensusDate = draft.consensusDate,
-                    ),
-                ) {
-                    select(columns = Columns.raw("id"))
-                }
-                .decodeSingle<MissionInsertResponseDto>()
-                .id
         return MissionInsertDto(
             publisherId = publisherId,
             title = title.trim(),
@@ -177,6 +143,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             reward = reward.trim().takeIf(String::isNotEmpty),
             maxParticipants = maxParticipants,
             status = "Borrador",
+            capacityPolicy = capacityPolicy.databaseValue,
             consensusDate = consensusDate,
         )
     }
@@ -194,12 +161,9 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             location = location,
             meetingPoint = meetingPoint,
             reward = reward,
-            maxParticipants = draft.maxParticipants,
-            status = "Borrador",
-            capacityPolicy = draft.capacityPolicy.databaseValue,
-            consensusDate = draft.consensusDate,
             maxParticipants = maxParticipants,
             status = status,
+            capacityPolicy = capacityPolicy,
             consensusDate = consensusDate,
             publisherProfile = null,
         )
