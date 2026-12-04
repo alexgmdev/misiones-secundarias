@@ -6,6 +6,9 @@ import com.groovycow.misionessecundarias.domain.model.MissionField
 import com.groovycow.misionessecundarias.domain.model.MissionModality
 import com.groovycow.misionessecundarias.domain.model.MissionSessionRequiredException
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionUseCase
+import com.groovycow.misionessecundarias.domain.usecase.DeleteMissionDraftUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.UpdateMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -18,6 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -32,10 +36,18 @@ class CreateMissionViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val createMissionUseCase = mockk<CreateMissionUseCase>()
+    private val updateMissionDraftUseCase = mockk<UpdateMissionDraftUseCase>()
+    private val getMyDraftsUseCase = mockk<GetMyDraftsUseCase>()
+    private val deleteMissionDraftUseCase = mockk<DeleteMissionDraftUseCase>()
     private val validator =
         MissionDraftValidator(
             Clock.fixed(Instant.parse("2026-11-05T17:00:00Z"), ZoneId.of("America/Bogota")),
         )
+
+    @Before
+    fun setUpDrafts() {
+        coEvery { getMyDraftsUseCase() } returns Result.success(emptyList())
+    }
 
     @Test
     fun invalidDraftShowsFieldErrorsAndDoesNotCallUseCase() {
@@ -157,7 +169,140 @@ class CreateMissionViewModelTest {
         assertEquals("Certificado y refrigerio", draftSlot.captured.reward)
     }
 
-    private fun newViewModel() = CreateMissionViewModel(createMissionUseCase, validator)
+    @Test
+    fun draftsOfTheAccountAreExposedForTheDraftsSection() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+
+        val viewModel = newViewModel()
+
+        assertEquals(listOf(draft), viewModel.uiState.value.drafts)
+        assertFalse(viewModel.uiState.value.isLoadingDrafts)
+    }
+
+    @Test
+    fun selectingDraftPrefillsTheFormAndSavesWithUpdate() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        val viewModel = newViewModel()
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { updateMissionDraftUseCase(draft.id, capture(draftSlot)) } returns Result.success(draft)
+
+        viewModel.onDraftSelected(draft)
+        viewModel.saveDraft()
+
+        assertEquals(draft.id, viewModel.uiState.value.editingDraftId)
+        assertEquals(draft.title, viewModel.uiState.value.title)
+        assertEquals("3.45", viewModel.uiState.value.latitude)
+        assertEquals("-76.53", viewModel.uiState.value.longitude)
+        coVerify(exactly = 1) { updateMissionDraftUseCase(eq(draft.id), any()) }
+        coVerify(exactly = 0) { createMissionUseCase(any()) }
+        assertEquals("Siembra en Parque Dog", draftSlot.captured.title)
+    }
+
+    @Test
+    fun selectingConsensusDraftKeepsConsensusFlagAndWithoutDateTime() {
+        val draft =
+            createdMission.copy(
+                status = "Borrador",
+                consensusDate = true,
+                dateTime = null,
+                location = "POINT(-76.53 3.45)",
+            )
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        val viewModel = newViewModel()
+
+        viewModel.onDraftSelected(draft)
+
+        assertTrue(viewModel.uiState.value.consensusDate)
+        assertNull(viewModel.uiState.value.date)
+        assertNull(viewModel.uiState.value.time)
+    }
+
+    @Test
+    fun deletingDraftRemovesItFromTheAccountDrafts() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        coEvery { deleteMissionDraftUseCase(draft.id) } returns Result.success(Unit)
+        val viewModel = newViewModel()
+
+        viewModel.deleteDraft(draft.id)
+
+        assertTrue(viewModel.uiState.value.drafts.isEmpty())
+        assertNull(viewModel.uiState.value.deletingDraftId)
+        coVerify(exactly = 1) { deleteMissionDraftUseCase(draft.id) }
+    }
+
+    @Test
+    fun deleteFailureKeepsDraftAndShowsError() {
+        val draft = createdMission.copy(status = "Borrador", location = "POINT(-76.53 3.45)")
+        coEvery { getMyDraftsUseCase() } returns Result.success(listOf(draft))
+        coEvery { deleteMissionDraftUseCase(draft.id) } returns Result.failure(IOException("offline"))
+        val viewModel = newViewModel()
+
+        viewModel.deleteDraft(draft.id)
+
+        assertEquals(listOf(draft), viewModel.uiState.value.drafts)
+        assertEquals(MissionError.NoConnection, viewModel.uiState.value.submissionError)
+        assertNull(viewModel.uiState.value.deletingDraftId)
+    }
+
+    private fun newViewModel() =
+        CreateMissionViewModel(
+            createMissionUseCase,
+            updateMissionDraftUseCase,
+            getMyDraftsUseCase,
+            deleteMissionDraftUseCase,
+            validator,
+        )
+
+    @Test
+    fun remoteDraftIsPersistedWithoutPhysicalLocation() {
+        val viewModel = newViewModel()
+        viewModel.onModalitySelected(MissionModality.REMOTA)
+        viewModel.onTitleChange("Diseño de Afiche")
+        viewModel.onDescriptionChange("Colaboración virtual de diseño")
+        viewModel.onRequirementsChange("Software de diseño")
+        viewModel.onMaxParticipantsChange("3")
+        viewModel.onDateChange(LocalDate.of(2026, 11, 15))
+        viewModel.onTimeChange(LocalTime.of(10, 0))
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { createMissionUseCase(capture(draftSlot)) } returns Result.success(remoteMission)
+
+        viewModel.saveDraft()
+
+        assertEquals(MissionModality.REMOTA, draftSlot.captured.modality)
+        assertEquals("", draftSlot.captured.meetingPoint)
+        assertNull(draftSlot.captured.latitude)
+        assertNull(draftSlot.captured.longitude)
+        assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+        coVerify(exactly = 1) { createMissionUseCase(any()) }
+    }
+
+    @Test
+    fun consensusDraftIsPersistedWithoutDateOrTime() {
+        val viewModel = newViewModel()
+        viewModel.onModalitySelected(MissionModality.CAMPO)
+        viewModel.onTitleChange("Jornada por consensuar")
+        viewModel.onDescriptionChange("Actividad a coordinar con los interesados")
+        viewModel.onRequirementsChange("Guantes")
+        viewModel.onMeetingPointChange("Parque Dog Cali")
+        viewModel.onLatitudeChange("3.45")
+        viewModel.onLongitudeChange("-76.53")
+        viewModel.onMaxParticipantsChange("2")
+        viewModel.onConsensusDateChange(true)
+        val draftSlot = slot<com.groovycow.misionessecundarias.domain.model.CreateMissionDraft>()
+        coEvery { createMissionUseCase(capture(draftSlot)) } returns
+            Result.success(createdMission.copy(consensusDate = true, dateTime = null))
+
+        viewModel.saveDraft()
+
+        assertTrue(draftSlot.captured.consensusDate)
+        assertNull(draftSlot.captured.date)
+        assertNull(draftSlot.captured.time)
+        assertTrue(viewModel.uiState.value.fieldErrors.isEmpty())
+        coVerify(exactly = 1) { createMissionUseCase(any()) }
+    }
 
     private fun CreateMissionViewModel.fillValidDraft() {
         onModalitySelected(MissionModality.CAMPO)
@@ -187,6 +332,22 @@ class CreateMissionViewModelTest {
                 location = "0101000020E6100000",
                 meetingPoint = "Parque Dog Cali",
                 maxParticipants = 2,
+                status = "Borrador",
+                publisherProfile = null,
+            )
+        val remoteMission =
+            Mission(
+                id = "remote-mission-id",
+                publisherId = "publisher-id",
+                title = "Diseño de Afiche",
+                description = "Colaboración virtual de diseño",
+                category = null,
+                requirements = "Software de diseño",
+                modality = "remota",
+                dateTime = "2026-11-15T10:00:00-05:00",
+                location = null,
+                meetingPoint = null,
+                maxParticipants = 3,
                 status = "Borrador",
                 publisherProfile = null,
             )

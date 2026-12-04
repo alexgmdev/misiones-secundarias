@@ -614,18 +614,21 @@ private fun resolveStatusStyle(status: String): StatusStyle =
         else -> StatusStyle(EarthOrange, LightEarth, "Esperando respuesta")
     }
 
-private fun formatMissionDate(dateTimeIso: String): String =
-    runCatching {
+private fun formatMissionDate(dateTimeIso: String?): String {
+    if (dateTimeIso == null) return "Fecha por consensuar en foro"
+    return runCatching {
         OffsetDateTime.parse(dateTimeIso).format(
             DateTimeFormatter.ofPattern("d 'de' MMMM 'a las' HH:mm", Locale("es", "CO")),
         )
     }.getOrDefault(dateTimeIso)
+}
 
 private fun isApplicationCancellable(application: MyApplication): Boolean =
     runCatching {
         val missionHasNotStarted =
-            OffsetDateTime.parse(application.mission.dateTime)
-                .isAfter(OffsetDateTime.now())
+            application.mission.dateTime?.let { dateTime ->
+                OffsetDateTime.parse(dateTime).isAfter(OffsetDateTime.now())
+            } ?: true
         val cancellableMission =
             application.mission.status == "Publicada" ||
                 application.mission.status == "Asignada"

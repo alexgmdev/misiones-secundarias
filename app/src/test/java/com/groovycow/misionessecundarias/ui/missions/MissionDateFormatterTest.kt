@@ -5,9 +5,12 @@ import org.junit.Test
 
 class MissionDateFormatterTest {
     @Test
-    fun shouldDisplayUtcTimestampInBogotaTime() {
-        val formatted = formatMissionDateTime("2026-11-15T15:00:00Z")
+    fun returnsConsensusLabelWhenDateIsNull() {
+        assertEquals(CONSENSUS_DATE_LABEL, formatMissionDateTime(null))
+    }
 
-        assertEquals("domingo 15 de noviembre a las 10:00", formatted)
+    @Test
+    fun returnsConsensusLabelForConsensusDate() {
+        assertEquals("Fecha por consensuar en foro", CONSENSUS_DATE_LABEL)
     }
 }

@@ -36,67 +36,135 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
 
     private suspend fun createMissionInternal(draft: CreateMissionDraft): Mission {
         val publisherId = authenticatedUserId("guardar una misión")
-        val location =
-            if (draft.modality == MissionModality.CAMPO) {
-                val latitude = requireNotNull(draft.latitude) { "La latitud es obligatoria para una misión de campo." }
-                val longitude = requireNotNull(draft.longitude) { "La longitud es obligatoria para una misión de campo." }
-                "SRID=4326;POINT($longitude $latitude)"
-            } else {
-                null
-            }
-        val date = requireNotNull(draft.date) { "La fecha de inicio es obligatoria." }
-        val time = requireNotNull(draft.time) { "La hora de inicio es obligatoria." }
-        val title = draft.title.trim()
-        val description = draft.description.trim()
-        val category = draft.category?.trim()?.takeIf(String::isNotEmpty)
-        val requirements = draft.requirements.trim()
-        val reward = draft.reward.trim().takeIf(String::isNotEmpty)
-        val dateTime = MissionDateTime.toIsoOffset(date, time)
-        val meetingPoint =
-            draft.meetingPoint.trim().takeIf {
-                draft.modality == MissionModality.CAMPO && it.isNotEmpty()
-            }
-
+        val dto = draft.toInsertDto(publisherId)
         val savedId =
             supabase.from("missions")
-                .insert(
-                    MissionInsertDto(
-                        publisherId = publisherId,
-                        title = title,
-                        description = description,
-                        category = category,
-                        requirements = requirements,
-                        modality = draft.modality.databaseValue,
-                        dateTime = dateTime,
-                        location = location,
-                        meetingPoint = meetingPoint,
-                        reward = reward,
-                        maxParticipants = draft.maxParticipants,
-                        status = "Borrador",
-                    ),
-                ) {
+                .insert(dto) {
                     select(columns = Columns.raw("id"))
                 }
                 .decodeSingle<MissionInsertResponseDto>()
                 .id
+        return dto.toMission(savedId)
+    }
 
-        return Mission(
-            id = savedId,
+    override suspend fun updateMissionDraft(
+        id: String,
+        draft: CreateMissionDraft,
+    ): Mission =
+        withContext(Dispatchers.IO) {
+            val publisherId = authenticatedUserId("actualizar un borrador")
+            val dto = draft.toInsertDto(publisherId)
+            val updated =
+                supabase.from("missions")
+                    .update({
+                        set("title", dto.title)
+                        set("description", dto.description)
+                        set("category", dto.category)
+                        set("requirements", dto.requirements)
+                        set("modality", dto.modality)
+                        set("date_time", dto.dateTime)
+                        set("location", dto.location)
+                        set("meeting_point", dto.meetingPoint)
+                        set("reward", dto.reward)
+                        set("max_participants", dto.maxParticipants)
+                        set("consensus_date", dto.consensusDate)
+                    }) {
+                        filter {
+                            eq("id", id)
+                            eq("publisher_id", publisherId)
+                            eq("status", "Borrador")
+                        }
+                        select()
+                    }
+                    .decodeSingleOrNull<Mission>()
+
+            updated ?: error("El borrador no existe, no te pertenece o ya fue publicado.")
+        }
+
+    override suspend fun deleteMissionDraft(id: String) =
+        withContext(Dispatchers.IO) {
+            try {
+                deleteMissionDraftInternal(id)
+            } catch (exception: Exception) {
+                // Solo la primera línea: el mensaje completo de PostgREST incluye cabeceras con el token.
+                val detail = exception.message?.lineSequence()?.firstOrNull() ?: exception::class.simpleName
+                LOGGER.log(Level.SEVERE, "Fallo al eliminar el borrador: $detail")
+                throw exception
+            }
+        }
+
+    private suspend fun deleteMissionDraftInternal(id: String) {
+        val publisherId = authenticatedUserId("eliminar un borrador")
+        val deleted =
+            supabase.from("missions")
+                .delete {
+                    filter {
+                        eq("id", id)
+                        eq("publisher_id", publisherId)
+                        eq("status", DRAFT_STATUS)
+                    }
+                    select(columns = Columns.raw("id"))
+                }
+                .decodeList<MissionId>()
+
+        check(deleted.isNotEmpty()) {
+            "El borrador no existe, no te pertenece o ya fue publicado."
+        }
+    }
+
+    /** Convierte el borrador del formulario en la fila que se inserta/actualiza en `missions`. */
+    private fun CreateMissionDraft.toInsertDto(publisherId: String): MissionInsertDto {
+        val location =
+            if (modality == MissionModality.CAMPO) {
+                val latitude = requireNotNull(latitude) { "La latitud es obligatoria para una misión de campo." }
+                val longitude = requireNotNull(longitude) { "La longitud es obligatoria para una misión de campo." }
+                "SRID=4326;POINT($longitude $latitude)"
+            } else {
+                null
+            }
+        val dateTime =
+            if (consensusDate) {
+                null
+            } else {
+                val date = requireNotNull(date) { "La fecha de inicio es obligatoria." }
+                val time = requireNotNull(time) { "La hora de inicio es obligatoria." }
+                MissionDateTime.toIsoOffset(date, time)
+            }
+        return MissionInsertDto(
+            publisherId = publisherId,
+            title = title.trim(),
+            description = description.trim(),
+            category = category?.trim()?.takeIf(String::isNotEmpty),
+            requirements = requirements.trim(),
+            modality = modality.databaseValue,
+            dateTime = dateTime,
+            location = location,
+            meetingPoint = meetingPoint.trim().takeIf { modality == MissionModality.CAMPO && it.isNotEmpty() },
+            reward = reward.trim().takeIf(String::isNotEmpty),
+            maxParticipants = maxParticipants,
+            status = "Borrador",
+            consensusDate = consensusDate,
+        )
+    }
+
+    private fun MissionInsertDto.toMission(id: String): Mission =
+        Mission(
+            id = id,
             publisherId = publisherId,
             title = title,
             description = description,
             category = category,
             requirements = requirements,
-            modality = draft.modality.databaseValue,
+            modality = modality,
             dateTime = dateTime,
             location = location,
             meetingPoint = meetingPoint,
             reward = reward,
-            maxParticipants = draft.maxParticipants,
-            status = "Borrador",
+            maxParticipants = maxParticipants,
+            status = status,
+            consensusDate = consensusDate,
             publisherProfile = null,
         )
-    }
 
     override suspend fun getPublishedMissions(): List<Mission> =
         withContext(Dispatchers.IO) {
@@ -156,6 +224,32 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             updatedMission ?: error("La misión no existe, no te pertenece o ya no se puede editar.")
         }
 
+    override suspend fun updateMissionDate(
+        id: String,
+        dateTime: String,
+    ): Mission =
+        withContext(Dispatchers.IO) {
+            val publisherId = authenticatedUserId("actualizar la fecha de una misión")
+            val updatedMission =
+                supabase.from("missions")
+                    .update(
+                        {
+                            set("date_time", dateTime)
+                            set("consensus_date", false)
+                        },
+                    ) {
+                        filter {
+                            eq("id", id)
+                            eq("publisher_id", publisherId)
+                            eq("status", "Publicada")
+                        }
+                        select()
+                    }
+                    .decodeSingleOrNull<Mission>()
+
+            updatedMission ?: error("La misión no existe, no te pertenece o ya no se puede editar.")
+        }
+
     override suspend fun getMyMissions(): List<Mission> =
         withContext(Dispatchers.IO) {
             val publisherId = authenticatedUserId("consultar mis misiones")
@@ -163,6 +257,19 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                 .select(columns = Columns.raw("*, profiles(full_name)")) {
                     filter { eq("publisher_id", publisherId) }
                     order("date_time", Order.DESCENDING)
+                }.decodeList<Mission>()
+        }
+
+    override suspend fun getMyDrafts(): List<Mission> =
+        withContext(Dispatchers.IO) {
+            val publisherId = authenticatedUserId("consultar mis borradores")
+            supabase.from("public_missions")
+                .select(columns = Columns.raw("*, profiles(full_name)")) {
+                    filter {
+                        eq("publisher_id", publisherId)
+                        eq("status", DRAFT_STATUS)
+                    }
+                    order("created_at", Order.DESCENDING)
                 }.decodeList<Mission>()
         }
 
@@ -248,6 +355,7 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
     }
 
     private companion object {
+        const val DRAFT_STATUS = "Borrador"
         val LOGGER: Logger = Logger.getLogger(MissionRepositoryImpl::class.java.name)
     }
 }
@@ -260,13 +368,17 @@ private data class MissionInsertDto(
     val category: String?,
     val requirements: String,
     val modality: String,
-    @SerialName("date_time") val dateTime: String,
+    @SerialName("date_time") val dateTime: String?,
     val location: String?,
     @SerialName("meeting_point") val meetingPoint: String?,
     val reward: String?,
     @SerialName("max_participants") val maxParticipants: Int,
     val status: String,
+    @SerialName("consensus_date") val consensusDate: Boolean,
 )
 
 @Serializable
 private data class MissionInsertResponseDto(val id: String)
+
+@Serializable
+private data class MissionId(val id: String)
