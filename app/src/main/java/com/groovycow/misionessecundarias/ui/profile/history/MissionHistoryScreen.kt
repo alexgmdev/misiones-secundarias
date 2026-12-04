@@ -1,63 +1,44 @@
 package com.groovycow.misionessecundarias.ui.profile.history
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.groovycow.misionessecundarias.domain.model.HistoryRole
-import com.groovycow.misionessecundarias.domain.model.MissionHistoryEntry
 import com.groovycow.misionessecundarias.ui.profile.ProfileMessages
-import com.groovycow.misionessecundarias.ui.theme.NaturePalette
+import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
+import com.groovycow.misionessecundarias.ui.theme.PixelButton
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelGround
+import com.groovycow.misionessecundarias.ui.theme.PixelPanel
+import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
+import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import org.koin.androidx.compose.koinViewModel
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private const val EMPTY_SECTION = "Aún no hay registros"
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale("es", "CO"))
 
 /**
- * Pantalla "Histórico de Misiones" (HU-011): línea temporal con tarjetas expandibles.
+ * Pantalla "Histórico de Misiones" (HU-011): tarjetas expandibles con filtro por rol.
  *
  * @param onBack Acción al volver a Mi perfil.
  * @param viewModel ViewModel de la pantalla.
@@ -72,7 +53,6 @@ fun MissionHistoryScreen(
     MissionHistoryContent(state, onBack, viewModel::retry, viewModel::toggle)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MissionHistoryContent(
     state: MissionHistoryUiState,
@@ -80,49 +60,88 @@ private fun MissionHistoryContent(
     onRetry: () -> Unit,
     onToggle: (String) -> Unit,
 ) {
-    Scaffold(
-        containerColor = NaturePalette.SandBackground,
-        topBar = {
-            TopAppBar(
-                title = { Text("Histórico de Misiones", fontWeight = FontWeight.ExtraBold, color = NaturePalette.ForestGreen) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver", tint = NaturePalette.EarthOrange)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = NaturePalette.SandBackground),
+    Scaffold(containerColor = PixelColors.Night) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            HistoryHeader(onBack)
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    state.isLoading -> LoadingPanel()
+                    state.error != null -> ErrorPanel(ProfileMessages.error(state.error), onRetry)
+                    state.entries.isEmpty() ->
+                        PixelPanel {
+                            Text(
+                                HistoryFilter.ALL.emptyText,
+                                style = PixelBodyStyle,
+                                color = PixelColors.Text,
+                            )
+                        }
+                    else -> HistoryList(state, onToggle)
+                }
+            }
+            PixelGround()
+        }
+    }
+}
+
+@Composable
+private fun HistoryHeader(onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = PixelColors.Edge)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text("HISTÓRICO", style = PixelTitleStyle, color = PixelColors.Text, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun HistoryList(
+    state: MissionHistoryUiState,
+    onToggle: (String) -> Unit,
+) {
+    var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
+    HistoryTabs(state, filter) { filter = it }
+    val visible = state.entries.filteredBy(filter)
+    if (visible.isEmpty()) {
+        PixelPanel { Text(filter.emptyText, style = PixelBodyStyle, color = PixelColors.Text) }
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(visible, key = { it.missionId }) { entry ->
+            HistoryCard(
+                entry = entry,
+                expanded = state.expandedId == entry.missionId,
+                logbook = state.logbooks[entry.missionId],
+                onToggle = { onToggle(entry.missionId) },
             )
-        },
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            when {
-                state.isLoading -> CircularProgressIndicator(color = NaturePalette.RiverTeal)
-                state.error != null -> ErrorCard(ProfileMessages.error(state.error), onRetry)
-                state.entries.isEmpty() ->
-                    Text("Aún no tienes misiones en tu historial", color = NaturePalette.BarkBrown, textAlign = TextAlign.Center)
-                else -> Timeline(state, onToggle)
-            }
         }
     }
 }
 
 @Composable
-private fun Timeline(
+private fun HistoryTabs(
     state: MissionHistoryUiState,
-    onToggle: (String) -> Unit,
+    selected: HistoryFilter,
+    onSelect: (HistoryFilter) -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(vertical = 8.dp),
-    ) {
-        items(state.entries, key = { it.missionId }) { entry ->
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(24.dp).fillMaxHeight()) {
-                    Box(modifier = Modifier.padding(top = 18.dp).size(16.dp).background(statusColor(entry.status), CircleShape))
-                    Box(modifier = Modifier.width(3.dp).weight(1f).background(NaturePalette.MapLine))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HistoryFilter.entries.forEach { tab ->
+            val on = tab == selected
+            val color =
+                when {
+                    !on -> PixelColors.Panel
+                    tab == HistoryFilter.ALL -> PixelColors.Stone
+                    tab == HistoryFilter.PUBLISHED -> PixelColors.Gold
+                    else -> PixelColors.Diamond
                 }
-                Box(modifier = Modifier.padding(start = 8.dp, bottom = 12.dp).weight(1f)) {
-                    HistoryCard(entry, state, onToggle)
+            val textColor = if (on) PixelColors.Edge else PixelColors.Text
+            PixelButton(onClick = { onSelect(tab) }, modifier = Modifier.weight(1f), color = color) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tab.label, style = PixelBodyStyle, color = textColor)
+                    Text(state.entries.countFor(tab).toString(), style = PixelTitleStyle, color = textColor)
                 }
             }
         }
@@ -130,110 +149,22 @@ private fun Timeline(
 }
 
 @Composable
-private fun HistoryCard(
-    entry: MissionHistoryEntry,
-    state: MissionHistoryUiState,
-    onToggle: (String) -> Unit,
-) {
-    val expanded = state.expandedId == entry.missionId
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable { onToggle(entry.missionId) },
-        colors = CardDefaults.cardColors(containerColor = NaturePalette.CreamSurface),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(3.dp, statusColor(entry.status)),
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(formatDate(entry.dateTime), color = NaturePalette.RiverTeal, fontWeight = FontWeight.Bold)
-            Text(entry.title, color = NaturePalette.ForestGreen, fontWeight = FontWeight.ExtraBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoleChip(entry.role)
-                Text(entry.status, color = NaturePalette.BarkBrown)
-            }
-            if (expanded) ExpandedDetail(entry, state.logbooks[entry.missionId])
-        }
+private fun LoadingPanel() {
+    PixelPanel {
+        Text("Estoy buscando tu historial...", style = PixelBodyStyle, color = PixelColors.Text)
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(Modifier.fillMaxWidth().height(12.dp), color = PixelColors.Grass, trackColor = PixelColors.Slot)
     }
 }
 
 @Composable
-private fun ExpandedDetail(
-    entry: MissionHistoryEntry,
-    logbook: LogbookUiState?,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        entry.description?.let { Section("Descripción", it) }
-        entry.requirements?.takeIf { it.isNotBlank() }?.let { Section("Requerimientos", it) }
-        val sections = logbook?.sections
-        if (logbook?.isLoading == true) {
-            CircularProgressIndicator(color = NaturePalette.RiverTeal, modifier = Modifier.size(24.dp))
-        }
-        Section("Bitácora oficial", sections?.official ?: EMPTY_SECTION)
-        Text("Palabras de participantes", color = NaturePalette.ForestGreen, fontWeight = FontWeight.Bold)
-        val words = sections?.participants.orEmpty()
-        if (words.isEmpty()) {
-            Text(EMPTY_SECTION, color = NaturePalette.BarkBrown)
-        } else {
-            words.forEach { Text("${it.authorName}: ${it.text}", color = NaturePalette.BarkBrown) }
-        }
-    }
-}
-
-@Composable
-private fun Section(
-    title: String,
-    body: String,
-) {
-    Column {
-        Text(title, color = NaturePalette.ForestGreen, fontWeight = FontWeight.Bold)
-        Text(body, color = NaturePalette.BarkBrown)
-    }
-}
-
-@Composable
-private fun RoleChip(role: HistoryRole) {
-    val (label, color) =
-        if (role == HistoryRole.PUBLISHER) "Publicador" to NaturePalette.LightEarth else "Solucionador" to NaturePalette.LightRiver
-    Text(
-        text = label,
-        color = NaturePalette.BarkBrown,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.background(color, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
-    )
-}
-
-@Composable
-private fun ErrorCard(
+private fun ErrorPanel(
     message: String,
     onRetry: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        colors = CardDefaults.cardColors(containerColor = NaturePalette.LightCoral),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(3.dp, NaturePalette.AlertCoral),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(message, color = NaturePalette.BarkBrown, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = NaturePalette.EarthOrange)) {
-                Text("Reintentar", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
+    PixelPanel {
+        Text(message, style = PixelBodyStyle, color = PixelColors.Redstone)
+        Spacer(Modifier.height(12.dp))
+        PixelTextButton("Reintentar", onRetry, Modifier.fillMaxWidth(), PixelColors.Redstone, PixelColors.OnRedstone)
     }
 }
-
-private fun statusColor(status: String): Color =
-    when (status) {
-        "Completada" -> NaturePalette.LeafGreen
-        "Cancelada" -> NaturePalette.AlertCoral
-        "En progreso" -> NaturePalette.EarthOrange
-        else -> NaturePalette.RiverTeal
-    }
-
-private fun formatDate(iso: String?): String =
-    iso?.let { runCatching { OffsetDateTime.parse(it).format(DATE_FORMAT) }.getOrDefault(it) } ?: DATE_PENDING_TEXT
-
-/** Texto para misiones cuya fecha se acordará por votación (HU-022). */
-private const val DATE_PENDING_TEXT = "Fecha por acordar"
