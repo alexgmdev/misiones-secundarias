@@ -354,32 +354,19 @@ private fun AppNavigationDestinationHost(
 
         AppDestination.Notifications -> NotificationsScreen(onBack = { destination = AppDestination.MainMenu })
 
-        AppDestination.MissionList -> {
+        AppDestination.MissionList, AppDestination.MyMissions -> {
+            val startWithMine = destination == AppDestination.MyMissions
+            val origin = if (startWithMine) AppDestination.MyMissions else AppDestination.MissionList
             MissionListScreen(
                 onMissionClick = { mission ->
                     selectedMission = mission
-                    detailOrigin = AppDestination.MissionList
+                    detailOrigin = origin
                     destination = AppDestination.MissionDetail
                 },
-                onMyApplicationsClick = {
-                    destination = AppDestination.MyApplications
-                },
-                onBack = { destination = AppDestination.MainMenu },
-            )
-        }
-
-        AppDestination.MyMissions -> {
-            MissionListScreen(
-                onMissionClick = { mission ->
-                    selectedMission = mission
-                    detailOrigin = AppDestination.MyMissions
-                    destination = AppDestination.MissionDetail
-                },
-                onMyApplicationsClick = {
-                    destination = AppDestination.MyApplications
-                },
-                onBack = { destination = AppDestination.MyApplications },
-                startWithMyMissions = true,
+                onMyApplicationsClick = { destination = AppDestination.MyApplications },
+                onBack = { destination = if (startWithMine) AppDestination.MyApplications else AppDestination.MainMenu },
+                onPublishClick = { destination = AppDestination.PublishMission },
+                startWithMyMissions = startWithMine,
             )
         }
 
@@ -532,6 +519,7 @@ private fun MissionApplicantsDestination(
             missionTitle = mission.title,
             onBack = { onNavigate(AppDestination.MissionDetail) },
             missionStatus = mission.status,
+            maxParticipants = mission.maxParticipants,
             onOpenLivePanel = { onNavigate(AppDestination.LiveMissionPanel) },
             onMissionStarted = onMissionStarted,
         )
@@ -706,6 +694,7 @@ private fun MissionDetailDestination(
         requirements = mission.requirements,
         missionReward = mission.reward,
         missionStatus = mission.status,
+        missionMeetingPoint = mission.meetingPoint,
         publisherName = mission.publisherProfile?.fullName ?: "Usuario Desconocido",
         approximateZone = "Barrio San Fernando, Cali",
         onBack = onBack,

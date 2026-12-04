@@ -174,7 +174,8 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
             supabase.from("public_missions")
                 .select(columns = Columns.raw("*, profiles(full_name)")) { // <-- JOIN con profiles
                     filter {
-                        neq("status", "Borrador")
+                        // "Disponibles" excluye borradores, asignadas, en curso y cerradas.
+                        eq("status", "Publicada")
                     }
                 }.decodeList<Mission>()
         }

@@ -59,4 +59,11 @@ class GetMissionsUseCaseTest {
             assertTrue(result.isFailure)
             assertEquals(exception, result.exceptionOrNull())
         }
+
+    @Test(expected = kotlin.coroutines.cancellation.CancellationException::class)
+    fun cancellationIsNotReportedAsAFailure() {
+        coEvery { repository.getPublishedMissions() } throws kotlin.coroutines.cancellation.CancellationException()
+
+        kotlinx.coroutines.runBlocking { useCase() }
+    }
 }
