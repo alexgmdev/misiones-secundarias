@@ -62,6 +62,8 @@ import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_MESSAG
 import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_TITLE
 import com.groovycow.misionessecundarias.ui.components.SignOutConfirmDialog
 import com.groovycow.misionessecundarias.ui.moderation.ModeratorSignOutViewModel
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import org.koin.androidx.compose.koinViewModel
 
 /**
@@ -75,6 +77,7 @@ fun AdminPanelScreen(
     onSignedOut: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AdminPanelViewModel = koinViewModel(),
+    onOpenPublicationMetrics: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val signOutViewModel: ModeratorSignOutViewModel = koinViewModel()
@@ -136,41 +139,52 @@ fun AdminPanelScreen(
             )
         },
     ) { paddingValues ->
-        Box(
+        Column(
             modifier =
                 modifier
                     .fillMaxSize()
                     .padding(paddingValues)
                     .padding(horizontal = 16.dp),
         ) {
-            when (val state = uiState) {
-                is AdminPanelUiState.Loading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = AdminForest,
-                    )
-                }
+            if (uiState != AdminPanelUiState.AccessDenied && onOpenPublicationMetrics != null) {
+                PixelTextButton(
+                    text = "Métricas agregadas",
+                    onClick = onOpenPublicationMetrics,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = PixelColors.Diamond,
+                    textColor = PixelColors.OnDiamond,
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when (val state = uiState) {
+                    is AdminPanelUiState.Loading -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = AdminForest,
+                        )
+                    }
 
-                is AdminPanelUiState.AccessDenied -> {
-                    AccessDeniedView(
-                        onBack = onBack,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
+                    is AdminPanelUiState.AccessDenied -> {
+                        AccessDeniedView(
+                            onBack = onBack,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
 
-                is AdminPanelUiState.Error -> {
-                    ErrorView(
-                        onRetry = viewModel::loadMetrics,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
+                    is AdminPanelUiState.Error -> {
+                        ErrorView(
+                            onRetry = viewModel::loadMetrics,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
 
-                is AdminPanelUiState.Success -> {
-                    MetricsDashboard(
-                        metrics = state.metrics,
-                        onOpenReports = onOpenReports,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    is AdminPanelUiState.Success -> {
+                        MetricsDashboard(
+                            metrics = state.metrics,
+                            onOpenReports = onOpenReports,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }

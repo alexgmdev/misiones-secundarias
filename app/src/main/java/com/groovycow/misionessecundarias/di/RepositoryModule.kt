@@ -73,6 +73,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMyReportsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetOwnMissionStrikesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPendingArrivalConfirmationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPostMissionSummaryUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublisherReputationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedMissionContextUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetReportedUserAuditUseCase
@@ -103,6 +104,7 @@ import com.groovycow.misionessecundarias.domain.usecase.VoteOnMissionForumPropos
 import com.groovycow.misionessecundarias.domain.validation.MissionDraftValidator
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
 import com.groovycow.misionessecundarias.ui.admin.AdminPanelViewModel
+import com.groovycow.misionessecundarias.ui.admin.PublicationMetricsViewModel
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.applications.MissionCompletionVerificationViewModel
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsViewModel
@@ -198,6 +200,7 @@ val repositoryModule =
         factory { GenerateVerificationCodeUseCase(get()) }
         factory { VerifyMissionCompletionUseCase(get()) }
         factory { GetAdminMetricsUseCase(get()) }
+        factory { GetPublicationMetricsUseCase(get()) }
         factory { CanAccessAdminPanelUseCase(get()) }
         factory { SaveMissionLogbookUseCase(get()) }
         factory { LoadParticipantReflectionUseCase(get(), get()) }
@@ -259,6 +262,7 @@ val repositoryModule =
         viewModel { CompleteMissionViewModel(get()) }
         viewModel { GenerateCodeViewModel(get()) }
         viewModel { AdminPanelViewModel(get()) }
+        viewModel { PublicationMetricsViewModel(get()) }
         viewModel { AdminMenuViewModel(get()) }
         viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { ModerationReportsViewModel(get()) }

@@ -3,12 +3,15 @@ package com.groovycow.misionessecundarias.data.repository
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
+import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Count
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -42,6 +45,34 @@ class AdminRepositoryImpl(
             }
         }
 
+    override suspend fun getPublicationMetrics(): PublicationMetrics =
+        withContext(Dispatchers.IO) {
+            val published = async { countMissions(listOf(PUBLISHED)) }
+            val completed = async { countMissions(listOf(COMPLETED)) }
+            val active = async { countMissions(ACTIVE_STATUSES) }
+            val reports =
+                async {
+                    supabase.from("moderation_reports")
+                        .select(columns = Columns.raw("id"), head = true) { count(Count.EXACT) }
+                        .countOrNull() ?: error("El servidor no devolvió el total de reportes.")
+                }
+
+            PublicationMetrics(
+                publishedMissions = published.await(),
+                completedMissions = completed.await(),
+                activeMissions = active.await(),
+                receivedReports = reports.await(),
+            )
+        }
+
+    private suspend fun countMissions(statuses: List<String>): Long =
+        supabase.from("missions")
+            .select(columns = Columns.raw("id"), head = true) {
+                count(Count.EXACT)
+                filter { isIn("status", statuses) }
+            }
+            .countOrNull() ?: error("El servidor no devolvió el total de misiones.")
+
     private suspend fun fetchMetricsInternal(): AdminMetrics {
         val missions =
             supabase.from("missions")
@@ -66,7 +97,7 @@ class AdminRepositoryImpl(
 
         val totalMissions = missions.size
         val activeMissions = missions.count { it.status in ACTIVE_STATUSES }
-        val completedMissions = missions.count { it.status == "Completada" }
+        val completedMissions = missions.count { it.status == COMPLETED }
 
         return AdminMetrics(
             totalMissions = totalMissions,
@@ -82,7 +113,9 @@ class AdminRepositoryImpl(
             ?: throw AdminValidationException(AdminError.SessionRequired)
 
     private companion object {
-        val ACTIVE_STATUSES = setOf("Publicada", "Asignada", "En progreso")
+        const val PUBLISHED = "Publicada"
+        const val COMPLETED = "Completada"
+        val ACTIVE_STATUSES = listOf(PUBLISHED, "Asignada", "En progreso")
         val LOGGER: Logger = Logger.getLogger(AdminRepositoryImpl::class.java.name)
     }
 }
