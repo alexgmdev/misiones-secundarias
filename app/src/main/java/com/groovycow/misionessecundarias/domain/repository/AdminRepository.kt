@@ -1,7 +1,9 @@
 package com.groovycow.misionessecundarias.domain.repository
 
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
+import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
+import java.time.YearMonth
 
 interface AdminRepository {
     /** Obtiene el rol del usuario autenticado (ej. 'user', 'moderator', 'admin'). */
@@ -12,4 +14,7 @@ interface AdminRepository {
 
     /** Consulta los cuatro totales de la vista Métricas agregadas. */
     suspend fun getPublicationMetrics(): PublicationMetrics
+
+    /** Consulta las misiones creadas y completadas por día en el mes indicado. */
+    suspend fun getMissionActivity(month: YearMonth): List<MissionActivityDay>
 }

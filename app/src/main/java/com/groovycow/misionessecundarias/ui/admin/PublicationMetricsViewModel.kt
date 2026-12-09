@@ -3,13 +3,18 @@ package com.groovycow.misionessecundarias.ui.admin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.AdminError
+import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionActivityUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.YearMonth
 
 /** Estado de carga, acceso y resultados de las métricas de publicaciones. */
 sealed interface PublicationMetricsUiState {
@@ -22,19 +27,39 @@ sealed interface PublicationMetricsUiState {
     data class Success(val metrics: PublicationMetrics) : PublicationMetricsUiState
 }
 
+/** Estado de la serie diaria del mes visible. */
+sealed interface MissionActivityUiState {
+    val month: YearMonth
+
+    data class Loading(override val month: YearMonth) : MissionActivityUiState
+
+    data class Error(override val month: YearMonth, val error: AdminError) : MissionActivityUiState
+
+    data class Success(override val month: YearMonth, val days: List<MissionActivityDay>) : MissionActivityUiState
+}
+
 /** Coordina la consulta de métricas para cada visita a la pantalla. */
 class PublicationMetricsViewModel(
     private val getPublicationMetrics: GetPublicationMetricsUseCase,
+    private val getMissionActivity: GetMissionActivityUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<PublicationMetricsUiState>(PublicationMetricsUiState.Loading)
     val uiState: StateFlow<PublicationMetricsUiState> = _uiState.asStateFlow()
     private var loadJob: Job? = null
+
+    private val _activity = MutableStateFlow<MissionActivityUiState?>(null)
+    val activity: StateFlow<MissionActivityUiState?> = _activity.asStateFlow()
+    private var activityJob: Job? = null
 
     /** Cancela la consulta y borra los totales al salir de la pantalla. */
     fun clearMetrics() {
         loadJob?.cancel()
         loadJob = null
         _uiState.value = PublicationMetricsUiState.Loading
+        activityJob?.cancel()
+        activityJob = null
+        _activity.value = null
     }
 
     /** Solicita los totales y evita cargas simultáneas. */
@@ -54,6 +79,33 @@ class PublicationMetricsViewModel(
                                 PublicationMetricsUiState.Error(error)
                             }
                         },
+                    )
+            }
+    }
+
+    /** Carga el mes actual en la primera visita o reintenta el mes visible. */
+    fun loadActivity() {
+        if (activityJob?.isActive == true) return
+        fetchActivity(_activity.value?.month ?: YearMonth.now(clock))
+    }
+
+    /** Selecciona otro mes y cancela la consulta anterior antes de mostrarlo. */
+    fun moveActivityMonth(offset: Long) {
+        val current = _activity.value?.month ?: YearMonth.now(clock)
+        fetchActivity(current.plusMonths(offset))
+    }
+
+    private fun fetchActivity(month: YearMonth) {
+        activityJob?.cancel()
+        _activity.value = MissionActivityUiState.Loading(month)
+        activityJob =
+            viewModelScope.launch {
+                val result = getMissionActivity(month)
+                ensureActive()
+                _activity.value =
+                    result.fold(
+                        onSuccess = { MissionActivityUiState.Success(month, it) },
+                        onFailure = { MissionActivityUiState.Error(month, it.toAdminError()) },
                     )
             }
     }

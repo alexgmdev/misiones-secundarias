@@ -2,7 +2,9 @@ package com.groovycow.misionessecundarias.ui.admin
 
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
+import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionActivityUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -10,9 +12,14 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 
 class PublicationMetricsViewModelTest {
     @get:Rule
@@ -20,13 +27,18 @@ class PublicationMetricsViewModelTest {
 
     private val useCase = mockk<GetPublicationMetricsUseCase>()
     private val metrics = PublicationMetrics(23L, 10L, 30L, 7L)
+    private val getActivity = mockk<GetMissionActivityUseCase>()
+    private val currentMonth = YearMonth.of(2026, 11)
+    private val clock = Clock.fixed(Instant.parse("2026-12-01T02:00:00Z"), ZoneId.of("America/Bogota"))
+
+    private fun newViewModel() = PublicationMetricsViewModel(useCase, getActivity, clock)
 
     @Test
     fun exposesLoadingThenAllFourTotals() {
         val pending = CompletableDeferred<Result<PublicationMetrics>>()
         coEvery { useCase() } coAnswers { pending.await() }
 
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         assertEquals(PublicationMetricsUiState.Loading, viewModel.uiState.value)
@@ -39,7 +51,7 @@ class PublicationMetricsViewModelTest {
         val empty = PublicationMetrics(0L, 0L, 0L, 0L)
         coEvery { useCase() } returns Result.success(empty)
 
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         assertEquals(PublicationMetricsUiState.Success(empty), viewModel.uiState.value)
@@ -49,7 +61,7 @@ class PublicationMetricsViewModelTest {
     fun accessDeniedHasItsOwnState() {
         coEvery { useCase() } returns Result.failure(AdminValidationException(AdminError.AccessDenied))
 
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         assertEquals(PublicationMetricsUiState.AccessDenied, viewModel.uiState.value)
@@ -59,7 +71,7 @@ class PublicationMetricsViewModelTest {
     fun missingSessionRemainsDistinguishableFromANetworkFailure() {
         coEvery { useCase() } returns Result.failure(AdminValidationException(AdminError.SessionRequired))
 
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         assertEquals(PublicationMetricsUiState.Error(AdminError.SessionRequired), viewModel.uiState.value)
@@ -69,7 +81,7 @@ class PublicationMetricsViewModelTest {
     fun wrappedNetworkFailureAllowsRetry() {
         coEvery { useCase() } returns Result.failure(IllegalStateException("query failed", IOException("offline")))
 
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
         assertEquals(PublicationMetricsUiState.Error(AdminError.NoConnection), viewModel.uiState.value)
 
@@ -84,7 +96,7 @@ class PublicationMetricsViewModelTest {
     fun unexpectedExceptionBecomesServerError() {
         coEvery { useCase() } returns Result.failure(IllegalStateException("invalid response"))
 
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         assertEquals(PublicationMetricsUiState.Error(AdminError.ServerError), viewModel.uiState.value)
@@ -94,7 +106,7 @@ class PublicationMetricsViewModelTest {
     fun ignoresOverlappingLoadsAndCanRefreshAfterSuccess() {
         val pending = CompletableDeferred<Result<PublicationMetrics>>()
         coEvery { useCase() } coAnswers { pending.await() }
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         viewModel.loadMetrics()
@@ -114,7 +126,7 @@ class PublicationMetricsViewModelTest {
     fun leavingCancelsPendingLoadAndReenteringChecksAccessAgain() {
         val pending = CompletableDeferred<Result<PublicationMetrics>>()
         coEvery { useCase() } coAnswers { pending.await() }
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         viewModel.clearMetrics()
@@ -130,9 +142,79 @@ class PublicationMetricsViewModelTest {
     }
 
     @Test
+    fun activityStartsInTheCurrentBogotaMonth() {
+        val days = daysIn(currentMonth)
+        coEvery { getActivity(currentMonth) } returns Result.success(days)
+        val viewModel = newViewModel()
+
+        viewModel.loadActivity()
+
+        assertEquals(MissionActivityUiState.Success(currentMonth, days), viewModel.activity.value)
+    }
+
+    @Test
+    fun newerMonthWinsWhenEarlierRequestCompletesLate() {
+        val pending = CompletableDeferred<Result<List<MissionActivityDay>>>()
+        coEvery { getActivity(currentMonth) } coAnswers { pending.await() }
+        val nextMonth = currentMonth.plusMonths(1)
+        val nextDays = daysIn(nextMonth)
+        coEvery { getActivity(nextMonth) } returns Result.success(nextDays)
+        val viewModel = newViewModel()
+
+        viewModel.loadActivity()
+        assertEquals(MissionActivityUiState.Loading(currentMonth), viewModel.activity.value)
+        viewModel.loadActivity()
+        viewModel.moveActivityMonth(1)
+        pending.complete(Result.success(daysIn(currentMonth)))
+
+        assertEquals(MissionActivityUiState.Success(nextMonth, nextDays), viewModel.activity.value)
+        coVerify(exactly = 1) { getActivity(currentMonth) }
+    }
+
+    @Test
+    fun chartErrorPreservesCardsAndRetryKeepsTheSelectedMonth() {
+        val previousMonth = currentMonth.minusMonths(1)
+        val days = daysIn(previousMonth)
+        coEvery { useCase() } returns Result.success(metrics)
+        coEvery { getActivity(previousMonth) } returns Result.failure(IOException("offline"))
+        val viewModel = newViewModel()
+
+        viewModel.loadMetrics()
+        viewModel.moveActivityMonth(-1)
+
+        assertEquals(PublicationMetricsUiState.Success(metrics), viewModel.uiState.value)
+        assertEquals(MissionActivityUiState.Error(previousMonth, AdminError.NoConnection), viewModel.activity.value)
+        coEvery { getActivity(previousMonth) } returns Result.success(days)
+        viewModel.loadActivity()
+
+        assertEquals(MissionActivityUiState.Success(previousMonth, days), viewModel.activity.value)
+    }
+
+    @Test
+    fun clearingMetricsCancelsTheChartAndResetsMonthOnReentry() {
+        val previousMonth = currentMonth.minusMonths(1)
+        val pending = CompletableDeferred<Result<List<MissionActivityDay>>>()
+        coEvery { getActivity(previousMonth) } coAnswers { pending.await() }
+        val days = daysIn(currentMonth)
+        coEvery { getActivity(currentMonth) } returns Result.success(days)
+        val viewModel = newViewModel()
+
+        viewModel.moveActivityMonth(-1)
+        viewModel.clearMetrics()
+        pending.complete(Result.success(daysIn(previousMonth)))
+
+        assertNull(viewModel.activity.value)
+        viewModel.loadActivity()
+        assertEquals(MissionActivityUiState.Success(currentMonth, days), viewModel.activity.value)
+    }
+
+    private fun daysIn(month: YearMonth): List<MissionActivityDay> =
+        (1..month.lengthOfMonth()).map { MissionActivityDay(month.atDay(it), 0, 0) }
+
+    @Test
     fun leavingClearsPreviouslyLoadedTotals() {
         coEvery { useCase() } returns Result.success(metrics)
-        val viewModel = PublicationMetricsViewModel(useCase)
+        val viewModel = newViewModel()
         viewModel.loadMetrics()
 
         viewModel.clearMetrics()

@@ -3,18 +3,26 @@ package com.groovycow.misionessecundarias.data.repository
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
+import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.gotrue.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.LocalDate
+import java.time.YearMonth
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -63,6 +71,25 @@ class AdminRepositoryImpl(
                 activeMissions = active.await(),
                 receivedReports = reports.await(),
             )
+        }
+
+    override suspend fun getMissionActivity(month: YearMonth): List<MissionActivityDay> =
+        withContext(Dispatchers.IO) {
+            currentUserId()
+            try {
+                val parameters = buildJsonObject { put("p_month_start", month.atDay(1).toString()) }
+                supabase.postgrest.rpc("get_mission_activity_by_day", parameters)
+                    .decodeList<MissionActivityDayDto>()
+                    .map { MissionActivityDay(LocalDate.parse(it.date), it.created, it.completed) }
+            } catch (exception: RestException) {
+                val error =
+                    when (exception.statusCode) {
+                        401 -> AdminError.SessionRequired
+                        403 -> AdminError.AccessDenied
+                        else -> throw exception
+                    }
+                throw AdminValidationException(error)
+            }
         }
 
     private suspend fun countMissions(statuses: List<String>): Long =
@@ -139,4 +166,11 @@ private data class IdDto(
 @Serializable
 private data class SolverIdDto(
     @SerialName("solver_id") val solverId: String,
+)
+
+@Serializable
+private data class MissionActivityDayDto(
+    @SerialName("activity_date") val date: String,
+    @SerialName("created_count") val created: Long,
+    @SerialName("completed_count") val completed: Long,
 )

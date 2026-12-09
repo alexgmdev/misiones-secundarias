@@ -16,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ fun PublicationMetricsScreen(
     viewModel: PublicationMetricsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val activity by viewModel.activity.collectAsState()
     DisposableEffect(viewModel) {
         viewModel.loadMetrics()
         onDispose(viewModel::clearMetrics)
@@ -64,7 +66,18 @@ fun PublicationMetricsScreen(
                     PublicationMetricsUiState.Loading -> PublicationMetricsLoading()
                     PublicationMetricsUiState.AccessDenied -> PublicationMetricsMessage(AdminError.AccessDenied)
                     is PublicationMetricsUiState.Error -> PublicationMetricsMessage(currentState.error, viewModel::loadMetrics)
-                    is PublicationMetricsUiState.Success -> PublicationMetricCards(currentState.metrics)
+                    is PublicationMetricsUiState.Success -> {
+                        PublicationMetricCards(currentState.metrics)
+                        LaunchedEffect(viewModel) { viewModel.loadActivity() }
+                        activity?.let { chartState ->
+                            MissionActivityChart(
+                                state = chartState,
+                                onPreviousMonth = { viewModel.moveActivityMonth(-1) },
+                                onNextMonth = { viewModel.moveActivityMonth(1) },
+                                onRetry = viewModel::loadActivity,
+                            )
+                        }
+                    }
                 }
             }
             PixelGround()
