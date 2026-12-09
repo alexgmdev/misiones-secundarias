@@ -46,6 +46,7 @@ fun PublicationMetricsScreen(
     val state by viewModel.uiState.collectAsState()
     val activity by viewModel.activity.collectAsState()
     val categories by viewModel.categoryDistribution.collectAsState()
+    val comparison by viewModel.periodComparison.collectAsState()
     DisposableEffect(viewModel) {
         viewModel.loadMetrics()
         onDispose(viewModel::clearMetrics)
@@ -69,6 +70,21 @@ fun PublicationMetricsScreen(
                     is PublicationMetricsUiState.Error -> PublicationMetricsMessage(currentState.error, viewModel::loadMetrics)
                     is PublicationMetricsUiState.Success -> {
                         PublicationMetricCards(currentState.metrics)
+                        PixelTextButton(
+                            text = "Comparar períodos",
+                            onClick = viewModel::openComparison,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = PixelColors.Diamond,
+                            textColor = PixelColors.OnDiamond,
+                        )
+                        comparison?.let { dialogState ->
+                            ComparePeriodsDialog(
+                                state = dialogState,
+                                onSelectPeriods = viewModel::selectComparisonPeriods,
+                                onCompare = viewModel::comparePeriods,
+                                onDismiss = viewModel::closeComparison,
+                            )
+                        }
                         LaunchedEffect(viewModel) {
                             viewModel.loadActivity()
                             viewModel.loadCategoryDistribution()

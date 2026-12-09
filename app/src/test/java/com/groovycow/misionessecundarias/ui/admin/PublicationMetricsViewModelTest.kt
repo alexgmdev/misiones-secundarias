@@ -2,9 +2,12 @@ package com.groovycow.misionessecundarias.ui.admin
 
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
+import com.groovycow.misionessecundarias.domain.model.MetricComparison
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.MissionCategoryShare
+import com.groovycow.misionessecundarias.domain.model.OperationalMetricsComparison
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
+import com.groovycow.misionessecundarias.domain.usecase.CompareOperationalMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionActivityUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionCategoryDistributionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
@@ -34,7 +37,10 @@ class PublicationMetricsViewModelTest {
     private val currentMonth = YearMonth.of(2026, 11)
     private val clock = Clock.fixed(Instant.parse("2026-12-01T02:00:00Z"), ZoneId.of("America/Bogota"))
 
-    private fun newViewModel() = PublicationMetricsViewModel(useCase, getActivity, getCategories, clock)
+    private val compareMetrics = mockk<CompareOperationalMetricsUseCase>()
+    private val comparison = OperationalMetricsComparison(MetricComparison(2, 3, 50.0), MetricComparison(0, 2, null))
+
+    private fun newViewModel() = PublicationMetricsViewModel(useCase, getActivity, getCategories, compareMetrics, clock)
 
     @Test
     fun exposesLoadingThenAllFourTotals() {
@@ -263,6 +269,89 @@ class PublicationMetricsViewModelTest {
         coEvery { getCategories() } returns Result.failure(AdminValidationException(AdminError.AccessDenied))
         viewModel.loadCategoryDistribution()
         assertEquals(MissionCategoryUiState.Error(AdminError.AccessDenied), viewModel.categoryDistribution.value)
+    }
+
+    @Test
+    fun comparisonStartsWithPreviousAndCurrentBogotaMonth() {
+        val viewModel = newViewModel()
+
+        viewModel.comparePeriods()
+        viewModel.openComparison()
+
+        val expected = PeriodComparisonUiState(currentMonth.minusMonths(1), currentMonth, currentMonth)
+        assertEquals(expected, viewModel.periodComparison.value)
+        coVerify(exactly = 0) { compareMetrics(any(), any()) }
+    }
+
+    @Test
+    fun periodSelectionCancelsOldRequestAndProducesOnlyTheLatestComparison() {
+        val pending = CompletableDeferred<Result<OperationalMetricsComparison>>()
+        val previous = currentMonth.minusMonths(1)
+        val alternate = currentMonth.minusMonths(3)
+        coEvery { compareMetrics(previous, currentMonth) } coAnswers { pending.await() }
+        coEvery { compareMetrics(alternate, alternate) } returns Result.success(comparison)
+        val viewModel = newViewModel()
+        viewModel.openComparison()
+
+        viewModel.comparePeriods()
+        viewModel.comparePeriods()
+        assertEquals(PeriodComparisonResult.Loading, viewModel.periodComparison.value?.result)
+        viewModel.selectComparisonPeriods(alternate, alternate)
+        assertEquals(PeriodComparisonResult.Idle, viewModel.periodComparison.value?.result)
+        viewModel.comparePeriods()
+        pending.complete(Result.failure(IOException("old request")))
+
+        assertEquals(alternate, viewModel.periodComparison.value?.periodA)
+        assertEquals(PeriodComparisonResult.Success(comparison), viewModel.periodComparison.value?.result)
+        coVerify(exactly = 1) { compareMetrics(previous, currentMonth) }
+        coVerify(exactly = 1) { compareMetrics(alternate, alternate) }
+    }
+
+    @Test
+    fun retryUsesSamePeriodsAndDoesNotChangeOtherMetrics() {
+        val previous = currentMonth.minusMonths(1)
+        val monthlyDays = daysIn(previous)
+        val categoryShares = listOf(MissionCategoryShare("Social", 2, 1.0))
+        coEvery { useCase() } returns Result.success(metrics)
+        coEvery { getActivity(previous) } returns Result.success(monthlyDays)
+        coEvery { getCategories() } returns Result.success(categoryShares)
+        coEvery { compareMetrics(previous, currentMonth) } returns Result.failure(IOException("offline"))
+        val viewModel = newViewModel()
+        viewModel.loadMetrics()
+        viewModel.moveActivityMonth(-1)
+        viewModel.loadCategoryDistribution()
+        viewModel.openComparison()
+
+        viewModel.comparePeriods()
+        assertEquals(PeriodComparisonResult.Error(AdminError.NoConnection), viewModel.periodComparison.value?.result)
+        coEvery { compareMetrics(previous, currentMonth) } returns Result.success(comparison)
+        viewModel.comparePeriods()
+
+        assertEquals(PeriodComparisonResult.Success(comparison), viewModel.periodComparison.value?.result)
+        assertEquals(PublicationMetricsUiState.Success(metrics), viewModel.uiState.value)
+        assertEquals(MissionActivityUiState.Success(previous, monthlyDays), viewModel.activity.value)
+        assertEquals(MissionCategoryUiState.Success(categoryShares), viewModel.categoryDistribution.value)
+        coVerify(exactly = 2) { compareMetrics(previous, currentMonth) }
+    }
+
+    @Test
+    fun closingOrLeavingCancelsComparisonAndClearsTheResult() {
+        val pending = CompletableDeferred<Result<OperationalMetricsComparison>>()
+        coEvery { compareMetrics(any(), any()) } coAnswers { pending.await() }
+        val viewModel = newViewModel()
+        viewModel.openComparison()
+        viewModel.comparePeriods()
+
+        viewModel.closeComparison()
+        pending.complete(Result.success(comparison))
+        assertNull(viewModel.periodComparison.value)
+
+        viewModel.openComparison()
+        assertEquals(PeriodComparisonResult.Idle, viewModel.periodComparison.value?.result)
+        viewModel.comparePeriods()
+        assertEquals(PeriodComparisonResult.Success(comparison), viewModel.periodComparison.value?.result)
+        viewModel.clearMetrics()
+        assertNull(viewModel.periodComparison.value)
     }
 
     private fun daysIn(month: YearMonth): List<MissionActivityDay> =

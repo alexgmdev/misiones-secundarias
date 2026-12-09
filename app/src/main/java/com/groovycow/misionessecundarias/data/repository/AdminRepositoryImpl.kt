@@ -6,6 +6,7 @@ import com.groovycow.misionessecundarias.domain.model.AdminValidationException
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.MissionCategoryCount
 import com.groovycow.misionessecundarias.domain.model.MissionCategoryDistribution
+import com.groovycow.misionessecundarias.domain.model.OperationalPeriodCounts
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import io.github.jan.supabase.SupabaseClient
@@ -91,6 +92,22 @@ class AdminRepositoryImpl(
                 total = distribution.total,
                 categories = distribution.categories.map { MissionCategoryCount(it.category, it.count) },
             )
+        }
+
+    override suspend fun getOperationalMetricsComparison(
+        periodA: YearMonth,
+        periodB: YearMonth,
+    ): OperationalPeriodCounts =
+        queryModeratorMetrics {
+            val parameters =
+                buildJsonObject {
+                    put("p_period_a", periodA.atDay(1).toString())
+                    put("p_period_b", periodB.atDay(1).toString())
+                }
+            val counts =
+                supabase.postgrest.rpc("get_operational_metrics_comparison", parameters)
+                    .decodeAs<OperationalPeriodCountsDto>()
+            OperationalPeriodCounts(counts.missionsA, counts.missionsB, counts.usersA, counts.usersB)
         }
 
     private suspend fun <T> queryModeratorMetrics(query: suspend () -> T): T =
@@ -202,4 +219,12 @@ private data class MissionCategoryDistributionDto(
 private data class MissionCategoryCountDto(
     val category: String?,
     @SerialName("mission_count") val count: Long,
+)
+
+@Serializable
+private data class OperationalPeriodCountsDto(
+    @SerialName("missions_a") val missionsA: Long,
+    @SerialName("missions_b") val missionsB: Long,
+    @SerialName("users_a") val usersA: Long,
+    @SerialName("users_b") val usersB: Long,
 )

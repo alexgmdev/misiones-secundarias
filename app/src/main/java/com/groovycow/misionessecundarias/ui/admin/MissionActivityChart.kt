@@ -55,7 +55,7 @@ internal fun MissionActivityChart(
                 color = PixelColors.Text,
                 modifier = Modifier.semantics { heading() },
             )
-            ActivityMonthSelector(state.month, onPreviousMonth, onNextMonth)
+            MetricsMonthSelector(state.month, onPreviousMonth, onNextMonth)
             when (state) {
                 is MissionActivityUiState.Loading -> CircularProgressIndicator(color = PixelColors.Diamond)
                 is MissionActivityUiState.Error -> ActivityChartError(state.error, onRetry)
@@ -71,18 +71,20 @@ internal fun MissionActivityChart(
 }
 
 @Composable
-private fun ActivityMonthSelector(
+internal fun MetricsMonthSelector(
     month: YearMonth,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    periodLabel: String? = null,
 ) {
+    val suffix = periodLabel?.let { " del $it" }.orEmpty()
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelButton(onClick = onPrevious) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Mes anterior", tint = PixelColors.Edge)
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Mes anterior$suffix", tint = PixelColors.Edge)
         }
         Text(
             text = month.format(ActivityMonthFormat),
@@ -92,7 +94,7 @@ private fun ActivityMonthSelector(
             textAlign = TextAlign.Center,
         )
         PixelButton(onClick = onNext) {
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Mes siguiente", tint = PixelColors.Edge)
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Mes siguiente$suffix", tint = PixelColors.Edge)
         }
     }
 }

@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.MissionCategoryShare
+import com.groovycow.misionessecundarias.domain.model.OperationalMetricsComparison
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
+import com.groovycow.misionessecundarias.domain.usecase.CompareOperationalMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionActivityUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionCategoryDistributionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
@@ -49,11 +51,31 @@ sealed interface MissionCategoryUiState {
     data class Success(val categories: List<MissionCategoryShare>) : MissionCategoryUiState
 }
 
+/** Meses seleccionados y estado del diálogo de comparación. */
+data class PeriodComparisonUiState(
+    val periodA: YearMonth,
+    val periodB: YearMonth,
+    val currentMonth: YearMonth,
+    val result: PeriodComparisonResult = PeriodComparisonResult.Idle,
+)
+
+/** Estado de la consulta correspondiente a los meses seleccionados. */
+sealed interface PeriodComparisonResult {
+    data object Idle : PeriodComparisonResult
+
+    data object Loading : PeriodComparisonResult
+
+    data class Error(val error: AdminError) : PeriodComparisonResult
+
+    data class Success(val comparison: OperationalMetricsComparison) : PeriodComparisonResult
+}
+
 /** Coordina la consulta de métricas para cada visita a la pantalla. */
 class PublicationMetricsViewModel(
     private val getPublicationMetrics: GetPublicationMetricsUseCase,
     private val getMissionActivity: GetMissionActivityUseCase,
     private val getMissionCategoryDistribution: GetMissionCategoryDistributionUseCase,
+    private val compareOperationalMetrics: CompareOperationalMetricsUseCase,
     private val clock: Clock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<PublicationMetricsUiState>(PublicationMetricsUiState.Loading)
@@ -68,6 +90,10 @@ class PublicationMetricsViewModel(
     val categoryDistribution: StateFlow<MissionCategoryUiState> = _categoryDistribution.asStateFlow()
     private var categoryJob: Job? = null
 
+    private val _periodComparison = MutableStateFlow<PeriodComparisonUiState?>(null)
+    val periodComparison: StateFlow<PeriodComparisonUiState?> = _periodComparison.asStateFlow()
+    private var comparisonJob: Job? = null
+
     /** Cancela la consulta y borra los totales al salir de la pantalla. */
     fun clearMetrics() {
         loadJob?.cancel()
@@ -79,6 +105,7 @@ class PublicationMetricsViewModel(
         categoryJob?.cancel()
         categoryJob = null
         _categoryDistribution.value = MissionCategoryUiState.Loading
+        closeComparison()
     }
 
     /** Solicita los totales y evita cargas simultáneas. */
@@ -126,6 +153,51 @@ class PublicationMetricsViewModel(
                     result.fold(
                         onSuccess = { MissionCategoryUiState.Success(it) },
                         onFailure = { MissionCategoryUiState.Error(it.toAdminError()) },
+                    )
+            }
+    }
+
+    /** Abre la comparación con el mes anterior como A y el actual como B. */
+    fun openComparison() {
+        val current = YearMonth.now(clock)
+        _periodComparison.value = PeriodComparisonUiState(current.minusMonths(1), current, current)
+    }
+
+    /** Anula cualquier consulta y borra la selección al cerrar el diálogo. */
+    fun closeComparison() {
+        comparisonJob?.cancel()
+        comparisonJob = null
+        _periodComparison.value = null
+    }
+
+    /** Cambia la selección y descarta resultados del par anterior. */
+    fun selectComparisonPeriods(
+        periodA: YearMonth,
+        periodB: YearMonth,
+    ) {
+        val current = _periodComparison.value ?: return
+        if (current.periodA == periodA && current.periodB == periodB) return
+        comparisonJob?.cancel()
+        comparisonJob = null
+        _periodComparison.value = current.copy(periodA = periodA, periodB = periodB, result = PeriodComparisonResult.Idle)
+    }
+
+    /** Consulta ambos meses. Una solicitud en curso no se repite. */
+    fun comparePeriods() {
+        val current = _periodComparison.value ?: return
+        if (comparisonJob?.isActive == true) return
+        _periodComparison.value = current.copy(result = PeriodComparisonResult.Loading)
+        comparisonJob =
+            viewModelScope.launch {
+                val result = compareOperationalMetrics(current.periodA, current.periodB)
+                ensureActive()
+                _periodComparison.value =
+                    current.copy(
+                        result =
+                            result.fold(
+                                onSuccess = { PeriodComparisonResult.Success(it) },
+                                onFailure = { PeriodComparisonResult.Error(it.toAdminError()) },
+                            ),
                     )
             }
     }

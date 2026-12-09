@@ -41,6 +41,7 @@ import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStr
 import com.groovycow.misionessecundarias.domain.usecase.CanAccessAdminPanelUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
+import com.groovycow.misionessecundarias.domain.usecase.CompareOperationalMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompleteMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.ConfirmArrivalUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CreateMissionForumProposalUseCase
@@ -205,6 +206,7 @@ val repositoryModule =
         factory { GetPublicationMetricsUseCase(get()) }
         factory { GetMissionActivityUseCase(get()) }
         factory { GetMissionCategoryDistributionUseCase(get()) }
+        factory { CompareOperationalMetricsUseCase(get()) }
         factory { CanAccessAdminPanelUseCase(get()) }
         factory { SaveMissionLogbookUseCase(get()) }
         factory { LoadParticipantReflectionUseCase(get(), get()) }
@@ -266,7 +268,9 @@ val repositoryModule =
         viewModel { CompleteMissionViewModel(get()) }
         viewModel { GenerateCodeViewModel(get()) }
         viewModel { AdminPanelViewModel(get()) }
-        viewModel { PublicationMetricsViewModel(get(), get(), get(), Clock.system(ZoneId.of("America/Bogota"))) }
+        viewModel {
+            PublicationMetricsViewModel(get(), get(), get(), get(), Clock.system(ZoneId.of("America/Bogota")))
+        }
         viewModel { AdminMenuViewModel(get()) }
         viewModel { MissionLogbookViewModel(get(), get()) }
         viewModel { ModerationReportsViewModel(get()) }

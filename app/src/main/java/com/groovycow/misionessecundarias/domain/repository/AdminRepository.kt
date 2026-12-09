@@ -3,6 +3,7 @@ package com.groovycow.misionessecundarias.domain.repository
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
 import com.groovycow.misionessecundarias.domain.model.MissionCategoryDistribution
+import com.groovycow.misionessecundarias.domain.model.OperationalPeriodCounts
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import java.time.YearMonth
 
@@ -21,4 +22,10 @@ interface AdminRepository {
 
     /** Consulta el conteo global de misiones por categoría, incluidos los borradores. */
     suspend fun getMissionCategoryDistribution(): MissionCategoryDistribution
+
+    /** Consulta en una sola llamada los cuatro conteos de los meses seleccionados. */
+    suspend fun getOperationalMetricsComparison(
+        periodA: YearMonth,
+        periodB: YearMonth,
+    ): OperationalPeriodCounts
 }
