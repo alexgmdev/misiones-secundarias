@@ -4,6 +4,8 @@ import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
+import com.groovycow.misionessecundarias.domain.model.MissionCategoryCount
+import com.groovycow.misionessecundarias.domain.model.MissionCategoryDistribution
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import io.github.jan.supabase.SupabaseClient
@@ -74,13 +76,28 @@ class AdminRepositoryImpl(
         }
 
     override suspend fun getMissionActivity(month: YearMonth): List<MissionActivityDay> =
+        queryModeratorMetrics {
+            val parameters = buildJsonObject { put("p_month_start", month.atDay(1).toString()) }
+            supabase.postgrest.rpc("get_mission_activity_by_day", parameters)
+                .decodeList<MissionActivityDayDto>()
+                .map { MissionActivityDay(LocalDate.parse(it.date), it.created, it.completed) }
+        }
+
+    override suspend fun getMissionCategoryDistribution(): MissionCategoryDistribution =
+        queryModeratorMetrics {
+            val distribution =
+                supabase.postgrest.rpc("get_mission_category_distribution").decodeAs<MissionCategoryDistributionDto>()
+            MissionCategoryDistribution(
+                total = distribution.total,
+                categories = distribution.categories.map { MissionCategoryCount(it.category, it.count) },
+            )
+        }
+
+    private suspend fun <T> queryModeratorMetrics(query: suspend () -> T): T =
         withContext(Dispatchers.IO) {
             currentUserId()
             try {
-                val parameters = buildJsonObject { put("p_month_start", month.atDay(1).toString()) }
-                supabase.postgrest.rpc("get_mission_activity_by_day", parameters)
-                    .decodeList<MissionActivityDayDto>()
-                    .map { MissionActivityDay(LocalDate.parse(it.date), it.created, it.completed) }
+                query()
             } catch (exception: RestException) {
                 val error =
                     when (exception.statusCode) {
@@ -173,4 +190,16 @@ private data class MissionActivityDayDto(
     @SerialName("activity_date") val date: String,
     @SerialName("created_count") val created: Long,
     @SerialName("completed_count") val completed: Long,
+)
+
+@Serializable
+private data class MissionCategoryDistributionDto(
+    @SerialName("total_missions") val total: Long,
+    val categories: List<MissionCategoryCountDto>,
+)
+
+@Serializable
+private data class MissionCategoryCountDto(
+    val category: String?,
+    @SerialName("mission_count") val count: Long,
 )

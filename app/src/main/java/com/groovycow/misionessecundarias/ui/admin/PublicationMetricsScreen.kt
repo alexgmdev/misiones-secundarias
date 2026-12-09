@@ -45,6 +45,7 @@ fun PublicationMetricsScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val activity by viewModel.activity.collectAsState()
+    val categories by viewModel.categoryDistribution.collectAsState()
     DisposableEffect(viewModel) {
         viewModel.loadMetrics()
         onDispose(viewModel::clearMetrics)
@@ -68,7 +69,10 @@ fun PublicationMetricsScreen(
                     is PublicationMetricsUiState.Error -> PublicationMetricsMessage(currentState.error, viewModel::loadMetrics)
                     is PublicationMetricsUiState.Success -> {
                         PublicationMetricCards(currentState.metrics)
-                        LaunchedEffect(viewModel) { viewModel.loadActivity() }
+                        LaunchedEffect(viewModel) {
+                            viewModel.loadActivity()
+                            viewModel.loadCategoryDistribution()
+                        }
                         activity?.let { chartState ->
                             MissionActivityChart(
                                 state = chartState,
@@ -77,6 +81,7 @@ fun PublicationMetricsScreen(
                                 onRetry = viewModel::loadActivity,
                             )
                         }
+                        MissionCategoryChart(categories, onRetry = viewModel::loadCategoryDistribution)
                     }
                 }
             }
@@ -140,7 +145,7 @@ private fun PublicationMetricsLoading() {
 }
 
 @Composable
-private fun PublicationMetricsMessage(
+internal fun PublicationMetricsMessage(
     error: AdminError,
     onRetry: (() -> Unit)? = null,
 ) {

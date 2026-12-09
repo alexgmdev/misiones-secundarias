@@ -3,8 +3,10 @@ package com.groovycow.misionessecundarias.ui.admin
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
+import com.groovycow.misionessecundarias.domain.model.MissionCategoryShare
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionActivityUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionCategoryDistributionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -28,10 +30,11 @@ class PublicationMetricsViewModelTest {
     private val useCase = mockk<GetPublicationMetricsUseCase>()
     private val metrics = PublicationMetrics(23L, 10L, 30L, 7L)
     private val getActivity = mockk<GetMissionActivityUseCase>()
+    private val getCategories = mockk<GetMissionCategoryDistributionUseCase>()
     private val currentMonth = YearMonth.of(2026, 11)
     private val clock = Clock.fixed(Instant.parse("2026-12-01T02:00:00Z"), ZoneId.of("America/Bogota"))
 
-    private fun newViewModel() = PublicationMetricsViewModel(useCase, getActivity, clock)
+    private fun newViewModel() = PublicationMetricsViewModel(useCase, getActivity, getCategories, clock)
 
     @Test
     fun exposesLoadingThenAllFourTotals() {
@@ -206,6 +209,60 @@ class PublicationMetricsViewModelTest {
         assertNull(viewModel.activity.value)
         viewModel.loadActivity()
         assertEquals(MissionActivityUiState.Success(currentMonth, days), viewModel.activity.value)
+    }
+
+    @Test
+    fun categoryLoadExposesLoadingAndIgnoresAnOverlappingRequest() {
+        val pending = CompletableDeferred<Result<List<MissionCategoryShare>>>()
+        val shares = listOf(MissionCategoryShare("Social", 4, 1.0))
+        coEvery { getCategories() } coAnswers { pending.await() }
+        val viewModel = newViewModel()
+
+        viewModel.loadCategoryDistribution()
+        viewModel.loadCategoryDistribution()
+
+        assertEquals(MissionCategoryUiState.Loading, viewModel.categoryDistribution.value)
+        coVerify(exactly = 1) { getCategories() }
+        pending.complete(Result.success(shares))
+        assertEquals(MissionCategoryUiState.Success(shares), viewModel.categoryDistribution.value)
+    }
+
+    @Test
+    fun categoryFailureAndRetryPreserveCardsAndSelectedMonth() {
+        val previousMonth = currentMonth.minusMonths(1)
+        val monthlyDays = daysIn(previousMonth)
+        coEvery { useCase() } returns Result.success(metrics)
+        coEvery { getActivity(previousMonth) } returns Result.success(monthlyDays)
+        coEvery { getCategories() } returns Result.failure(IOException("offline"))
+        val viewModel = newViewModel()
+
+        viewModel.loadMetrics()
+        viewModel.moveActivityMonth(-1)
+        viewModel.loadCategoryDistribution()
+
+        assertEquals(MissionCategoryUiState.Error(AdminError.NoConnection), viewModel.categoryDistribution.value)
+        coEvery { getCategories() } returns Result.success(emptyList())
+        viewModel.loadCategoryDistribution()
+
+        assertEquals(MissionCategoryUiState.Success(emptyList()), viewModel.categoryDistribution.value)
+        assertEquals(PublicationMetricsUiState.Success(metrics), viewModel.uiState.value)
+        assertEquals(MissionActivityUiState.Success(previousMonth, monthlyDays), viewModel.activity.value)
+    }
+
+    @Test
+    fun clearingMetricsCancelsCategoryQueryAndLoadsAgainOnReentry() {
+        val pending = CompletableDeferred<Result<List<MissionCategoryShare>>>()
+        coEvery { getCategories() } coAnswers { pending.await() }
+        val viewModel = newViewModel()
+        viewModel.loadCategoryDistribution()
+
+        viewModel.clearMetrics()
+        pending.complete(Result.success(listOf(MissionCategoryShare("Social", 4, 1.0))))
+
+        assertEquals(MissionCategoryUiState.Loading, viewModel.categoryDistribution.value)
+        coEvery { getCategories() } returns Result.failure(AdminValidationException(AdminError.AccessDenied))
+        viewModel.loadCategoryDistribution()
+        assertEquals(MissionCategoryUiState.Error(AdminError.AccessDenied), viewModel.categoryDistribution.value)
     }
 
     private fun daysIn(month: YearMonth): List<MissionActivityDay> =

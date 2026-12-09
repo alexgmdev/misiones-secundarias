@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.MissionActivityDay
+import com.groovycow.misionessecundarias.domain.model.MissionCategoryShare
 import com.groovycow.misionessecundarias.domain.model.PublicationMetrics
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionActivityUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMissionCategoryDistributionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicationMetricsUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -38,10 +40,20 @@ sealed interface MissionActivityUiState {
     data class Success(override val month: YearMonth, val days: List<MissionActivityDay>) : MissionActivityUiState
 }
 
+/** Estado del gráfico de distribución por categoría. */
+sealed interface MissionCategoryUiState {
+    data object Loading : MissionCategoryUiState
+
+    data class Error(val error: AdminError) : MissionCategoryUiState
+
+    data class Success(val categories: List<MissionCategoryShare>) : MissionCategoryUiState
+}
+
 /** Coordina la consulta de métricas para cada visita a la pantalla. */
 class PublicationMetricsViewModel(
     private val getPublicationMetrics: GetPublicationMetricsUseCase,
     private val getMissionActivity: GetMissionActivityUseCase,
+    private val getMissionCategoryDistribution: GetMissionCategoryDistributionUseCase,
     private val clock: Clock,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<PublicationMetricsUiState>(PublicationMetricsUiState.Loading)
@@ -52,6 +64,10 @@ class PublicationMetricsViewModel(
     val activity: StateFlow<MissionActivityUiState?> = _activity.asStateFlow()
     private var activityJob: Job? = null
 
+    private val _categoryDistribution = MutableStateFlow<MissionCategoryUiState>(MissionCategoryUiState.Loading)
+    val categoryDistribution: StateFlow<MissionCategoryUiState> = _categoryDistribution.asStateFlow()
+    private var categoryJob: Job? = null
+
     /** Cancela la consulta y borra los totales al salir de la pantalla. */
     fun clearMetrics() {
         loadJob?.cancel()
@@ -60,6 +76,9 @@ class PublicationMetricsViewModel(
         activityJob?.cancel()
         activityJob = null
         _activity.value = null
+        categoryJob?.cancel()
+        categoryJob = null
+        _categoryDistribution.value = MissionCategoryUiState.Loading
     }
 
     /** Solicita los totales y evita cargas simultáneas. */
@@ -93,6 +112,22 @@ class PublicationMetricsViewModel(
     fun moveActivityMonth(offset: Long) {
         val current = _activity.value?.month ?: YearMonth.now(clock)
         fetchActivity(current.plusMonths(offset))
+    }
+
+    /** Carga o reintenta la distribución sin alterar los otros indicadores. */
+    fun loadCategoryDistribution() {
+        if (categoryJob?.isActive == true) return
+        _categoryDistribution.value = MissionCategoryUiState.Loading
+        categoryJob =
+            viewModelScope.launch {
+                val result = getMissionCategoryDistribution()
+                ensureActive()
+                _categoryDistribution.value =
+                    result.fold(
+                        onSuccess = { MissionCategoryUiState.Success(it) },
+                        onFailure = { MissionCategoryUiState.Error(it.toAdminError()) },
+                    )
+            }
     }
 
     private fun fetchActivity(month: YearMonth) {
