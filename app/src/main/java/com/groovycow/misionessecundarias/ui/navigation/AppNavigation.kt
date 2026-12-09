@@ -25,6 +25,7 @@ import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.ui.admin.AdminMenuViewModel
 import com.groovycow.misionessecundarias.ui.admin.AdminPanelScreen
+import com.groovycow.misionessecundarias.ui.admin.PublicationMetricsScreen
 import com.groovycow.misionessecundarias.ui.applications.MyApplicationsScreen
 import com.groovycow.misionessecundarias.ui.auth.AccountAppealScreen
 import com.groovycow.misionessecundarias.ui.auth.SessionViewModel
@@ -130,6 +131,9 @@ sealed interface AppDestination {
     /** Panel Administrativo exclusivo para moderadores y administradores. */
     data object AdminPanel : AppDestination
 
+    /** Métricas agregadas de publicaciones y reportes. */
+    data object PublicationMetrics : AppDestination
+
     /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
     data object ModerationReports : AppDestination
 
@@ -228,6 +232,9 @@ fun AppNavigation() {
         enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
     ) {
         destination = AppDestination.ModerationReports
+    }
+    BackHandler(enabled = currentDestination == AppDestination.PublicationMetrics) {
+        destination = AppDestination.AdminPanel
     }
     BackHandler(enabled = currentDestination == AppDestination.MissionForum) {
         destination = AppDestination.MissionDetail
@@ -505,7 +512,12 @@ private fun AppNavigationDestinationHost(
                 onBack = { destination = AppDestination.MainMenu },
                 onOpenReports = { destination = AppDestination.ModerationReports },
                 onSignedOut = { signOutToLogin() },
+                onOpenPublicationMetrics = { destination = AppDestination.PublicationMetrics },
             )
+        }
+
+        AppDestination.PublicationMetrics -> {
+            PublicationMetricsScreen(onBack = { destination = AppDestination.AdminPanel })
         }
 
         AppDestination.ModerationReports -> {

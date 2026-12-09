@@ -56,20 +56,20 @@ class AdminPanelViewModel(
             )
         }
     }
+}
 
-    private fun Throwable.toAdminError(): AdminError =
-        when {
-            this is AdminValidationException -> error
-            hasIOExceptionCause() -> AdminError.NoConnection
-            else -> AdminError.ServerError
-        }
-
-    private fun Throwable.hasIOExceptionCause(): Boolean {
-        var current: Throwable? = this
-        while (current != null) {
-            if (current is IOException) return true
-            current = current.cause
-        }
-        return false
+internal fun Throwable.toAdminError(): AdminError =
+    when {
+        this is AdminValidationException -> error
+        hasIOExceptionCause() -> AdminError.NoConnection
+        else -> AdminError.ServerError
     }
+
+private fun Throwable.hasIOExceptionCause(): Boolean {
+    var current: Throwable? = this
+    while (current != null) {
+        if (current is IOException) return true
+        current = current.cause
+    }
+    return false
 }
