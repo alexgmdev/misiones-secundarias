@@ -511,6 +511,13 @@ private fun AppNavigationDestinationHost(
             AdminPanelScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onOpenReports = { destination = AppDestination.ModerationReports },
+                onNavigateToReport = { report ->
+                    destination =
+                        when {
+                            report.targetType.equals("Usuario", ignoreCase = true) -> AppDestination.ReportedUserDetail(report)
+                            else -> AppDestination.ReportedMissionDetail(report)
+                        }
+                },
                 onSignedOut = { signOutToLogin() },
                 onOpenPublicationMetrics = { destination = AppDestination.PublicationMetrics },
             )

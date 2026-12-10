@@ -2,10 +2,11 @@ package com.groovycow.misionessecundarias.ui.admin
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,10 +36,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +62,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
+import com.groovycow.misionessecundarias.domain.model.AdminTimePeriod
+import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_MESSAGE
 import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_TITLE
 import com.groovycow.misionessecundarias.ui.components.SignOutConfirmDialog
@@ -67,13 +73,14 @@ import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Pantalla principal del Panel Administrativo de Moderador (HU - Monitoreo y Métricas Administrativas).
+ * Pantalla principal del Panel Administrativo de Moderador (HU-088 a HU-093).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminPanelScreen(
     onBack: () -> Unit,
     onOpenReports: () -> Unit = {},
+    onNavigateToReport: (ModerationReport) -> Unit = {},
     onSignedOut: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AdminPanelViewModel = koinViewModel(),
@@ -181,7 +188,12 @@ fun AdminPanelScreen(
                     is AdminPanelUiState.Success -> {
                         MetricsDashboard(
                             metrics = state.metrics,
+                            selectedPeriod = state.selectedPeriod,
+                            selectedCategory = state.selectedCategory,
+                            onUpdatePeriod = viewModel::updatePeriod,
+                            onUpdateCategory = viewModel::updateCategory,
                             onOpenReports = onOpenReports,
+                            onNavigateToReport = onNavigateToReport,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -191,11 +203,16 @@ fun AdminPanelScreen(
     }
 }
 
-/** Dashboard ejecutivo con indicadores y gráficos operativos. */
+/** Dashboard ejecutivo con indicadores, filtros y gráficos operativos. */
 @Composable
 private fun MetricsDashboard(
     metrics: AdminMetrics,
+    selectedPeriod: AdminTimePeriod,
+    selectedCategory: String?,
+    onUpdatePeriod: (AdminTimePeriod) -> Unit,
+    onUpdateCategory: (String?) -> Unit,
     onOpenReports: () -> Unit,
+    onNavigateToReport: (ModerationReport) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -207,42 +224,17 @@ private fun MetricsDashboard(
     ) {
         ExecutiveHeader()
 
-        // Botón de acceso directo a la Cola de Moderación / Reportes
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenReports),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = AdminCream),
-            border = BorderStroke(2.dp, AdminCoral),
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = AdminCoral,
-                    modifier = Modifier.size(28.dp),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Cola de Moderación",
-                        color = AdminForest,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = "Gestionar denuncias y reportes pendientes",
-                        color = AdminBrown,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        }
+        // HU-091 & HU-092: Filtros de Período de Tiempo y Categoría Temática
+        FiltersSection(
+            selectedPeriod = selectedPeriod,
+            selectedCategory = selectedCategory,
+            onUpdatePeriod = onUpdatePeriod,
+            onUpdateCategory = onUpdateCategory,
+        )
 
+        // HU-088: Las 6 tarjetas obligatorias con colores consistentes
         Text(
-            text = "Indicadores clave",
+            text = "Resumen Operativo (6 Tarjetas)",
             style = MaterialTheme.typography.titleMedium,
             color = AdminForest,
             fontWeight = FontWeight.Bold,
@@ -253,17 +245,17 @@ private fun MetricsDashboard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MetricCard(
-                title = "Misiones totales",
-                value = metrics.totalMissions,
-                icon = Icons.Default.Star,
-                accentColor = AdminForest,
+                title = "Usuarios registrados",
+                value = metrics.totalUsers,
+                icon = Icons.Default.Person,
+                accentColor = AdminBrown,
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
-                title = "Misiones activas",
-                value = metrics.activeMissions,
-                icon = Icons.Default.PlayArrow,
-                accentColor = AdminTeal,
+                title = "Misiones publicadas",
+                value = metrics.publishedMissions,
+                icon = Icons.Default.Star,
+                accentColor = AdminForest,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -273,24 +265,309 @@ private fun MetricsDashboard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MetricCard(
-                title = "Completadas",
+                title = "Misiones activas",
+                value = metrics.activeMissions,
+                icon = Icons.Default.PlayArrow,
+                accentColor = AdminTeal,
+                modifier = Modifier.weight(1f),
+            )
+            MetricCard(
+                title = "Misiones completadas",
                 value = metrics.completedMissions,
                 icon = Icons.Default.CheckCircle,
                 accentColor = AdminLeaf,
                 modifier = Modifier.weight(1f),
             )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             MetricCard(
-                title = "Usuarios registrados",
-                value = metrics.totalUsers,
-                icon = Icons.Default.Person,
+                title = "Reportes pendientes",
+                value = metrics.pendingReports,
+                icon = Icons.Default.Warning,
                 accentColor = AdminOrange,
+                modifier = Modifier.weight(1f),
+            )
+            MetricCard(
+                title = "Misiones suspendidas",
+                value = metrics.suspendedMissions,
+                icon = Icons.Default.Lock,
+                accentColor = AdminCoral,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        MissionActivityChart(metrics)
-        CommunityActivityChart(metrics)
+        // HU-089: Gráfico de distribución de misiones por estado (Excluye 'Borrador')
+        MissionStatusDistributionChart(metrics)
+
+        // HU-090 & HU-093: Vista previa 'Reportes que requieren atención' y redirección 'Revisar'
+        PriorityReportsPreviewSection(
+            reports = metrics.priorityReports,
+            onOpenReports = onOpenReports,
+            onNavigateToReport = onNavigateToReport,
+        )
+
         Spacer(modifier = Modifier.height(4.dp))
+    }
+}
+
+/** Sección de filtros por Período de Tiempo (HU-091) y Categoría Temática (HU-092). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FiltersSection(
+    selectedPeriod: AdminTimePeriod,
+    selectedCategory: String?,
+    onUpdatePeriod: (AdminTimePeriod) -> Unit,
+    onUpdateCategory: (String?) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = AdminCream),
+        border = BorderStroke(1.dp, AdminBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Filtros del Panel",
+                color = AdminForest,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
+            )
+
+            // Filtro por Período de Tiempo (HU-091)
+            Text(
+                text = "Período de tiempo:",
+                color = AdminBrown,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AdminTimePeriod.entries.forEach { period ->
+                    FilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { onUpdatePeriod(period) },
+                        label = { Text(period.label) },
+                        colors =
+                            FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AdminForest,
+                                selectedLabelColor = Color.White,
+                            ),
+                    )
+                }
+            }
+
+            // Filtro por Categoría Temática (HU-092)
+            Text(
+                text = "Categoría temática (Afecta solo misiones):",
+                color = AdminBrown,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            val categories = listOf("Todas", "Ecológica", "Social", "Educación", "Tecnología", "Mascotas")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                categories.forEach { cat ->
+                    val isAll = cat == "Todas"
+                    val isSelected = (isAll && selectedCategory == null) || selectedCategory == cat
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onUpdateCategory(if (isAll) null else cat) },
+                        label = { Text(cat) },
+                        colors =
+                            FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AdminTeal,
+                                selectedLabelColor = Color.White,
+                            ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** HU-089: Gráfico de distribución de misiones por estado (Excluye 'Borrador'). */
+@Composable
+private fun MissionStatusDistributionChart(metrics: AdminMetrics) {
+    val totalMissions = metrics.statusDistribution.sumOf { it.count }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, AdminBorder),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ChartHeading(
+                title = "Distribución por Estado de Misión",
+                subtitle = "Flujo global de actividades (Excluye misiones en borrador)",
+            )
+
+            metrics.statusDistribution.forEach { item ->
+                val ratio =
+                    if (totalMissions > 0) {
+                        (item.count.toFloat() / totalMissions.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                val color =
+                    when (item.status) {
+                        "Publicada" -> AdminForest
+                        "Asignada" -> AdminTeal
+                        "En progreso" -> AdminTeal
+                        "Completada" -> AdminLeaf
+                        "Cancelada" -> AdminBrown
+                        "Reportada" -> AdminOrange
+                        "Suspendida" -> AdminCoral
+                        else -> AdminMuted
+                    }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(item.status, style = MaterialTheme.typography.bodySmall, color = AdminBrown)
+                        Text(
+                            text = "${item.count}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = AdminForest,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { ratio },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = color,
+                        trackColor = AdminTrack,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** HU-090 & HU-093: Vista previa de reportes prioritarios con acción 'Revisar'. */
+@Composable
+private fun PriorityReportsPreviewSection(
+    reports: List<ModerationReport>,
+    onOpenReports: () -> Unit,
+    onNavigateToReport: (ModerationReport) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, AdminBorder),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "Reportes que requieren atención",
+                        color = AdminForest,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Casos urgentes priorizados",
+                        color = AdminMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                TextButton(onClick = onOpenReports) {
+                    Text("Ver todos", color = AdminForest, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (reports.isEmpty()) {
+                Text(
+                    text = "No hay reportes prioritarios pendientes en este momento.",
+                    color = AdminBrown,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                reports.forEach { report ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = AdminCream),
+                        border = BorderStroke(1.dp, AdminBorder),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        color = if (report.priority == "Alta") AdminCoral else AdminOrange,
+                                        shape = RoundedCornerShape(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "Prioridad ${report.priority}",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = report.targetType,
+                                        color = AdminBrown,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = report.reason,
+                                    color = AdminForest,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                report.createdAt?.let { date ->
+                                    Text(
+                                        text = date.take(16).replace('T', ' '),
+                                        color = AdminMuted,
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            // HU-093: Acción 'Revisar' que redirige directamente al reporte
+                            OutlinedButton(
+                                onClick = { onNavigateToReport(report) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = AdminForest),
+                            ) {
+                                Text("Revisar", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -352,7 +629,7 @@ private fun MetricCard(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier.heightIn(min = 148.dp),
+        modifier = modifier.heightIn(min = 120.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, AdminBorder),
@@ -380,93 +657,15 @@ private fun MetricCard(
             Text(
                 text = value.toString(),
                 color = AdminForest,
-                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp),
+                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
                 fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = title,
                 color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
                 fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MissionActivityChart(metrics: AdminMetrics) {
-    val remainingMissions = (metrics.totalMissions - metrics.activeMissions - metrics.completedMissions).coerceAtLeast(0)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ChartHeading(
-                title = "Actividad de misiones",
-                subtitle = "Distribución del portafolio operativo",
-            )
-            DistributionBar(
-                label = "Activas",
-                value = metrics.activeMissions,
-                total = metrics.totalMissions,
-                color = AdminTeal,
-            )
-            DistributionBar(
-                label = "Completadas",
-                value = metrics.completedMissions,
-                total = metrics.totalMissions,
-                color = AdminLeaf,
-            )
-            DistributionBar(
-                label = "Otras",
-                value = remainingMissions,
-                total = metrics.totalMissions,
-                color = AdminOrange,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CommunityActivityChart(metrics: AdminMetrics) {
-    val participationRatio =
-        if (metrics.totalUsers > 0) {
-            (metrics.activeSolvers.toFloat() / metrics.totalUsers.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ChartHeading(
-                title = "Participación de la comunidad",
-                subtitle = "Usuarios con postulaciones aceptadas",
-            )
-            LinearProgressIndicator(
-                progress = { participationRatio },
-                modifier = Modifier.fillMaxWidth().height(9.dp),
-                color = AdminForest,
-                trackColor = AdminLightLeaf,
-            )
-            Text(
-                text = "${metrics.activeSolvers} de ${metrics.totalUsers} usuarios",
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
             )
         }
     }
@@ -487,43 +686,7 @@ private fun ChartHeading(
         Text(
             text = subtitle,
             color = AdminMuted,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
-        )
-    }
-}
-
-@Composable
-private fun DistributionBar(
-    label: String,
-    value: Int,
-    total: Int,
-    color: Color,
-) {
-    val ratio = if (total > 0) (value.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
-            )
-            Text(
-                text = value.toString(),
-                color = AdminForest,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { ratio },
-            modifier = Modifier.fillMaxWidth().height(7.dp),
-            color = color,
-            trackColor = AdminTrack,
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }

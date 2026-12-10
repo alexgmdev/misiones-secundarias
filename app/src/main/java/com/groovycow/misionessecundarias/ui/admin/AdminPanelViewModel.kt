@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
+import com.groovycow.misionessecundarias.domain.model.AdminTimePeriod
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
 import com.groovycow.misionessecundarias.domain.usecase.GetAdminMetricsUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,11 @@ sealed interface AdminPanelUiState {
     data object Loading : AdminPanelUiState
 
     /** El usuario es un moderador/admin autorizado y se muestran sus métricas. */
-    data class Success(val metrics: AdminMetrics) : AdminPanelUiState
+    data class Success(
+        val metrics: AdminMetrics,
+        val selectedPeriod: AdminTimePeriod = AdminTimePeriod.ALL,
+        val selectedCategory: String? = null,
+    ) : AdminPanelUiState
 
     /** Acceso denegado porque el usuario no posee rol de moderador ni administrador. */
     data object AccessDenied : AdminPanelUiState
@@ -34,16 +39,29 @@ class AdminPanelViewModel(
     private val _uiState = MutableStateFlow<AdminPanelUiState>(AdminPanelUiState.Loading)
     val uiState: StateFlow<AdminPanelUiState> = _uiState.asStateFlow()
 
+    private val _selectedPeriod = MutableStateFlow(AdminTimePeriod.ALL)
+    val selectedPeriod: StateFlow<AdminTimePeriod> = _selectedPeriod.asStateFlow()
+
+    private val _selectedCategory = MutableStateFlow<String?>(null)
+    val selectedCategory: StateFlow<String?> = _selectedCategory.asStateFlow()
+
     init {
         loadMetrics()
     }
 
-    /** Consulta las métricas y valida el rol de acceso. */
+    /** Consulta las métricas aplicando el período y categoría seleccionados. */
     fun loadMetrics() {
         _uiState.value = AdminPanelUiState.Loading
         viewModelScope.launch {
-            getAdminMetricsUseCase().fold(
-                onSuccess = { metrics -> _uiState.value = AdminPanelUiState.Success(metrics) },
+            getAdminMetricsUseCase(_selectedPeriod.value, _selectedCategory.value).fold(
+                onSuccess = { metrics ->
+                    _uiState.value =
+                        AdminPanelUiState.Success(
+                            metrics = metrics,
+                            selectedPeriod = _selectedPeriod.value,
+                            selectedCategory = _selectedCategory.value,
+                        )
+                },
                 onFailure = { exception ->
                     val adminError = exception.toAdminError()
                     _uiState.value =
@@ -55,6 +73,21 @@ class AdminPanelViewModel(
                 },
             )
         }
+    }
+
+    /** Actualiza el filtro por período de tiempo (HU-091) y recalcula el panel. */
+    fun updatePeriod(period: AdminTimePeriod) {
+        if (_selectedPeriod.value == period) return
+        _selectedPeriod.value = period
+        loadMetrics()
+    }
+
+    /** Actualiza el filtro por categoría temática (HU-092) y recalcula las métricas de misiones. */
+    fun updateCategory(category: String?) {
+        val normalized = category?.trim()?.takeIf(String::isNotEmpty)
+        if (_selectedCategory.value == normalized) return
+        _selectedCategory.value = normalized
+        loadMetrics()
     }
 }
 
