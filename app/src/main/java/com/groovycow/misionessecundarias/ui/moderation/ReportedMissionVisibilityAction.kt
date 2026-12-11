@@ -1,24 +1,16 @@
 package com.groovycow.misionessecundarias.ui.moderation
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ReportStatus
+import com.groovycow.misionessecundarias.ui.components.PixelAccentPanel
+import com.groovycow.misionessecundarias.ui.components.PixelActionButton
+import com.groovycow.misionessecundarias.ui.components.PixelMetaStyle
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -36,41 +28,30 @@ fun ReportedMissionVisibilityAction(
     val canHide = report.reportStatus == ReportStatus.PENDIENTE || report.reportStatus == ReportStatus.EN_REVISION
     if (!state.isHidden && !canHide) return
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    PixelAccentPanel(PixelColors.Gold) {
         Text(
             if (state.isHidden) {
                 "La misión está oculta del público hasta que el equipo restaure su visibilidad."
             } else {
-                "Retira temporalmente esta misión de las listas y búsquedas públicas."
+                "Retírala temporalmente de listas y búsquedas."
             },
-            style = MaterialTheme.typography.bodySmall,
-            color = VisibilityForest,
+            style = PixelMetaStyle,
+            color = PixelColors.MutedText,
         )
-        Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { viewModel.setHidden(!state.isHidden) },
-            enabled = !state.isUpdating,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = if (state.isHidden) VisibilityForest else VisibilityCoral),
-        ) {
-            if (state.isUpdating) {
-                CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp, color = Color.White)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
+        PixelActionButton(
+            text =
                 when {
-                    state.isUpdating -> "Actualizando…"
-                    state.isHidden -> "Restaurar visibilidad"
-                    else -> "Ocultar Temporalmente"
+                    state.isUpdating -> "ACTUALIZANDO..."
+                    state.isHidden -> "RESTAURAR VISIBILIDAD"
+                    else -> "OCULTAR TEMPORALMENTE"
                 },
-            )
-        }
+            onClick = { viewModel.setHidden(!state.isHidden) },
+            color = if (state.isHidden) PixelColors.Grass else PixelColors.Gold,
+            textColor = if (state.isHidden) PixelColors.OnGrass else PixelColors.OnGold,
+            enabled = !state.isUpdating,
+        )
         state.message?.let {
-            Spacer(Modifier.height(6.dp))
-            Text(it, style = MaterialTheme.typography.bodySmall, color = if (state.hasError) VisibilityCoral else VisibilityForest)
+            Text(it, style = PixelMetaStyle, color = if (state.hasError) PixelColors.Redstone else PixelColors.Grass)
         }
     }
 }
-
-private val VisibilityForest = Color(0xFF214E34)
-private val VisibilityCoral = Color(0xFFE85D3F)

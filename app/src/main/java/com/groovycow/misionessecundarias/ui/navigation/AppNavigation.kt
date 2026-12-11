@@ -42,6 +42,7 @@ import com.groovycow.misionessecundarias.ui.missions.PostulantesScreen
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
+import com.groovycow.misionessecundarias.ui.moderation.AccountAppealsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailScreen
@@ -136,6 +137,8 @@ sealed interface AppDestination {
 
     /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
     data object ModerationReports : AppDestination
+
+    data object AccountAppeals : AppDestination
 
     /** Contexto de una misión denunciada para auditoría. */
     data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
@@ -232,6 +235,9 @@ fun AppNavigation() {
         enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
     ) {
         destination = AppDestination.ModerationReports
+    }
+    BackHandler(enabled = currentDestination == AppDestination.AccountAppeals) {
+        destination = AppDestination.AdminPanel
     }
     BackHandler(enabled = currentDestination == AppDestination.PublicationMetrics) {
         destination = AppDestination.AdminPanel
@@ -352,7 +358,7 @@ private fun AppNavigationDestinationHost(
             }
         }
 
-        AppDestination.AccountAppeal -> AccountAppealScreen()
+        AppDestination.AccountAppeal -> AccountAppealScreen(onSignedOut = { signOutToLogin() })
 
         AppDestination.InitialProfile -> {
             InitialProfileScreen(
@@ -520,7 +526,12 @@ private fun AppNavigationDestinationHost(
                 },
                 onSignedOut = { signOutToLogin() },
                 onOpenPublicationMetrics = { destination = AppDestination.PublicationMetrics },
+                onOpenAppeals = { destination = AppDestination.AccountAppeals },
             )
+        }
+
+        AppDestination.AccountAppeals -> {
+            AccountAppealsScreen(onBack = { destination = AppDestination.AdminPanel })
         }
 
         AppDestination.PublicationMetrics -> {
