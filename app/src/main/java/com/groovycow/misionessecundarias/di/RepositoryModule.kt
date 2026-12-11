@@ -2,6 +2,7 @@ package com.groovycow.misionessecundarias.di
 
 import com.groovycow.misionessecundarias.data.repository.AccountAccessRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.AdminRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.AppealRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ApplicationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ArrivalConfirmationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ChecklistRepositoryImpl
@@ -20,6 +21,7 @@ import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.domain.model.ReportTarget
 import com.groovycow.misionessecundarias.domain.repository.AccountAccessRepository
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
+import com.groovycow.misionessecundarias.domain.repository.AppealRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
 import com.groovycow.misionessecundarias.domain.repository.ArrivalConfirmationRepository
 import com.groovycow.misionessecundarias.domain.repository.ChecklistRepository
@@ -52,6 +54,7 @@ import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCa
 import com.groovycow.misionessecundarias.domain.usecase.DeleteMissionDraftUseCase
 import com.groovycow.misionessecundarias.domain.usecase.DismissModerationReportUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GenerateVerificationCodeUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetAccountAppealsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetAccountStatusUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetAdminMetricsUseCase
@@ -68,6 +71,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionStrikeCandidat
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetModerationReportsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyAccountStatusUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyApplicationsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyDraftsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
@@ -90,6 +94,7 @@ import com.groovycow.misionessecundarias.domain.usecase.ProposeMissionDateChange
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionByIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.PublishMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.RatePublisherUseCase
+import com.groovycow.misionessecundarias.domain.usecase.ResolveAppealUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SaveMissionLogbookUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetChecklistItemDoneUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetMissionPauseUseCase
@@ -133,6 +138,7 @@ import com.groovycow.misionessecundarias.ui.missions.live.StartMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.PublisherReputationViewModel
 import com.groovycow.misionessecundarias.ui.missions.rating.RatePublisherViewModel
+import com.groovycow.misionessecundarias.ui.moderation.AccountAppealsViewModel
 import com.groovycow.misionessecundarias.ui.moderation.DismissReportViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsViewModel
 import com.groovycow.misionessecundarias.ui.moderation.ModeratorDeactivateAccountViewModel
@@ -167,6 +173,7 @@ val repositoryModule =
         single<RatingRepository> { RatingRepositoryImpl(get()) }
         single<ModerationRepository> { ModerationRepositoryImpl(get()) }
         single<AccountAccessRepository> { AccountAccessRepositoryImpl(get()) }
+        single<AppealRepository> { AppealRepositoryImpl(get()) }
         single<UserNotificationRepository> { UserNotificationRepositoryImpl(get()) }
 
         // Casos de Uso
@@ -219,6 +226,9 @@ val repositoryModule =
         factory { GetAccountStatusUseCase(get()) }
         factory { ModeratorDeactivateUserUseCase(get()) }
         factory { SubmitAccountAppealUseCase(get()) }
+        factory { GetMyAppealUseCase(get()) }
+        factory { GetAccountAppealsUseCase(get()) }
+        factory { ResolveAppealUseCase(get()) }
         factory { MarkReportInReviewUseCase(get()) }
         factory { DismissModerationReportUseCase(get()) }
         factory { SetReportedMissionVisibilityUseCase(get()) }
@@ -292,7 +302,8 @@ val repositoryModule =
         viewModel { parameters ->
             ModeratorDeactivateAccountViewModel(parameters.get<ModerationReport>().id, get())
         }
-        viewModel { AccountAppealViewModel(get()) }
+        viewModel { AccountAppealViewModel(get(), get()) }
+        viewModel { AccountAppealsViewModel(get(), get()) }
         viewModel { parameters ->
             ReportStatusActionViewModel(parameters.get<ModerationReport>(), get())
         }
