@@ -55,6 +55,7 @@ import com.groovycow.misionessecundarias.ui.profile.publicprofile.PublicProfileS
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
 import com.groovycow.misionessecundarias.ui.reports.MyReportsScreen
 import com.groovycow.misionessecundarias.ui.settings.ChangePasswordScreen
+import com.groovycow.misionessecundarias.ui.settings.CommunityRulesScreen
 import com.groovycow.misionessecundarias.ui.settings.SettingsScreen
 import org.koin.androidx.compose.koinViewModel
 
@@ -125,6 +126,9 @@ sealed interface AppDestination {
 
     /** Cambio de contraseña con la sesión activa, abierto desde Ajustes → Seguridad (HU-010). */
     data object ChangePassword : AppDestination
+
+    /** Normas comunitarias estáticas, abiertas desde Ajustes (HU-121). */
+    data object CommunityRules : AppDestination
 
     /** Seguimiento de los reportes enviados por el usuario (HU-103). */
     data object MyReports : AppDestination
@@ -490,6 +494,7 @@ private fun AppNavigationDestinationHost(
             SettingsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onChangePassword = { destination = AppDestination.ChangePassword },
+                onOpenCommunityRules = { destination = AppDestination.CommunityRules },
                 onOpenMyReports = { destination = AppDestination.MyReports },
                 onOpenGuide = { destination = ProfileFlowDestination.Onboarding(fromSettings = true) },
                 onSignedOut = {
@@ -511,6 +516,10 @@ private fun AppNavigationDestinationHost(
 
         AppDestination.ChangePassword -> {
             ChangePasswordScreen(onBack = { destination = AppDestination.Settings })
+        }
+
+        AppDestination.CommunityRules -> {
+            CommunityRulesScreen(onBack = { destination = AppDestination.Settings })
         }
 
         AppDestination.AdminPanel -> {
