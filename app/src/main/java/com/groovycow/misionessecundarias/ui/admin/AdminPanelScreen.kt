@@ -1,9 +1,11 @@
 package com.groovycow.misionessecundarias.ui.admin
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,12 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,24 +28,13 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -57,10 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.groovycow.misionessecundarias.R
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
 import com.groovycow.misionessecundarias.domain.model.AdminTimePeriod
 import com.groovycow.misionessecundarias.domain.model.ModerationReport
@@ -68,12 +61,10 @@ import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_MESSAG
 import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_TITLE
 import com.groovycow.misionessecundarias.ui.components.SignOutConfirmDialog
 import com.groovycow.misionessecundarias.ui.moderation.ModeratorSignOutViewModel
-import com.groovycow.misionessecundarias.ui.theme.PixelColors
-import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Pantalla principal del Panel Administrativo de Moderador (HU-088 a HU-093).
+ * Pantalla principal del Panel Administrativo de Moderador en estilo Pixel Art Retro (HU-088 a HU-093).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,13 +102,14 @@ fun AdminPanelScreen(
     }
 
     Scaffold(
-        containerColor = AdminSand,
+        containerColor = PixelBg,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Panel Administrativo",
-                        color = AdminForest,
+                        text = "PANEL ADMINISTRATIVO",
+                        color = Color.White,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
                     )
                 },
@@ -126,84 +118,99 @@ fun AdminPanelScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver",
-                            tint = AdminForest,
+                            tint = Color.White,
                         )
                     }
                 },
                 actions = {
                     TextButton(onClick = signOutViewModel::requestSignOut) {
-                        Text("Salir", color = AdminForest, fontWeight = FontWeight.Bold)
+                        Text("SALIR", color = PixelCoral, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     IconButton(onClick = viewModel::loadMetrics) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Recargar métricas",
-                            tint = AdminForest,
+                            tint = PixelGold,
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AdminSand),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = PixelBg),
             )
         },
     ) { paddingValues ->
-        Column(
+        Box(
             modifier =
                 modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
+                    .padding(paddingValues),
         ) {
-            if (uiState != AdminPanelUiState.AccessDenied && onOpenPublicationMetrics != null) {
-                PixelTextButton(
-                    text = "Métricas agregadas",
-                    onClick = onOpenPublicationMetrics,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = PixelColors.Diamond,
-                    textColor = PixelColors.OnDiamond,
-                )
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                when (val state = uiState) {
-                    is AdminPanelUiState.Loading -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.Center),
-                            color = AdminForest,
-                        )
-                    }
-
-                    is AdminPanelUiState.AccessDenied -> {
-                        AccessDeniedView(
-                            onBack = onBack,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-
-                    is AdminPanelUiState.Error -> {
-                        ErrorView(
-                            onRetry = viewModel::loadMetrics,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-
-                    is AdminPanelUiState.Success -> {
-                        MetricsDashboard(
-                            metrics = state.metrics,
-                            selectedPeriod = state.selectedPeriod,
-                            selectedCategory = state.selectedCategory,
-                            onUpdatePeriod = viewModel::updatePeriod,
-                            onUpdateCategory = viewModel::updateCategory,
-                            onOpenReports = onOpenReports,
-                            onNavigateToReport = onNavigateToReport,
-                            modifier = Modifier.fillMaxSize(),
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+            ) {
+                if (uiState != AdminPanelUiState.AccessDenied && onOpenPublicationMetrics != null) {
+                    PixelArtButton(
+                        onClick = onOpenPublicationMetrics,
+                        backgroundColor = PixelBlue,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Text(
+                            text = "MÉTRICAS AGREGADAS",
+                            color = PixelBorder,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (val state = uiState) {
+                        is AdminPanelUiState.Loading -> {
+                            CircularProgressIndicator(
+                                modifier = Modifier.align(Alignment.Center),
+                                color = PixelGold,
+                            )
+                        }
+
+                        is AdminPanelUiState.AccessDenied -> {
+                            AccessDeniedView(
+                                onBack = onBack,
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
+
+                        is AdminPanelUiState.Error -> {
+                            ErrorView(
+                                onRetry = viewModel::loadMetrics,
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
+
+                        is AdminPanelUiState.Success -> {
+                            MetricsDashboard(
+                                metrics = state.metrics,
+                                selectedPeriod = state.selectedPeriod,
+                                selectedCategory = state.selectedCategory,
+                                onUpdatePeriod = viewModel::updatePeriod,
+                                onUpdateCategory = viewModel::updateCategory,
+                                onOpenReports = onOpenReports,
+                                onNavigateToReport = onNavigateToReport,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
             }
+
+            PixelGroundFooter(modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
-/** Dashboard ejecutivo con indicadores, filtros y gráficos operativos. */
+/** Dashboard ejecutivo con indicadores, filtros y gráficos operativos estilo Pixel Art. */
 @Composable
 private fun MetricsDashboard(
     metrics: AdminMetrics,
@@ -219,7 +226,8 @@ private fun MetricsDashboard(
         modifier =
             modifier
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = 16.dp),
+                .padding(vertical = 14.dp)
+                .padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ExecutiveHeader()
@@ -234,10 +242,10 @@ private fun MetricsDashboard(
 
         // HU-088: Las 6 tarjetas obligatorias con colores consistentes
         Text(
-            text = "Resumen Operativo (6 Tarjetas)",
-            style = MaterialTheme.typography.titleMedium,
-            color = AdminForest,
-            fontWeight = FontWeight.Bold,
+            text = "RESUMEN OPERATIVO (6 TARJETAS)",
+            color = PixelGold,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
         )
 
         Row(
@@ -248,14 +256,15 @@ private fun MetricsDashboard(
                 title = "Usuarios registrados",
                 value = metrics.totalUsers,
                 icon = Icons.Default.Person,
-                accentColor = AdminBrown,
+                accentColor = Color(0xFFA0AABF),
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
                 title = "Misiones publicadas",
                 value = metrics.publishedMissions,
-                icon = Icons.Default.Star,
-                accentColor = AdminForest,
+                icon = null,
+                painterResId = R.drawable.ic_compass,
+                accentColor = PixelGold,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -268,14 +277,14 @@ private fun MetricsDashboard(
                 title = "Misiones activas",
                 value = metrics.activeMissions,
                 icon = Icons.Default.PlayArrow,
-                accentColor = AdminTeal,
+                accentColor = PixelBlue,
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
                 title = "Misiones completadas",
                 value = metrics.completedMissions,
                 icon = Icons.Default.CheckCircle,
-                accentColor = AdminLeaf,
+                accentColor = PixelGreen,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -287,15 +296,16 @@ private fun MetricsDashboard(
             MetricCard(
                 title = "Reportes pendientes",
                 value = metrics.pendingReports,
-                icon = Icons.Default.Warning,
-                accentColor = AdminOrange,
+                icon = null,
+                painterResId = R.drawable.ic_settings,
+                accentColor = PixelOrange,
                 modifier = Modifier.weight(1f),
             )
             MetricCard(
                 title = "Misiones suspendidas",
                 value = metrics.suspendedMissions,
                 icon = Icons.Default.Lock,
-                accentColor = AdminCoral,
+                accentColor = PixelCoral,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -323,71 +333,76 @@ private fun FiltersSection(
     onUpdatePeriod: (AdminTimePeriod) -> Unit,
     onUpdateCategory: (String?) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AdminCream),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "Filtros del Panel",
-                color = AdminForest,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleSmall,
+                text = "FILTROS DEL PANEL",
+                color = PixelGold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
             )
 
             // Filtro por Período de Tiempo (HU-091)
             Text(
                 text = "Período de tiempo:",
-                color = AdminBrown,
-                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFFA0AABF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 AdminTimePeriod.entries.forEach { period ->
-                    FilterChip(
-                        selected = selectedPeriod == period,
-                        onClick = { onUpdatePeriod(period) },
-                        label = { Text(period.label) },
-                        colors =
-                            FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AdminForest,
-                                selectedLabelColor = Color.White,
-                            ),
-                    )
+                    val isSelected = selectedPeriod == period
+                    Box(
+                        modifier =
+                            Modifier
+                                .clickable { onUpdatePeriod(period) }
+                                .background(if (isSelected) PixelGreen else PixelBg)
+                                .border(2.dp, PixelBorder)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = period.label,
+                            color = if (isSelected) PixelBorder else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
 
             // Filtro por Categoría Temática (HU-092)
             Text(
                 text = "Categoría temática (Afecta solo misiones):",
-                color = AdminBrown,
-                style = MaterialTheme.typography.labelMedium,
+                color = Color(0xFFA0AABF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
             )
             val categories = listOf("Todas", "Ecológica", "Social", "Educación", "Tecnología", "Mascotas")
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 categories.forEach { cat ->
                     val isAll = cat == "Todas"
                     val isSelected = (isAll && selectedCategory == null) || selectedCategory == cat
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onUpdateCategory(if (isAll) null else cat) },
-                        label = { Text(cat) },
-                        colors =
-                            FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AdminTeal,
-                                selectedLabelColor = Color.White,
-                            ),
-                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .clickable { onUpdateCategory(if (isAll) null else cat) }
+                                .background(if (isSelected) PixelBlue else PixelBg)
+                                .border(2.dp, PixelBorder)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = cat,
+                            color = if (isSelected) PixelBorder else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }
@@ -399,18 +414,10 @@ private fun FiltersSection(
 private fun MissionStatusDistributionChart(metrics: AdminMetrics) {
     val totalMissions = metrics.statusDistribution.sumOf { it.count }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChartHeading(
-                title = "Distribución por Estado de Misión",
+                title = "DISTRIBUCIÓN POR ESTADO",
                 subtitle = "Flujo global de actividades (Excluye misiones en borrador)",
             )
 
@@ -423,14 +430,14 @@ private fun MissionStatusDistributionChart(metrics: AdminMetrics) {
                     }
                 val color =
                     when (item.status) {
-                        "Publicada" -> AdminForest
-                        "Asignada" -> AdminTeal
-                        "En progreso" -> AdminTeal
-                        "Completada" -> AdminLeaf
-                        "Cancelada" -> AdminBrown
-                        "Reportada" -> AdminOrange
-                        "Suspendida" -> AdminCoral
-                        else -> AdminMuted
+                        "Publicada" -> PixelGold
+                        "Asignada" -> PixelBlue
+                        "En progreso" -> PixelBlue
+                        "Completada" -> PixelGreen
+                        "Cancelada" -> Color(0xFFA0AABF)
+                        "Reportada" -> PixelOrange
+                        "Suspendida" -> PixelCoral
+                        else -> Color(0xFFA0AABF)
                     }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -438,19 +445,19 @@ private fun MissionStatusDistributionChart(metrics: AdminMetrics) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(item.status, style = MaterialTheme.typography.bodySmall, color = AdminBrown)
+                        Text(item.status, fontSize = 12.sp, color = Color(0xFFA0AABF), fontWeight = FontWeight.Bold)
                         Text(
                             text = "${item.count}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = AdminForest,
+                            fontSize = 12.sp,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
                     LinearProgressIndicator(
                         progress = { ratio },
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        modifier = Modifier.fillMaxWidth().height(10.dp).border(1.dp, PixelBorder),
                         color = color,
-                        trackColor = AdminTrack,
+                        trackColor = PixelBg,
                     )
                 }
             }
@@ -465,16 +472,8 @@ private fun PriorityReportsPreviewSection(
     onOpenReports: () -> Unit,
     onNavigateToReport: (ModerationReport) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -482,59 +481,62 @@ private fun PriorityReportsPreviewSection(
             ) {
                 Column {
                     Text(
-                        text = "Reportes que requieren atención",
-                        color = AdminForest,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        text = "REPORTES PRIORITARIOS",
+                        color = PixelGold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "Casos urgentes priorizados",
-                        color = AdminMuted,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "Casos urgentes que requieren atención",
+                        color = Color(0xFFA0AABF),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
                 TextButton(onClick = onOpenReports) {
-                    Text("Ver todos", color = AdminForest, fontWeight = FontWeight.Bold)
+                    Text("VER TODOS", color = PixelBlue, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
 
             if (reports.isEmpty()) {
                 Text(
                     text = "No hay reportes prioritarios pendientes en este momento.",
-                    color = AdminBrown,
-                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFA0AABF),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             } else {
                 reports.forEach { report ->
-                    Card(
+                    PixelArtCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = AdminCream),
-                        border = BorderStroke(1.dp, AdminBorder),
+                        backgroundColor = Color(0xFF161B30),
+                        shadowOffset = 4.dp,
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        color = if (report.priority == "Alta") AdminCoral else AdminOrange,
-                                        shape = RoundedCornerShape(4.dp),
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .background(if (report.priority == "Alta") PixelCoral else PixelOrange)
+                                                .border(1.dp, PixelBorder)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
                                     ) {
                                         Text(
-                                            text = "Prioridad ${report.priority}",
+                                            text = "PRIORIDAD ${report.priority.uppercase()}",
                                             color = Color.White,
                                             fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            fontWeight = FontWeight.ExtraBold,
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = report.targetType,
-                                        color = AdminBrown,
+                                        color = PixelBlue,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -542,26 +544,34 @@ private fun PriorityReportsPreviewSection(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = report.reason,
-                                    color = AdminForest,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
                                 )
                                 report.createdAt?.let { date ->
                                     Text(
                                         text = date.take(16).replace('T', ' '),
-                                        color = AdminMuted,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFA0AABF),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             // HU-093: Acción 'Revisar' que redirige directamente al reporte
-                            OutlinedButton(
+                            PixelArtButton(
                                 onClick = { onNavigateToReport(report) },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = AdminForest),
+                                backgroundColor = PixelGreen,
+                                paddingHorizontal = 10.dp,
+                                paddingVertical = 6.dp,
+                                shadowOffset = 3.dp,
                             ) {
-                                Text("Revisar", fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = "REVISAR",
+                                    color = PixelBorder,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
                             }
                         }
                     }
@@ -573,46 +583,49 @@ private fun PriorityReportsPreviewSection(
 
 @Composable
 private fun ExecutiveHeader() {
-    Card(
+    PixelArtCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = AdminForest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        backgroundColor = PixelCardBg,
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "PANEL DE CONTROL",
-                    color = AdminLightLeaf,
-                    style = MaterialTheme.typography.labelMedium,
+                    color = PixelGold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Resumen operativo",
                     color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Actividad y participación de la plataforma",
-                    color = AdminHeaderText,
-                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFA0AABF),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Surface(
-                color = AdminBadge,
-                shape = RoundedCornerShape(50),
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .background(PixelGreen)
+                        .border(2.dp, PixelBorder)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = "ACCESO AUTORIZADO",
-                    color = AdminForest,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    text = "AUTORIZADO",
+                    color = PixelBorder,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
         }
@@ -624,48 +637,57 @@ private fun ExecutiveHeader() {
 private fun MetricCard(
     title: String,
     value: Int,
-    icon: ImageVector,
+    icon: ImageVector? = null,
+    painterResId: Int? = null,
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    PixelArtCard(
         modifier = modifier.heightIn(min = 120.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        backgroundColor = PixelCardBg,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Box(
                 modifier =
                     Modifier
-                        .size(38.dp)
-                        .background(accentColor.copy(alpha = 0.12f), CircleShape),
+                        .size(36.dp)
+                        .background(accentColor.copy(alpha = 0.2f))
+                        .border(1.dp, PixelBorder),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(22.dp),
-                )
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else if (painterResId != null) {
+                    Icon(
+                        painter = painterResource(painterResId),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value.toString(),
-                color = AdminForest,
-                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
-                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = title,
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                text = title.uppercase(),
+                color = Color(0xFFA0AABF),
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
+                lineHeight = 13.sp,
             )
         }
     }
@@ -676,17 +698,18 @@ private fun ChartHeading(
     title: String,
     subtitle: String,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = title,
-            color = AdminForest,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            color = PixelGold,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
         )
         Text(
             text = subtitle,
-            color = AdminMuted,
-            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFFA0AABF),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
@@ -697,45 +720,47 @@ private fun AccessDeniedView(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = AdminCream),
-        border = BorderStroke(2.dp, AdminCoral),
-    ) {
+    PixelArtCard(modifier = modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
                 imageVector = Icons.Default.Lock,
                 contentDescription = null,
-                tint = AdminCoral,
-                modifier = Modifier.size(56.dp),
+                tint = PixelCoral,
+                modifier = Modifier.size(48.dp),
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Acceso Restringido",
-                color = AdminCoral,
+                text = "ACCESO RESTRINGIDO",
+                color = PixelCoral,
                 fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.titleLarge,
+                fontSize = 16.sp,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Esta sección está reservada exclusivamente para personal con rol de Moderador o Administrador.",
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFFA0AABF),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            Spacer(modifier = Modifier.height(16.dp))
+            PixelArtButton(
                 onClick = onBack,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AdminForest),
+                backgroundColor = PixelGreen,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Volver", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "VOLVER",
+                    color = PixelBorder,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -747,37 +772,130 @@ private fun ErrorView(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "No se pudieron cargar las métricas operativas.",
-            color = AdminCoral,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = onRetry,
-            colors = ButtonDefaults.buttonColors(containerColor = AdminForest),
+    PixelArtCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Reintentar")
+            Text(
+                text = "No se pudieron cargar las métricas operativas.",
+                color = PixelCoral,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            PixelArtButton(
+                onClick = onRetry,
+                backgroundColor = PixelGreen,
+            ) {
+                Text(
+                    text = "REINTENTAR",
+                    color = PixelBorder,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
         }
     }
 }
 
-private val AdminForest = Color(0xFF214E34)
-private val AdminLeaf = Color(0xFF64A95C)
-private val AdminLightLeaf = Color(0xFFDCEFD3)
-private val AdminSand = Color(0xFFF7F3E8)
-private val AdminCream = Color(0xFFFFFCF3)
-private val AdminBrown = Color(0xFF594A3C)
-private val AdminCoral = Color(0xFFE85D3F)
-private val AdminTeal = Color(0xFF38A89D)
-private val AdminOrange = Color(0xFFE58A3A)
-private val AdminHeaderText = Color(0xFFE5EFE8)
-private val AdminBadge = Color(0xFFE5EFE8)
-private val AdminBorder = Color(0xFFE4EAE5)
-private val AdminMuted = Color(0xFF68766D)
-private val AdminTrack = Color(0xFFE7ECE8)
+@Composable
+private fun PixelArtCard(
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = PixelCardBg,
+    borderColor: Color = PixelBorder,
+    borderWidth: Dp = 4.dp,
+    shadowOffset: Dp = 6.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier = modifier) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .offset(x = shadowOffset, y = shadowOffset)
+                    .background(borderColor),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(backgroundColor)
+                    .border(borderWidth, borderColor)
+                    .padding(14.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun PixelArtButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = PixelCardBg,
+    borderColor: Color = PixelBorder,
+    borderWidth: Dp = 4.dp,
+    shadowOffset: Dp = 4.dp,
+    paddingHorizontal: Dp = 14.dp,
+    paddingVertical: Dp = 10.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(
+        modifier =
+            modifier.clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .offset(x = shadowOffset, y = shadowOffset)
+                    .background(borderColor),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(backgroundColor)
+                    .border(borderWidth, borderColor)
+                    .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun PixelGroundFooter(modifier: Modifier = Modifier) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(24.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(PixelGrass),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .background(PixelDirt),
+        )
+    }
+}
+
+// Colores de la paleta Pixel Art
+private val PixelBg = Color(0xFF12172A)
+private val PixelCardBg = Color(0xFF1E2542)
+private val PixelBorder = Color(0xFF0B0D18)
+private val PixelGreen = Color(0xFF6FD45A)
+private val PixelGold = Color(0xFFF2B632)
+private val PixelBlue = Color(0xFF5BB3F0)
+private val PixelOrange = Color(0xFFE58A3A)
+private val PixelCoral = Color(0xFFE85D3F)
+private val PixelGrass = Color(0xFF5FB544)
+private val PixelDirt = Color(0xFF6B4A2F)
