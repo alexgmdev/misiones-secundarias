@@ -42,6 +42,7 @@ import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStrikeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CanAccessAdminPanelUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CancelApplicationUseCase
+import com.groovycow.misionessecundarias.domain.usecase.CancelMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompareOperationalMetricsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompleteMissionUseCase
@@ -128,6 +129,7 @@ import com.groovycow.misionessecundarias.ui.missions.PublicProfileViewModel
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.AbandonMissionViewModel
+import com.groovycow.misionessecundarias.ui.missions.live.CancelMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.ChecklistViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.CompleteMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.GenerateCodeViewModel
@@ -187,6 +189,7 @@ val repositoryModule =
         factory { DeleteMissionDraftUseCase(get()) }
         factory { ApplyToMissionUseCase(get()) }
         factory { CancelApplicationUseCase(get()) }
+        factory { CancelMissionUseCase(get()) }
         factory { GetMyApplicationsUseCase(get()) }
         factory { GetPostMissionSummaryUseCase(get()) }
         factory { CheckMissionOwnershipUseCase(get()) }
@@ -275,6 +278,7 @@ val repositoryModule =
         viewModel { ChecklistViewModel(get(), get(), get(), get()) }
         viewModel { PausesViewModel(get(), get()) }
         viewModel { StartMissionViewModel(get()) }
+        viewModel { CancelMissionViewModel(get()) }
         viewModel { CompleteMissionViewModel(get()) }
         viewModel { GenerateCodeViewModel(get()) }
         viewModel { AdminPanelViewModel(get()) }

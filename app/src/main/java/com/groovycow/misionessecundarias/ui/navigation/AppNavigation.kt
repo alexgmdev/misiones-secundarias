@@ -453,6 +453,10 @@ private fun AppNavigationDestinationHost(
                     selectedMission = started
                     destination = AppDestination.LiveMissionPanel
                 },
+                onMissionCancelled = { cancelled ->
+                    selectedMission = cancelled
+                    destination = AppDestination.MyMissions
+                },
             )
         }
         AppDestination.LiveMissionPanel -> {
@@ -597,6 +601,7 @@ private fun MissionApplicantsDestination(
     mission: Mission?,
     onNavigate: (AppDestination) -> Unit,
     onMissionStarted: (Mission) -> Unit,
+    onMissionCancelled: (Mission) -> Unit,
 ) {
     if (mission == null) {
         onNavigate(AppDestination.MissionList)
@@ -609,6 +614,7 @@ private fun MissionApplicantsDestination(
             maxParticipants = mission.maxParticipants,
             onOpenLivePanel = { onNavigate(AppDestination.LiveMissionPanel) },
             onMissionStarted = onMissionStarted,
+            onMissionCancelled = onMissionCancelled,
         )
     }
 }
