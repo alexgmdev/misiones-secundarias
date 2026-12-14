@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.ui.missions.live.CancelMissionViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.GenerateCodeViewModel
 import com.groovycow.misionessecundarias.ui.missions.live.StartMissionViewModel
 import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
@@ -61,17 +62,21 @@ fun PostulantesScreen(
     maxParticipants: Int = 1,
     onOpenLivePanel: () -> Unit = {},
     onMissionStarted: (Mission) -> Unit = {},
+    onMissionCancelled: (Mission) -> Unit = {},
     viewModel: ApplicantsViewModel = koinViewModel(),
     startViewModel: StartMissionViewModel = koinViewModel(),
+    cancelViewModel: CancelMissionViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val startState by startViewModel.uiState.collectAsState()
+    val cancelState by cancelViewModel.uiState.collectAsState()
     val strikeState by viewModel.strikeState.collectAsState()
     val isCompleted = missionStatus == "Completada"
     var strikeReload by remember(missionId) { mutableIntStateOf(0) }
     var tab by rememberSaveable(missionId) { mutableStateOf(ApplicantTab.initialFor(missionStatus)) }
     var profileUserId by rememberSaveable(missionId) { mutableStateOf<String?>(null) }
     var pendingDecision by remember { mutableStateOf<Pair<MissionApplicant, ApplicationDecision>?>(null) }
+    var isCancelDialogOpen by remember { mutableStateOf(false) }
 
     profileUserId?.let { userId ->
         BackHandler { profileUserId = null }
@@ -92,8 +97,15 @@ fun PostulantesScreen(
             onMissionStarted(started)
         }
     }
+    LaunchedEffect(cancelState.cancelledMission) {
+        cancelState.cancelledMission?.let { cancelled ->
+            cancelViewModel.consumeCancelledMission()
+            onMissionCancelled(cancelled)
+        }
+    }
 
     val board = ApplicantsBoard(uiState.applicants, maxParticipants, missionStatus)
+    val acceptedCount = uiState.applicants.count { it.status == ApplicationDecision.ACCEPT.databaseValue }
 
     Scaffold(containerColor = PixelColors.Night) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -137,8 +149,10 @@ fun PostulantesScreen(
                 missionId = missionId,
                 missionStatus = missionStatus,
                 isStarting = startState.isStarting,
+                isCancelling = cancelState.isCancelling,
                 onStart = { startViewModel.start(missionId) },
                 onOpenLivePanel = onOpenLivePanel,
+                onRequestCancel = { isCancelDialogOpen = true },
             )
             PixelGround()
         }
@@ -155,6 +169,17 @@ fun PostulantesScreen(
             },
         )
     }
+    CancelMissionDialogs(
+        isDialogOpen = isCancelDialogOpen,
+        acceptedCount = acceptedCount,
+        error = cancelState.error?.toMessage(),
+        onDismissDialog = { isCancelDialogOpen = false },
+        onConfirm = {
+            isCancelDialogOpen = false
+            cancelViewModel.cancel(missionId)
+        },
+        onDismissError = cancelViewModel::dismissError,
+    )
     ResultDialogs(
         startError = startState.error?.toMessage(),
         onDismissStartError = startViewModel::dismissError,
@@ -255,8 +280,10 @@ private fun MissionBar(
     missionId: String,
     missionStatus: String,
     isStarting: Boolean,
+    isCancelling: Boolean,
     onStart: () -> Unit,
     onOpenLivePanel: () -> Unit,
+    onRequestCancel: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -278,6 +305,65 @@ private fun MissionBar(
                     PixelTextButton("INICIAR MISIÓN", onStart, Modifier.fillMaxWidth(), PixelColors.Gold, PixelColors.OnGold)
                 }
         }
+        if (missionStatus in CANCELLABLE_MISSION_STATUSES) {
+            if (isCancelling) {
+                CircularProgressIndicator(Modifier.size(28.dp), color = PixelColors.Redstone)
+            } else {
+                PixelTextButton(
+                    "CANCELAR MISIÓN",
+                    onRequestCancel,
+                    Modifier.fillMaxWidth(),
+                    PixelColors.Redstone,
+                    PixelColors.OnRedstone,
+                )
+            }
+        }
+    }
+}
+
+/** Estados desde los que el publicador puede cancelar su misión (HU-038). */
+internal val CANCELLABLE_MISSION_STATUSES = setOf("Publicada", "Asignada")
+
+/** Mensaje de confirmación de cancelación según cuántos participantes ya fueron aceptados. */
+internal fun cancelMissionWarning(acceptedCount: Int): String =
+    if (acceptedCount <= 0) {
+        "¿Confirmas que deseas cancelar esta misión? Dejará de mostrarse en la búsqueda y ya no podrá realizarse."
+    } else {
+        val participants =
+            if (acceptedCount == 1) "1 participante aceptado" else "$acceptedCount participantes aceptados"
+        "Esta misión tiene $participants. Al cancelarla, la actividad queda liberada y los postulantes " +
+            "verán el estado \"Cancelada\". ¿Deseas continuar?"
+    }
+
+@Composable
+private fun CancelMissionDialogs(
+    isDialogOpen: Boolean,
+    acceptedCount: Int,
+    error: String?,
+    onDismissDialog: () -> Unit,
+    onConfirm: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    if (isDialogOpen) {
+        CancelMissionDialog(acceptedCount, onDismissDialog, onConfirm)
+    }
+    error?.let { NoticeDialog("NO SE PUDO CANCELAR LA MISIÓN", PixelColors.Redstone, it, onDismissError) }
+}
+
+@Composable
+private fun CancelMissionDialog(
+    acceptedCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    PixelDialog(
+        title = "CANCELAR MISIÓN",
+        titleColor = PixelColors.Redstone,
+        message = cancelMissionWarning(acceptedCount),
+        onDismiss = onDismiss,
+    ) {
+        PixelTextButton("SÍ, CANCELAR", onConfirm, Modifier.fillMaxWidth(), PixelColors.Redstone, PixelColors.OnRedstone)
+        PixelTextButton("VOLVER", onDismiss, Modifier.fillMaxWidth())
     }
 }
 

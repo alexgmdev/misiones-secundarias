@@ -1,80 +1,73 @@
 package com.groovycow.misionessecundarias.ui.admin
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
+import com.groovycow.misionessecundarias.domain.model.AdminTimePeriod
+import com.groovycow.misionessecundarias.domain.model.ModerationReport
 import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_MESSAGE
 import com.groovycow.misionessecundarias.ui.components.MODERATOR_SIGN_OUT_TITLE
+import com.groovycow.misionessecundarias.ui.components.ModerationHeader
+import com.groovycow.misionessecundarias.ui.components.PixelAccentPanel
+import com.groovycow.misionessecundarias.ui.components.PixelActionButton
+import com.groovycow.misionessecundarias.ui.components.PixelChip
+import com.groovycow.misionessecundarias.ui.components.PixelChipRow
+import com.groovycow.misionessecundarias.ui.components.PixelChoiceGroup
+import com.groovycow.misionessecundarias.ui.components.PixelLoading
+import com.groovycow.misionessecundarias.ui.components.PixelMetaStyle
+import com.groovycow.misionessecundarias.ui.components.PixelSection
+import com.groovycow.misionessecundarias.ui.components.PixelStatPair
+import com.groovycow.misionessecundarias.ui.components.PixelStatTile
+import com.groovycow.misionessecundarias.ui.components.PixelStateMessage
 import com.groovycow.misionessecundarias.ui.components.SignOutConfirmDialog
+import com.groovycow.misionessecundarias.ui.components.formatAppealDate
+import com.groovycow.misionessecundarias.ui.components.priorityColor
 import com.groovycow.misionessecundarias.ui.moderation.ModeratorSignOutViewModel
+import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
+import com.groovycow.misionessecundarias.ui.theme.PixelButton
+import com.groovycow.misionessecundarias.ui.theme.PixelColors
+import com.groovycow.misionessecundarias.ui.theme.PixelDialog
+import com.groovycow.misionessecundarias.ui.theme.PixelPanel
+import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
+import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Pantalla principal del Panel Administrativo de Moderador (HU - Monitoreo y Métricas Administrativas).
+ * Pantalla principal del Panel Administrativo de Moderador (HU-088 a HU-093).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminPanelScreen(
     onBack: () -> Unit,
     onOpenReports: () -> Unit = {},
+    onNavigateToReport: (ModerationReport) -> Unit = {},
     onSignedOut: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AdminPanelViewModel = koinViewModel(),
+    onOpenPublicationMetrics: (() -> Unit)? = null,
+    onOpenAppeals: (() -> Unit)? = null,
+    onOpenPermissions: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val signOutViewModel: ModeratorSignOutViewModel = koinViewModel()
@@ -92,515 +85,206 @@ fun AdminPanelScreen(
         )
     }
     signOutState.error?.let { message ->
-        AlertDialog(
-            onDismissRequest = signOutViewModel::dismissError,
-            title = { Text("No fue posible cerrar sesión") },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = signOutViewModel::dismissError) { Text("Aceptar") } },
-        )
+        PixelDialog(
+            title = "NO FUE POSIBLE CERRAR SESIÓN",
+            titleColor = PixelColors.Redstone,
+            message = message,
+            onDismiss = signOutViewModel::dismissError,
+        ) {
+            PixelActionButton("ACEPTAR", signOutViewModel::dismissError)
+        }
     }
 
-    Scaffold(
-        containerColor = AdminSand,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Panel Administrativo",
-                        color = AdminForest,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver",
-                            tint = AdminForest,
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(onClick = signOutViewModel::requestSignOut) {
-                        Text("Salir", color = AdminForest, fontWeight = FontWeight.Bold)
-                    }
-                    IconButton(onClick = viewModel::loadMetrics) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Recargar métricas",
-                            tint = AdminForest,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = AdminSand),
-            )
-        },
-    ) { paddingValues ->
-        Box(
-            modifier =
-                modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp),
-        ) {
+    // Fuera del `when`: al cambiar un filtro el panel recarga y no debe volver arriba.
+    val scrollState = rememberScrollState()
+    Scaffold(containerColor = PixelColors.Night) { paddingValues ->
+        Column(modifier = modifier.fillMaxSize().padding(paddingValues)) {
+            ModerationHeader("PANEL DE\nCONTROL", onBack) {
+                PixelButton(onClick = viewModel::loadMetrics) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Recargar métricas", tint = PixelColors.Edge)
+                }
+                PixelTextButton("SALIR", signOutViewModel::requestSignOut)
+            }
+            val contentModifier = Modifier.weight(1f).fillMaxWidth()
             when (val state = uiState) {
-                is AdminPanelUiState.Loading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = AdminForest,
+                is AdminPanelUiState.Loading -> PixelLoading(contentModifier)
+                is AdminPanelUiState.AccessDenied ->
+                    PixelStateMessage(
+                        title = "Acceso restringido",
+                        message = "Esta sección está reservada exclusivamente para personal con rol de Moderador o Administrador.",
+                        actionLabel = "Volver",
+                        onAction = onBack,
+                        modifier = contentModifier,
                     )
-                }
-
-                is AdminPanelUiState.AccessDenied -> {
-                    AccessDeniedView(
-                        onBack = onBack,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
-
-                is AdminPanelUiState.Error -> {
-                    ErrorView(
-                        onRetry = viewModel::loadMetrics,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
-
-                is AdminPanelUiState.Success -> {
-                    MetricsDashboard(
-                        metrics = state.metrics,
-                        onOpenReports = onOpenReports,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                is AdminPanelUiState.Error ->
+                    Column(modifier = contentModifier.padding(horizontal = 16.dp)) {
+                        // Las apelaciones y las métricas agregadas no dependen de esta consulta.
+                        PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics, onOpenPermissions)
+                        PixelStateMessage(
+                            title = "Sin métricas",
+                            message = "No se pudieron cargar las métricas operativas.",
+                            actionLabel = "Reintentar",
+                            onAction = viewModel::loadMetrics,
+                        )
+                    }
+                is AdminPanelUiState.Success ->
+                    Column(
+                        modifier = contentModifier.verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics, onOpenPermissions)
+                        PriorityReportsSection(state.metrics.priorityReports, onOpenReports, onNavigateToReport)
+                        SummarySection(state.metrics)
+                        FiltersSection(
+                            selectedPeriod = state.selectedPeriod,
+                            selectedCategory = state.selectedCategory,
+                            onUpdatePeriod = viewModel::updatePeriod,
+                            onUpdateCategory = viewModel::updateCategory,
+                        )
+                        StatusDistributionSection(state.metrics)
+                    }
             }
         }
     }
 }
 
-/** Dashboard ejecutivo con indicadores y gráficos operativos. */
+/** Accesos a las apelaciones de cuenta y a las métricas agregadas. */
 @Composable
-private fun MetricsDashboard(
-    metrics: AdminMetrics,
+private fun PanelShortcuts(
+    onOpenAppeals: (() -> Unit)?,
+    onOpenPublicationMetrics: (() -> Unit)?,
+    onOpenPermissions: (() -> Unit)?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            onOpenAppeals?.let {
+                PixelTextButton("APELACIONES", it, Modifier.weight(1f), PixelColors.Gold, PixelColors.OnGold)
+            }
+            onOpenPublicationMetrics?.let {
+                PixelTextButton("MÉTRICAS", it, Modifier.weight(1f), PixelColors.Diamond, PixelColors.OnDiamond)
+            }
+        }
+        onOpenPermissions?.let { PixelActionButton("PERMISOS DE MODERADOR", it) }
+    }
+}
+
+/** HU-090 y HU-093: reportes prioritarios con acceso directo a su revisión. */
+@Composable
+private fun PriorityReportsSection(
+    reports: List<ModerationReport>,
     onOpenReports: () -> Unit,
-    modifier: Modifier = Modifier,
+    onNavigateToReport: (ModerationReport) -> Unit,
 ) {
+    PixelSection("REQUIEREN ATENCIÓN · ${reports.size}", PixelColors.Redstone)
+    if (reports.isEmpty()) {
+        PixelPanel {
+            Text("No hay reportes prioritarios pendientes en este momento.", style = PixelBodyStyle, color = PixelColors.Text)
+        }
+    }
+    reports.forEach { report ->
+        val color = priorityColor(report.reportPriority)
+        PixelAccentPanel(color) {
+            PixelChipRow {
+                PixelChip("Prioridad ${report.priority}", color)
+                PixelChip(report.targetType, PixelColors.Diamond)
+            }
+            Text(report.reason, style = PixelTitleStyle, color = PixelColors.Text)
+            Text(formatAppealDate(report.createdAt), style = PixelMetaStyle, color = PixelColors.MutedText)
+            PixelActionButton("REVISAR", { onNavigateToReport(report) }, PixelColors.Gold, PixelColors.OnGold)
+        }
+    }
+    PixelActionButton("VER TODOS LOS REPORTES", onOpenReports)
+}
+
+/** HU-088: las seis cifras obligatorias del panel. */
+@Composable
+private fun SummarySection(metrics: AdminMetrics) {
+    PixelSection("RESUMEN")
+    PixelStatPair(
+        { PixelStatTile(metrics.totalUsers, "Usuarios registrados", PixelColors.MutedText, it) },
+        { PixelStatTile(metrics.publishedMissions, "Misiones publicadas", PixelColors.Diamond, it) },
+    )
+    PixelStatPair(
+        { PixelStatTile(metrics.activeMissions, "Misiones activas", PixelColors.Gold, it) },
+        { PixelStatTile(metrics.completedMissions, "Misiones completadas", PixelColors.Grass, it) },
+    )
+    PixelStatPair(
+        { PixelStatTile(metrics.pendingReports, "Reportes pendientes", PixelColors.Gold, it) },
+        { PixelStatTile(metrics.suspendedMissions, "Misiones suspendidas", PixelColors.Redstone, it) },
+    )
+}
+
+/** HU-091 y HU-092: filtros por período de tiempo y categoría temática. */
+@Composable
+private fun FiltersSection(
+    selectedPeriod: AdminTimePeriod,
+    selectedCategory: String?,
+    onUpdatePeriod: (AdminTimePeriod) -> Unit,
+    onUpdateCategory: (String?) -> Unit,
+) {
+    PixelSection("FILTROS")
+    PixelPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PixelChoiceGroup(
+                label = "Período de tiempo",
+                options = AdminTimePeriod.entries.map { it to it.label },
+                selected = selectedPeriod,
+                onSelect = onUpdatePeriod,
+            )
+            PixelChoiceGroup(
+                label = "Categoría (solo misiones)",
+                options = listOf<Pair<String?, String>>(null to "Todas") + MissionCategories.map { it to it },
+                selected = selectedCategory,
+                onSelect = onUpdateCategory,
+            )
+        }
+    }
+}
+
+/** HU-089: distribución de misiones por estado (excluye borradores). */
+@Composable
+private fun StatusDistributionSection(metrics: AdminMetrics) {
+    val total = metrics.statusDistribution.sumOf { it.count }
+    PixelSection("MISIONES POR ESTADO")
+    PixelPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("No incluye borradores.", style = PixelMetaStyle, color = PixelColors.MutedText)
+            metrics.statusDistribution.forEach { item ->
+                val ratio = if (total > 0) (item.count.toFloat() / total).coerceIn(0f, 1f) else 0f
+                StatusBar(item.status, item.count, ratio)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBar(
+    status: String,
+    count: Int,
+    ratio: Float,
+) {
+    val color = statusColor(status)
     Column(
-        modifier =
-            modifier
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ExecutiveHeader()
-
-        // Botón de acceso directo a la Cola de Moderación / Reportes
-        Card(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenReports),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = AdminCream),
-            border = BorderStroke(2.dp, AdminCoral),
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = AdminCoral,
-                    modifier = Modifier.size(28.dp),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Cola de Moderación",
-                        color = AdminForest,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = "Gestionar denuncias y reportes pendientes",
-                        color = AdminBrown,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(status, style = PixelMetaStyle, color = PixelColors.Text, modifier = Modifier.weight(1f))
+            Text(count.toString(), style = PixelMetaStyle, color = color)
         }
-
-        Text(
-            text = "Indicadores clave",
-            style = MaterialTheme.typography.titleMedium,
-            color = AdminForest,
-            fontWeight = FontWeight.Bold,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MetricCard(
-                title = "Misiones totales",
-                value = metrics.totalMissions,
-                icon = Icons.Default.Star,
-                accentColor = AdminForest,
-                modifier = Modifier.weight(1f),
-            )
-            MetricCard(
-                title = "Misiones activas",
-                value = metrics.activeMissions,
-                icon = Icons.Default.PlayArrow,
-                accentColor = AdminTeal,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MetricCard(
-                title = "Completadas",
-                value = metrics.completedMissions,
-                icon = Icons.Default.CheckCircle,
-                accentColor = AdminLeaf,
-                modifier = Modifier.weight(1f),
-            )
-            MetricCard(
-                title = "Usuarios registrados",
-                value = metrics.totalUsers,
-                icon = Icons.Default.Person,
-                accentColor = AdminOrange,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        MissionActivityChart(metrics)
-        CommunityActivityChart(metrics)
-        Spacer(modifier = Modifier.height(4.dp))
-    }
-}
-
-@Composable
-private fun ExecutiveHeader() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = AdminForest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    ) {
-        Row(
-            modifier = Modifier.padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "PANEL DE CONTROL",
-                    color = AdminLightLeaf,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Resumen operativo",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Actividad y participación de la plataforma",
-                    color = AdminHeaderText,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Surface(
-                color = AdminBadge,
-                shape = RoundedCornerShape(50),
-            ) {
-                Text(
-                    text = "ACCESO AUTORIZADO",
-                    color = AdminForest,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                )
-            }
+        Box(Modifier.fillMaxWidth().height(10.dp).background(PixelColors.Edge)) {
+            Box(Modifier.fillMaxWidth(ratio).height(10.dp).background(color))
         }
     }
 }
 
-/** Tarjeta compacta para una métrica de resumen. */
-@Composable
-private fun MetricCard(
-    title: String,
-    value: Int,
-    icon: ImageVector,
-    accentColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.heightIn(min = 148.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(38.dp)
-                        .background(accentColor.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = value.toString(),
-                color = AdminForest,
-                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp),
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = title,
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
-                fontWeight = FontWeight.Bold,
-            )
-        }
+private fun statusColor(status: String): Color =
+    when (status) {
+        "Publicada" -> PixelColors.Diamond
+        "Asignada", "En progreso", "Reportada" -> PixelColors.Gold
+        "Completada" -> PixelColors.Grass
+        "Suspendida" -> PixelColors.Redstone
+        else -> PixelColors.Stone
     }
-}
 
-@Composable
-private fun MissionActivityChart(metrics: AdminMetrics) {
-    val remainingMissions = (metrics.totalMissions - metrics.activeMissions - metrics.completedMissions).coerceAtLeast(0)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ChartHeading(
-                title = "Actividad de misiones",
-                subtitle = "Distribución del portafolio operativo",
-            )
-            DistributionBar(
-                label = "Activas",
-                value = metrics.activeMissions,
-                total = metrics.totalMissions,
-                color = AdminTeal,
-            )
-            DistributionBar(
-                label = "Completadas",
-                value = metrics.completedMissions,
-                total = metrics.totalMissions,
-                color = AdminLeaf,
-            )
-            DistributionBar(
-                label = "Otras",
-                value = remainingMissions,
-                total = metrics.totalMissions,
-                color = AdminOrange,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CommunityActivityChart(metrics: AdminMetrics) {
-    val participationRatio =
-        if (metrics.totalUsers > 0) {
-            (metrics.activeSolvers.toFloat() / metrics.totalUsers.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, AdminBorder),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            ChartHeading(
-                title = "Participación de la comunidad",
-                subtitle = "Usuarios con postulaciones aceptadas",
-            )
-            LinearProgressIndicator(
-                progress = { participationRatio },
-                modifier = Modifier.fillMaxWidth().height(9.dp),
-                color = AdminForest,
-                trackColor = AdminLightLeaf,
-            )
-            Text(
-                text = "${metrics.activeSolvers} de ${metrics.totalUsers} usuarios",
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChartHeading(
-    title: String,
-    subtitle: String,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = title,
-            color = AdminForest,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = subtitle,
-            color = AdminMuted,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
-        )
-    }
-}
-
-@Composable
-private fun DistributionBar(
-    label: String,
-    value: Int,
-    total: Int,
-    color: Color,
-) {
-    val ratio = if (total > 0) (value.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 15.sp),
-            )
-            Text(
-                text = value.toString(),
-                color = AdminForest,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { ratio },
-            modifier = Modifier.fillMaxWidth().height(7.dp),
-            color = color,
-            trackColor = AdminTrack,
-        )
-    }
-}
-
-/** Vista de Acceso Denegado cuando el rol no es autorizado. */
-@Composable
-private fun AccessDeniedView(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = AdminCream),
-        border = BorderStroke(2.dp, AdminCoral),
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                tint = AdminCoral,
-                modifier = Modifier.size(56.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Acceso Restringido",
-                color = AdminCoral,
-                fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Esta sección está reservada exclusivamente para personal con rol de Moderador o Administrador.",
-                color = AdminBrown,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AdminForest),
-            ) {
-                Text("Volver", fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-/** Vista de error genérico. */
-@Composable
-private fun ErrorView(
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "No se pudieron cargar las métricas operativas.",
-            color = AdminCoral,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Button(
-            onClick = onRetry,
-            colors = ButtonDefaults.buttonColors(containerColor = AdminForest),
-        ) {
-            Text("Reintentar")
-        }
-    }
-}
-
-private val AdminForest = Color(0xFF214E34)
-private val AdminLeaf = Color(0xFF64A95C)
-private val AdminLightLeaf = Color(0xFFDCEFD3)
-private val AdminSand = Color(0xFFF7F3E8)
-private val AdminCream = Color(0xFFFFFCF3)
-private val AdminBrown = Color(0xFF594A3C)
-private val AdminCoral = Color(0xFFE85D3F)
-private val AdminTeal = Color(0xFF38A89D)
-private val AdminOrange = Color(0xFFE58A3A)
-private val AdminHeaderText = Color(0xFFE5EFE8)
-private val AdminBadge = Color(0xFFE5EFE8)
-private val AdminBorder = Color(0xFFE4EAE5)
-private val AdminMuted = Color(0xFF68766D)
-private val AdminTrack = Color(0xFFE7ECE8)
+private val MissionCategories = listOf("Ecológica", "Social", "Educación", "Tecnología", "Mascotas")

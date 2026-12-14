@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -97,6 +98,7 @@ internal fun SettingsInfoSections(
     onChangePassword: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
     onOpenMyReports: () -> Unit,
+    onOpenCommunityRules: () -> Unit,
     onOpenGuide: () -> Unit,
 ) {
     SectionLabel("SEGURIDAD Y PRIVACIDAD")
@@ -108,6 +110,10 @@ internal fun SettingsInfoSections(
     }
     SettingsRow("MIS REPORTES", "Estado de los reportes que enviaste.", PixelColors.Gold, onOpenMyReports) {
         IconBlock(Icons.Default.Warning, PixelColors.OnGold)
+    }
+    SectionLabel("COMUNIDAD")
+    SettingsRow("NORMAS DE LA PLATAFORMA", "Conductas permitidas y prohibidas.", PixelColors.Diamond, onOpenCommunityRules) {
+        IconBlock(Icons.Default.Star, PixelColors.OnDiamond)
     }
     SectionLabel("AYUDA")
     SettingsRow("VER GUÍA DE LA APP", "Misiones, postulaciones y convivencia.", Amethyst, onOpenGuide) {
