@@ -332,6 +332,25 @@ class MissionRepositoryImpl(private val supabase: SupabaseClient) : MissionRepos
                 ?: error("La misión no existe, no te pertenece o no se puede iniciar en su estado actual.")
         }
 
+    override suspend fun cancelMission(id: String): Mission =
+        withContext(Dispatchers.IO) {
+            val publisherId = authenticatedUserId("cancelar una misión")
+            val updatedMission =
+                supabase.from("missions")
+                    .update({ set("status", "Cancelada") }) {
+                        filter {
+                            eq("id", id)
+                            eq("publisher_id", publisherId)
+                            isIn("status", listOf("Publicada", "Asignada"))
+                        }
+                        select()
+                    }
+                    .decodeSingleOrNull<Mission>()
+
+            updatedMission ?: findOwnMission(id, publisherId)?.takeIf { it.status == "Cancelada" }
+                ?: error("La misión no existe, no te pertenece o no se puede cancelar en su estado actual.")
+        }
+
     private suspend fun findOwnMission(
         id: String,
         publisherId: String,

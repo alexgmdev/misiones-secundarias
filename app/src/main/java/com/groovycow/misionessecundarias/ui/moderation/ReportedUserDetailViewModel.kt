@@ -35,7 +35,8 @@ class ReportedUserDetailViewModel(
     }
 
     fun load() {
-        _uiState.value = ReportedUserDetailUiState.Loading
+        // Recargar tras una acción conserva el contenido: volver a "cargando" repetiría la recarga sin fin.
+        if (_uiState.value !is ReportedUserDetailUiState.Success) _uiState.value = ReportedUserDetailUiState.Loading
         viewModelScope.launch {
             getReportedUserAudit(report).fold(
                 onSuccess = { audit -> _uiState.value = ReportedUserDetailUiState.Success(audit) },

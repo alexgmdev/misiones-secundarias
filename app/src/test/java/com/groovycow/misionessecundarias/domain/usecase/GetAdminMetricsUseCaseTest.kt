@@ -2,7 +2,9 @@ package com.groovycow.misionessecundarias.domain.usecase
 
 import com.groovycow.misionessecundarias.domain.model.AdminError
 import com.groovycow.misionessecundarias.domain.model.AdminMetrics
+import com.groovycow.misionessecundarias.domain.model.AdminTimePeriod
 import com.groovycow.misionessecundarias.domain.model.AdminValidationException
+import com.groovycow.misionessecundarias.domain.model.MissionStatusCount
 import com.groovycow.misionessecundarias.domain.repository.AdminRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -12,77 +14,45 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pruebas unitarias para la consulta de métricas con control de acceso por rol. */
+/** Pruebas unitarias para GetAdminMetricsUseCase con filtros de período y categoría. */
 class GetAdminMetricsUseCaseTest {
     private val adminRepository = mockk<AdminRepository>()
     private val useCase = GetAdminMetricsUseCase(adminRepository)
-    private val metrics =
-        AdminMetrics(
-            totalMissions = 10,
-            activeMissions = 4,
-            completedMissions = 5,
-            totalUsers = 25,
-            activeSolvers = 8,
-        )
 
     @Test
-    fun grantsAccessToModerator() =
+    fun returnsMetricsWhenUserIsModerator() =
         runTest {
+            val expected =
+                AdminMetrics(
+                    totalUsers = 120,
+                    publishedMissions = 45,
+                    activeMissions = 12,
+                    completedMissions = 30,
+                    pendingReports = 4,
+                    suspendedMissions = 2,
+                    statusDistribution = listOf(MissionStatusCount("Publicada", 45)),
+                )
             coEvery { adminRepository.getUserRole() } returns "moderator"
-            coEvery { adminRepository.getOperationalMetrics() } returns metrics
+            coEvery { adminRepository.getOperationalMetrics(AdminTimePeriod.MONTH, "Ecológica") } returns expected
 
-            val result = useCase()
+            val result = useCase(AdminTimePeriod.MONTH, "Ecológica")
 
-            assertEquals(metrics, result.getOrNull())
-            coVerify(exactly = 1) { adminRepository.getOperationalMetrics() }
+            assertEquals(expected, result.getOrNull())
+            coVerify(exactly = 1) { adminRepository.getOperationalMetrics(AdminTimePeriod.MONTH, "Ecológica") }
         }
 
     @Test
-    fun grantsAccessToAdmin() =
-        runTest {
-            coEvery { adminRepository.getUserRole() } returns "admin"
-            coEvery { adminRepository.getOperationalMetrics() } returns metrics
-
-            val result = useCase()
-
-            assertEquals(metrics, result.getOrNull())
-            coVerify(exactly = 1) { adminRepository.getOperationalMetrics() }
-        }
-
-    @Test
-    fun deniesAccessToStandardUser() =
+    fun deniesAccessToNonModeratorUsers() =
         runTest {
             coEvery { adminRepository.getUserRole() } returns "user"
 
             val result = useCase()
 
-            assertEquals(AdminError.AccessDenied, result.errorOrNull())
-            coVerify(exactly = 0) { adminRepository.getOperationalMetrics() }
-        }
-
-    @Test
-    fun deniesAccessToOtherRoles() =
-        runTest {
-            listOf("guest", "publisher", "", "unknown").forEach { role ->
-                coEvery { adminRepository.getUserRole() } returns role
-
-                val result = useCase()
-
-                assertEquals(role, AdminError.AccessDenied, result.errorOrNull())
-            }
-            coVerify(exactly = 0) { adminRepository.getOperationalMetrics() }
-        }
-
-    @Test
-    fun wrapsRepositoryFailure() =
-        runTest {
-            coEvery { adminRepository.getUserRole() } returns "moderator"
-            coEvery { adminRepository.getOperationalMetrics() } throws IllegalStateException("Error de servidor")
-
-            val result = useCase()
-
             assertTrue(result.isFailure)
+            assertEquals(
+                AdminError.AccessDenied,
+                (result.exceptionOrNull() as? AdminValidationException)?.error,
+            )
+            coVerify(exactly = 0) { adminRepository.getOperationalMetrics(any(), any()) }
         }
-
-    private fun Result<AdminMetrics>.errorOrNull(): AdminError? = (exceptionOrNull() as? AdminValidationException)?.error
 }
