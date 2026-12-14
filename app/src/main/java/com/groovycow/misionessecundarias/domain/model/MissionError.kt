@@ -56,6 +56,12 @@ sealed interface MissionError {
     /** La misión no existe o no es visible para el usuario. */
     data object MissionNotFound : Start, Complete
 
+    /** Errores que impiden cancelar una misión creada (HU-038). */
+    sealed interface Cancel : MissionError
+
+    /** La misión ya no está en un estado desde el que pueda cancelarse. */
+    data object NotCancellable : Cancel
+
     /** Errores que impiden completar una misión en ejecución (HU-064). */
     sealed interface Complete : MissionError
 

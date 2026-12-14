@@ -33,6 +33,7 @@ fun MissionError.toMessage(): String =
         MissionError.ReasonTooLong -> "El motivo del cambio es demasiado largo"
         MissionError.DateUnchanged -> "La nueva fecha debe ser diferente a la actual"
         is MissionError.Start -> toStartMessage()
+        is MissionError.Cancel -> toCancelMessage()
         is MissionError.Complete -> toCompleteMessage()
     }
 
@@ -49,4 +50,9 @@ private fun MissionError.Start.toStartMessage(): String =
         MissionError.StartTooEarly -> "Aún no es la hora programada de la misión"
         MissionError.NotEnoughParticipants -> "Necesitas al menos un participante aceptado para iniciar"
         MissionError.MissionNotFound -> "No encontramos la misión"
+    }
+
+private fun MissionError.Cancel.toCancelMessage(): String =
+    when (this) {
+        MissionError.NotCancellable -> "Esta misión no se puede cancelar en su estado actual"
     }
