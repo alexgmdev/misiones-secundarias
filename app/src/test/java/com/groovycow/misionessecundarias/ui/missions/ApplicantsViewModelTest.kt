@@ -2,8 +2,11 @@ package com.groovycow.misionessecundarias.ui.missions
 
 import com.groovycow.misionessecundarias.domain.model.ApplicantProfile
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
+import com.groovycow.misionessecundarias.domain.model.CollectibleFrame
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.domain.model.PublicProgress
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPublicProgressUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -87,6 +90,33 @@ class ApplicantsViewModelTest {
         )
         assertFalse(message.contains("secret-token"))
         assertTrue(viewModel.uiState.value.isActionError)
+    }
+
+    @Test
+    fun loadApplicantsExposesProgressBySolverId() {
+        val getProgress = mockk<GetPublicProgressUseCase>()
+        val progress = PublicProgress("solver-1", 120, CollectibleFrame.BRONZE)
+        coEvery { getApplicants("mission-1") } returns Result.success(listOf(applicant))
+        coEvery { getProgress(listOf("solver-1")) } returns Result.success(mapOf("solver-1" to progress))
+        val viewModel = ApplicantsViewModel(getApplicants, updateStatus, mockk(), mockk(), getProgress)
+
+        viewModel.loadApplicants("mission-1")
+
+        assertEquals(mapOf("solver-1" to progress), viewModel.uiState.value.progress)
+    }
+
+    @Test
+    fun progressFailureKeepsApplicantsWithEmptyProgress() {
+        val getProgress = mockk<GetPublicProgressUseCase>()
+        coEvery { getApplicants("mission-1") } returns Result.success(listOf(applicant))
+        coEvery { getProgress(any()) } returns Result.failure(IllegalStateException("sin sql"))
+        val viewModel = ApplicantsViewModel(getApplicants, updateStatus, mockk(), mockk(), getProgress)
+
+        viewModel.loadApplicants("mission-1")
+
+        assertEquals(listOf(applicant), viewModel.uiState.value.applicants)
+        assertTrue(viewModel.uiState.value.progress.isEmpty())
+        assertNull(viewModel.uiState.value.error)
     }
 
     private fun loadedViewModel(): ApplicantsViewModel {

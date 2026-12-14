@@ -27,12 +27,7 @@ data class MyProfileUiState(
     val isLoading: Boolean = false,
     val error: ProfileError? = null,
     val progress: PlayerProgress = PlayerProgress.EMPTY,
-) {
-    companion object {
-        /** Nivel fijo que aún usa el perfil público (se reemplaza en la tarea del perfil público). */
-        const val LEVEL_LABEL = "Nivel 1"
-    }
-}
+)
 
 /**
  * ViewModel de Mi perfil (HU-006): consulta el perfil propio cada vez que se entra a la pantalla.

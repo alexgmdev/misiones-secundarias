@@ -43,7 +43,7 @@ class ApplicationRepositoryImpl(
                         Columns.raw(
                             "id,mission_id,solver_id,status,applied_at," +
                                 "applicant:profiles!applications_solver_id_fkey(" +
-                                "full_name,nickname,avatar_url,gender,description,level)",
+                                "full_name,nickname,avatar_url,gender,description)",
                         ),
                 ) {
                     filter { eq("mission_id", missionId) }
@@ -60,7 +60,7 @@ class ApplicationRepositoryImpl(
                 .select(
                     columns =
                         Columns.raw(
-                            "id,full_name,nickname,avatar_url,photo_url,gender,description,level",
+                            "id,full_name,nickname,avatar_url,photo_url,gender,description",
                         ),
                 ) {
                     filter { eq("id", userId) }

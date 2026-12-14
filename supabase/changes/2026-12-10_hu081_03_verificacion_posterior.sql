@@ -65,7 +65,8 @@ casos_xp(modalidad, segundos, esperado) AS (
            ('campo', 1800::bigint, 130), ('campo', 10800::bigint, 160),
            ('remota', NULL::bigint, 60), ('remota', 0::bigint, 60), ('remota', 59::bigint, 60),
            ('remota', 1800::bigint, 90), ('remota', 10800::bigint, 120)
-)
+),
+detalle AS (
 SELECT
     (SELECT count(*) = 2 AND bool_and(relrowsecurity) FROM tablas_nuevas)
         AS rls_activo_en_tablas_nuevas,

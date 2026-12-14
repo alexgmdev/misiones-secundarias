@@ -40,14 +40,14 @@ Leyenda: EN = spec `experiencia-niveles`; MC = spec `marcos-coleccionables`. RED
 - [x] 4.11 `ui/profile/backpack/BackpackScreen.kt`: 5 `PixelPanel`, "Se desbloquea en el nivel N", EQUIPAR/DESEQUIPAR, `PixelDialog` de error, vista previa con avatar propio (MC: Desbloqueados y bloqueados).
 - [x] 4.12 `ui/navigation/ProfileNavigation.kt` + `AppNavigation.kt`: `Backpack(fromProfile)`, `COLLECTIONS → Backpack(false)`, `onOpenBackpack`, `onBackpackBack` (MC: Acceso desde dos puntos).
 - [x] 4.13 `FramedAvatar` en menú (`AppNavigation`) y en Mi perfil (`MyProfileSections.kt`).
-- [ ] 4.14 **[COMPAÑERO]** RED+GREEN `PublicProfileViewModel` (`ui/missions`): progreso vía `GetPublicProgressUseCase`, fallo ⇒ nivel 1; `ui/profile/publicprofile/*` (`PublicProfileSheet`) con nivel real y `FramedAvatar`, reemplazando `LEVEL_LABEL` (EN: Perfil público de otro).
-- [ ] 4.15 **[COMPAÑERO]** `ui/missions/PublicProfileScreen.kt`: `FramedAvatar` alrededor del `AsyncImage`.
-- [ ] 4.16 **[COMPAÑERO]** RED+GREEN `ApplicantsViewModel(Test)`: mapa de progreso y fallback; `ui/missions/ApplicantCards.kt` `ApplicantAvatar` con `FramedAvatar` 48 dp.
-- [ ] 4.17 **[COMPAÑERO]** `domain/model/MissionApplicant.kt`, `ApplicantPublicProfile.kt`, `data/repository/ApplicationRepositoryImpl.kt`: quitar `level` (modelo y selects) (D11); ajustar `di/RepositoryModule.kt`.
+- [x] 4.14 **[COMPAÑERO]** RED+GREEN `PublicProfileViewModel` (`ui/missions`): progreso vía `GetPublicProgressUseCase`, fallo ⇒ nivel 1; `ui/profile/publicprofile/*` (`PublicProfileSheet`) con nivel real y `FramedAvatar`, reemplazando `LEVEL_LABEL` (EN: Perfil público de otro).
+- [x] 4.15 **[COMPAÑERO]** `ui/missions/PublicProfileScreen.kt`: `FramedAvatar` alrededor del `AsyncImage`.
+- [x] 4.16 **[COMPAÑERO]** RED+GREEN `ApplicantsViewModel(Test)`: mapa de progreso y fallback; `ui/missions/ApplicantCards.kt` `ApplicantAvatar` con `FramedAvatar` 48 dp.
+- [x] 4.17 **[COMPAÑERO]** `domain/model/MissionApplicant.kt`, `ApplicantPublicProfile.kt`, `data/repository/ApplicationRepositoryImpl.kt`: quitar `level` (modelo y selects) (D11); ajustar `di/RepositoryModule.kt`.
 
 ## Fase 5: Verificación final — 5 tareas
-- [ ] 5.1 `bash ./gradlew :app:testDebugUnitTest` verde.
-- [ ] 5.2 `ktlintCheck` y `detekt` sin errores.
-- [ ] 5.3 `assembleDebug` (o CI en `dev/*` si no hay SDK).
+- [x] 5.1 `bash ./gradlew :app:testDebugUnitTest` verde.
+- [x] 5.2 `ktlintCheck` y `detekt` sin errores.
+- [x] 5.3 `assembleDebug` (o CI en `dev/*` si no hay SDK).
 - [ ] 5.4 Con SQL sin aplicar: la app muestra Nivel 1, sin marco y Mochila con error (EN: Servidor sin columnas).
 - [ ] 5.5 Manual Gherkin HU-081..086 con SQL aplicado (`todo_ok = true`); verificar dos veces la misma participación; revisar el diff de archivos **[COMPAÑERO]**.

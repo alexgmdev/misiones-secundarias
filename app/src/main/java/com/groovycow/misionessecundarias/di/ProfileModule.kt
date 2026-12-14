@@ -55,6 +55,6 @@ val profileModule =
         viewModel { MyProfileViewModel(get(), get()) }
         viewModel { EditProfileViewModel(get(), get(), get(), get()) }
         viewModel { ProfileSummaryViewModel(get(), get(), get()) }
-        viewModel { PublicProfileViewModel(get(), get()) }
+        viewModel { PublicProfileViewModel(get(), get(), get()) }
         viewModel { MissionHistoryViewModel(get(), get()) }
     }
