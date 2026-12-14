@@ -2,6 +2,7 @@ package com.groovycow.misionessecundarias.ui.navigation
 
 import androidx.compose.runtime.Composable
 import com.groovycow.misionessecundarias.ui.onboarding.OnboardingScreen
+import com.groovycow.misionessecundarias.ui.profile.backpack.BackpackScreen
 import com.groovycow.misionessecundarias.ui.profile.edit.EditProfileScreen
 import com.groovycow.misionessecundarias.ui.profile.history.MissionHistoryScreen
 import com.groovycow.misionessecundarias.ui.profile.me.MyProfileScreen
@@ -26,6 +27,13 @@ sealed interface ProfileFlowDestination : AppDestination {
      * @property fromSettings `true` si se abrió desde Ajustes (al cerrar vuelve a Ajustes en lugar del menú).
      */
     data class Onboarding(val fromSettings: Boolean) : ProfileFlowDestination
+
+    /**
+     * Mochila de marcos coleccionables (HU-084).
+     *
+     * @property fromProfile `true` si se abrió desde Mi perfil (al volver regresa a Mi perfil en lugar del menú).
+     */
+    data class Backpack(val fromProfile: Boolean) : ProfileFlowDestination
 }
 
 /**
@@ -38,6 +46,8 @@ sealed interface ProfileFlowDestination : AppDestination {
  * @param onEditProfile Acción del botón "Editar Perfil" de Mi perfil.
  * @param onOpenHistory Acción del botón "Histórico de Misiones" de Mi perfil.
  * @param onHistoryBack Acción al volver desde el historial (vuelve a Mi perfil).
+ * @param onOpenBackpack Acción del botón "MOCHILA" de Mi perfil.
+ * @param onBackpackBack Acción al volver de la Mochila; recibe `fromProfile`.
  * @param onProfileEdited Acción al guardar (o cancelar) la edición del perfil: vuelve a Mi perfil.
  */
 @Composable
@@ -47,6 +57,8 @@ internal fun ProfileFlowRoute(
     onOnboardingFinished: (fromSettings: Boolean) -> Unit = {},
     onEditProfile: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenBackpack: () -> Unit = {},
+    onBackpackBack: (fromProfile: Boolean) -> Unit = {},
     onProfileEdited: () -> Unit = {},
     onHistoryBack: () -> Unit = onBack,
 ) {
@@ -54,9 +66,16 @@ internal fun ProfileFlowRoute(
         is ProfileFlowDestination.Onboarding ->
             OnboardingScreen(fromSettings = destination.fromSettings, onFinish = onOnboardingFinished)
         ProfileFlowDestination.MyProfile ->
-            MyProfileScreen(onBack = onBack, onEditProfile = onEditProfile, onOpenHistory = onOpenHistory)
+            MyProfileScreen(
+                onBack = onBack,
+                onEditProfile = onEditProfile,
+                onOpenHistory = onOpenHistory,
+                onOpenBackpack = onOpenBackpack,
+            )
         ProfileFlowDestination.EditProfile ->
             EditProfileScreen(onBack = onProfileEdited, onSaved = onProfileEdited)
+        is ProfileFlowDestination.Backpack ->
+            BackpackScreen(onBack = { onBackpackBack(destination.fromProfile) })
         ProfileFlowDestination.MissionHistory ->
             MissionHistoryScreen(onBack = onHistoryBack)
     }

@@ -20,6 +20,7 @@ import org.koin.androidx.compose.koinViewModel
  * @param onBack Acción al volver al menú.
  * @param onEditProfile Acción del botón "Editar Perfil".
  * @param onOpenHistory Acción del botón "Histórico de Misiones".
+ * @param onOpenBackpack Acción del botón "MOCHILA".
  * @param viewModel ViewModel de la pantalla.
  */
 @Composable
@@ -27,6 +28,7 @@ fun MyProfileScreen(
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenBackpack: () -> Unit,
     viewModel: MyProfileViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -36,6 +38,7 @@ fun MyProfileScreen(
         onBack = onBack,
         onEditProfile = onEditProfile,
         onOpenHistory = onOpenHistory,
+        onOpenBackpack = onOpenBackpack,
         onRetry = viewModel::retry,
     )
 }
@@ -46,6 +49,7 @@ private fun MyProfileContent(
     onBack: () -> Unit,
     onEditProfile: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenBackpack: () -> Unit,
     onRetry: () -> Unit,
 ) {
     Scaffold(containerColor = PixelColors.Night) { padding ->
@@ -55,7 +59,13 @@ private fun MyProfileContent(
                 val profile = state.profile
                 when {
                     profile != null ->
-                        ProfileBody(profile = profile, onEditProfile = onEditProfile, onOpenHistory = onOpenHistory)
+                        ProfileBody(
+                            profile = profile,
+                            progress = state.progress,
+                            onEditProfile = onEditProfile,
+                            onOpenHistory = onOpenHistory,
+                            onOpenBackpack = onOpenBackpack,
+                        )
                     state.error != null -> ProfileErrorPanel(error = state.error, onRetry = onRetry)
                     else -> ProfileLoadingPanel()
                 }

@@ -52,9 +52,9 @@ val profileModule =
         factory { GetMissionLogbookSectionsUseCase(get()) }
 
         viewModel { InitialProfileViewModel(get(), get()) }
-        viewModel { MyProfileViewModel(get()) }
+        viewModel { MyProfileViewModel(get(), get()) }
         viewModel { EditProfileViewModel(get(), get(), get(), get()) }
-        viewModel { ProfileSummaryViewModel(get()) }
+        viewModel { ProfileSummaryViewModel(get(), get(), get()) }
         viewModel { PublicProfileViewModel(get(), get()) }
         viewModel { MissionHistoryViewModel(get(), get()) }
     }

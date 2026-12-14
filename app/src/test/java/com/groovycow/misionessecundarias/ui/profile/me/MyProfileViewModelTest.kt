@@ -2,11 +2,14 @@ package com.groovycow.misionessecundarias.ui.profile.me
 
 import com.groovycow.misionessecundarias.domain.model.AvatarId
 import com.groovycow.misionessecundarias.domain.model.Gender
+import com.groovycow.misionessecundarias.domain.model.PlayerProgress
 import com.groovycow.misionessecundarias.domain.model.Profile
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.usecase.GetMyProfileUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetMyProgressUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
+import com.groovycow.misionessecundarias.ui.components.XpDisplay
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -14,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -22,6 +26,12 @@ class MyProfileViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val getMyProfile = mockk<GetMyProfileUseCase>()
+    private val getMyProgress = mockk<GetMyProgressUseCase>()
+
+    @Before
+    fun stubProgress() {
+        coEvery { getMyProgress() } returns Result.success(PlayerProgress.EMPTY)
+    }
 
     private fun profile(description: String? = "Me gusta ayudar") =
         Profile(
@@ -37,7 +47,7 @@ class MyProfileViewModelTest {
     @Test
     fun loadShowsProfileData() {
         coEvery { getMyProfile() } returns Result.success(profile())
-        val vm = MyProfileViewModel(getMyProfile)
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
 
         vm.load()
 
@@ -52,7 +62,7 @@ class MyProfileViewModelTest {
     @Test
     fun profileWithoutDescriptionLoadsWithoutFailing() {
         coEvery { getMyProfile() } returns Result.success(profile(description = null))
-        val vm = MyProfileViewModel(getMyProfile)
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
 
         vm.load()
 
@@ -63,7 +73,7 @@ class MyProfileViewModelTest {
     @Test
     fun loadFailureShowsErrorAndRetryRecovers() {
         coEvery { getMyProfile() } returns Result.failure(ProfileException(ProfileError.ServerError))
-        val vm = MyProfileViewModel(getMyProfile)
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
 
         vm.load()
         assertEquals(ProfileError.ServerError, vm.uiState.value.error)
@@ -81,7 +91,7 @@ class MyProfileViewModelTest {
     @Test
     fun unknownFailureMapsToServerError() {
         coEvery { getMyProfile() } returns Result.failure(IllegalStateException("boom"))
-        val vm = MyProfileViewModel(getMyProfile)
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
 
         vm.load()
 
@@ -91,7 +101,7 @@ class MyProfileViewModelTest {
     @Test
     fun reloadReflectsUpdatedProfile() {
         coEvery { getMyProfile() } returns Result.success(profile())
-        val vm = MyProfileViewModel(getMyProfile)
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
         vm.load()
 
         coEvery { getMyProfile() } returns Result.success(profile().copy(nickname = "ExplorerCali"))
@@ -101,7 +111,26 @@ class MyProfileViewModelTest {
     }
 
     @Test
-    fun levelIsAlwaysLevelOne() {
-        assertEquals("Nivel 1", MyProfileUiState.LEVEL_LABEL)
+    fun levelComesFromProgress() {
+        coEvery { getMyProfile() } returns Result.success(profile())
+        coEvery { getMyProgress() } returns Result.success(PlayerProgress(xpTotal = 1250, equippedFrame = null, unseenXpBefore = null))
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
+
+        vm.load()
+
+        assertEquals("Nivel 4 - 350 / 500 XP", XpDisplay.from(vm.uiState.value.progress.xpTotal).fullLabel)
+    }
+
+    @Test
+    fun levelFallsBackToOneWhenProgressFails() {
+        coEvery { getMyProfile() } returns Result.success(profile())
+        coEvery { getMyProgress() } returns Result.failure(IllegalStateException("boom"))
+        val vm = MyProfileViewModel(getMyProfile, getMyProgress)
+
+        vm.load()
+
+        assertEquals(PlayerProgress.EMPTY, vm.uiState.value.progress)
+        assertNull(vm.uiState.value.error)
+        assertTrue(vm.uiState.value.profile != null)
     }
 }

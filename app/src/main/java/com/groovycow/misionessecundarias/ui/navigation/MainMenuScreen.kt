@@ -1,5 +1,8 @@
 package com.groovycow.misionessecundarias.ui.navigation
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,7 +12,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +33,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +45,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.R
+import com.groovycow.misionessecundarias.domain.model.PlayerProgress
+import com.groovycow.misionessecundarias.ui.components.PixelXpBar
+import com.groovycow.misionessecundarias.ui.components.XpAnimationPlan
+import com.groovycow.misionessecundarias.ui.components.XpDisplay
 
 enum class MainMenuDestination(
     val title: String,
@@ -65,6 +73,8 @@ fun MainMenuScreen(
     username: String? = null,
     avatar: (@Composable () -> Unit)? = null,
     showAdminPanel: Boolean = false,
+    progress: PlayerProgress = PlayerProgress.EMPTY,
+    onXpAnimationFinished: (Int) -> Unit = {},
 ) {
     Scaffold(containerColor = PixelBg) { paddingValues ->
         Box(
@@ -92,7 +102,11 @@ fun MainMenuScreen(
                 )
 
                 // Tarjeta de Nivel y XP
-                XpLevelCard()
+                XpLevelCard(
+                    xpTotal = progress.xpTotal,
+                    animateFromXp = XpAnimationPlan.startXp(progress.xpTotal, progress.unseenXpBefore),
+                    onAnimationFinished = { onXpAnimationFinished(progress.xpTotal) },
+                )
 
                 // Título principal retro
                 TitleSection()
@@ -350,8 +364,27 @@ private fun HeaderSection(
     }
 }
 
+/**
+ * Tarjeta de nivel y XP del menú. Si [animateFromXp] no es nulo anima la XP desde ese valor hasta [xpTotal]
+ * (la barra se vacía al subir de nivel) y al terminar invoca [onAnimationFinished].
+ */
 @Composable
-private fun XpLevelCard() {
+private fun XpLevelCard(
+    xpTotal: Int,
+    animateFromXp: Int?,
+    onAnimationFinished: () -> Unit,
+) {
+    val fraction = remember { Animatable(if (animateFromXp == null) 1f else 0f) }
+    LaunchedEffect(xpTotal, animateFromXp) {
+        if (animateFromXp != null) {
+            fraction.snapTo(0f)
+            fraction.animateTo(1f, tween(durationMillis = XP_ANIMATION_MILLIS, easing = LinearEasing))
+            onAnimationFinished()
+        }
+    }
+    val shownXp =
+        if (animateFromXp == null) xpTotal else XpAnimationPlan.xpAt(animateFromXp, xpTotal, fraction.value)
+    val display = XpDisplay.from(shownXp)
     PixelArtCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(
@@ -360,13 +393,13 @@ private fun XpLevelCard() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "NIVEL 1",
+                    text = display.levelTitle,
                     color = PixelGold,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    text = "340 / 500 XP",
+                    text = display.xpLabel,
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -375,34 +408,12 @@ private fun XpLevelCard() {
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Barra de progreso pixel art dividida en bloques
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(20.dp)
-                        .background(PixelBg)
-                        .border(2.dp, PixelBorder)
-                        .padding(2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                for (block in 1..10) {
-                    val isFilled = block <= 7
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(if (isFilled) PixelGold else PixelBg)
-                                .border(1.dp, if (isFilled) PixelBorder else Color.Transparent),
-                    )
-                }
-            }
+            PixelXpBar(filledBlocks = display.filledBlocks)
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Te faltan 160 XP para el nivel 2",
+                text = display.remainingLabel,
                 color = Color(0xFFA0AABF),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -410,6 +421,8 @@ private fun XpLevelCard() {
         }
     }
 }
+
+private const val XP_ANIMATION_MILLIS = 1200
 
 @Composable
 private fun TitleSection() {
