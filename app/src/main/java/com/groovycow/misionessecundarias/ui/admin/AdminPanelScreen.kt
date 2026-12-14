@@ -67,6 +67,7 @@ fun AdminPanelScreen(
     viewModel: AdminPanelViewModel = koinViewModel(),
     onOpenPublicationMetrics: (() -> Unit)? = null,
     onOpenAppeals: (() -> Unit)? = null,
+    onOpenPermissions: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val signOutViewModel: ModeratorSignOutViewModel = koinViewModel()
@@ -118,7 +119,7 @@ fun AdminPanelScreen(
                 is AdminPanelUiState.Error ->
                     Column(modifier = contentModifier.padding(horizontal = 16.dp)) {
                         // Las apelaciones y las métricas agregadas no dependen de esta consulta.
-                        PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics)
+                        PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics, onOpenPermissions)
                         PixelStateMessage(
                             title = "Sin métricas",
                             message = "No se pudieron cargar las métricas operativas.",
@@ -131,7 +132,7 @@ fun AdminPanelScreen(
                         modifier = contentModifier.verticalScroll(scrollState).padding(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics)
+                        PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics, onOpenPermissions)
                         PriorityReportsSection(state.metrics.priorityReports, onOpenReports, onNavigateToReport)
                         SummarySection(state.metrics)
                         FiltersSection(
@@ -152,14 +153,18 @@ fun AdminPanelScreen(
 private fun PanelShortcuts(
     onOpenAppeals: (() -> Unit)?,
     onOpenPublicationMetrics: (() -> Unit)?,
+    onOpenPermissions: (() -> Unit)?,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        onOpenAppeals?.let {
-            PixelTextButton("APELACIONES", it, Modifier.weight(1f), PixelColors.Gold, PixelColors.OnGold)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            onOpenAppeals?.let {
+                PixelTextButton("APELACIONES", it, Modifier.weight(1f), PixelColors.Gold, PixelColors.OnGold)
+            }
+            onOpenPublicationMetrics?.let {
+                PixelTextButton("MÉTRICAS", it, Modifier.weight(1f), PixelColors.Diamond, PixelColors.OnDiamond)
+            }
         }
-        onOpenPublicationMetrics?.let {
-            PixelTextButton("MÉTRICAS", it, Modifier.weight(1f), PixelColors.Diamond, PixelColors.OnDiamond)
-        }
+        onOpenPermissions?.let { PixelActionButton("PERMISOS DE MODERADOR", it) }
     }
 }
 

@@ -44,6 +44,7 @@ import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
 import com.groovycow.misionessecundarias.ui.moderation.AccountAppealsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
+import com.groovycow.misionessecundarias.ui.moderation.ModeratorPermissionsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailScreen
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsScreen
@@ -129,6 +130,9 @@ sealed interface AppDestination {
 
     /** Normas comunitarias estáticas, abiertas desde Ajustes (HU-121). */
     data object CommunityRules : AppDestination
+
+    /** Permisos del rol de moderador (HU-120). */
+    data object ModeratorPermissions : AppDestination
 
     /** Seguimiento de los reportes enviados por el usuario (HU-103). */
     data object MyReports : AppDestination
@@ -540,7 +544,12 @@ private fun AppNavigationDestinationHost(
                 onSignedOut = { signOutToLogin() },
                 onOpenPublicationMetrics = { destination = AppDestination.PublicationMetrics },
                 onOpenAppeals = { destination = AppDestination.AccountAppeals },
+                onOpenPermissions = { destination = AppDestination.ModeratorPermissions },
             )
+        }
+
+        AppDestination.ModeratorPermissions -> {
+            ModeratorPermissionsScreen(onBack = { destination = AppDestination.AdminPanel })
         }
 
         AppDestination.AccountAppeals -> {
