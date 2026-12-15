@@ -42,7 +42,9 @@ import com.groovycow.misionessecundarias.ui.missions.PostulantesScreen
 import com.groovycow.misionessecundarias.ui.missions.create.CreateMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.edit.EditMissionScreen
 import com.groovycow.misionessecundarias.ui.missions.live.LiveMissionPanelScreen
+import com.groovycow.misionessecundarias.ui.moderation.AccountAppealsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ModerationReportsScreen
+import com.groovycow.misionessecundarias.ui.moderation.ModeratorPermissionsScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedMissionDetailScreen
 import com.groovycow.misionessecundarias.ui.moderation.ReportedUserDetailScreen
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsScreen
@@ -54,6 +56,7 @@ import com.groovycow.misionessecundarias.ui.profile.publicprofile.PublicProfileS
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileScreen
 import com.groovycow.misionessecundarias.ui.reports.MyReportsScreen
 import com.groovycow.misionessecundarias.ui.settings.ChangePasswordScreen
+import com.groovycow.misionessecundarias.ui.settings.CommunityRulesScreen
 import com.groovycow.misionessecundarias.ui.settings.SettingsScreen
 import org.koin.androidx.compose.koinViewModel
 
@@ -125,6 +128,12 @@ sealed interface AppDestination {
     /** Cambio de contraseña con la sesión activa, abierto desde Ajustes → Seguridad (HU-010). */
     data object ChangePassword : AppDestination
 
+    /** Normas comunitarias estáticas, abiertas desde Ajustes (HU-121). */
+    data object CommunityRules : AppDestination
+
+    /** Permisos del rol de moderador (HU-120). */
+    data object ModeratorPermissions : AppDestination
+
     /** Seguimiento de los reportes enviados por el usuario (HU-103). */
     data object MyReports : AppDestination
 
@@ -136,6 +145,8 @@ sealed interface AppDestination {
 
     /** Cola de Reportes de Moderación (HU - Moderación y Seguridad). */
     data object ModerationReports : AppDestination
+
+    data object AccountAppeals : AppDestination
 
     /** Contexto de una misión denunciada para auditoría. */
     data class ReportedMissionDetail(val report: ModerationReport) : AppDestination
@@ -232,6 +243,9 @@ fun AppNavigation() {
         enabled = currentDestination is AppDestination.ReportedMissionDetail || currentDestination is AppDestination.ReportedUserDetail,
     ) {
         destination = AppDestination.ModerationReports
+    }
+    BackHandler(enabled = currentDestination == AppDestination.AccountAppeals) {
+        destination = AppDestination.AdminPanel
     }
     BackHandler(enabled = currentDestination == AppDestination.PublicationMetrics) {
         destination = AppDestination.AdminPanel
@@ -352,7 +366,7 @@ private fun AppNavigationDestinationHost(
             }
         }
 
-        AppDestination.AccountAppeal -> AccountAppealScreen()
+        AppDestination.AccountAppeal -> AccountAppealScreen(onSignedOut = { signOutToLogin() })
 
         AppDestination.InitialProfile -> {
             InitialProfileScreen(
@@ -447,6 +461,10 @@ private fun AppNavigationDestinationHost(
                     selectedMission = started
                     destination = AppDestination.LiveMissionPanel
                 },
+                onMissionCancelled = { cancelled ->
+                    selectedMission = cancelled
+                    destination = AppDestination.MyMissions
+                },
             )
         }
         AppDestination.LiveMissionPanel -> {
@@ -484,6 +502,7 @@ private fun AppNavigationDestinationHost(
             SettingsScreen(
                 onBack = { destination = AppDestination.MainMenu },
                 onChangePassword = { destination = AppDestination.ChangePassword },
+                onOpenCommunityRules = { destination = AppDestination.CommunityRules },
                 onOpenMyReports = { destination = AppDestination.MyReports },
                 onOpenGuide = { destination = ProfileFlowDestination.Onboarding(fromSettings = true) },
                 onSignedOut = {
@@ -507,6 +526,10 @@ private fun AppNavigationDestinationHost(
             ChangePasswordScreen(onBack = { destination = AppDestination.Settings })
         }
 
+        AppDestination.CommunityRules -> {
+            CommunityRulesScreen(onBack = { destination = AppDestination.Settings })
+        }
+
         AppDestination.AdminPanel -> {
             AdminPanelScreen(
                 onBack = { destination = AppDestination.MainMenu },
@@ -520,7 +543,17 @@ private fun AppNavigationDestinationHost(
                 },
                 onSignedOut = { signOutToLogin() },
                 onOpenPublicationMetrics = { destination = AppDestination.PublicationMetrics },
+                onOpenAppeals = { destination = AppDestination.AccountAppeals },
+                onOpenPermissions = { destination = AppDestination.ModeratorPermissions },
             )
+        }
+
+        AppDestination.ModeratorPermissions -> {
+            ModeratorPermissionsScreen(onBack = { destination = AppDestination.AdminPanel })
+        }
+
+        AppDestination.AccountAppeals -> {
+            AccountAppealsScreen(onBack = { destination = AppDestination.AdminPanel })
         }
 
         AppDestination.PublicationMetrics -> {
@@ -586,6 +619,7 @@ private fun MissionApplicantsDestination(
     mission: Mission?,
     onNavigate: (AppDestination) -> Unit,
     onMissionStarted: (Mission) -> Unit,
+    onMissionCancelled: (Mission) -> Unit,
 ) {
     if (mission == null) {
         onNavigate(AppDestination.MissionList)
@@ -598,6 +632,7 @@ private fun MissionApplicantsDestination(
             maxParticipants = mission.maxParticipants,
             onOpenLivePanel = { onNavigate(AppDestination.LiveMissionPanel) },
             onMissionStarted = onMissionStarted,
+            onMissionCancelled = onMissionCancelled,
         )
     }
 }

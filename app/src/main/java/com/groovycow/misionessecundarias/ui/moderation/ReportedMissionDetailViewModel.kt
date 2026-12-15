@@ -31,7 +31,8 @@ class ReportedMissionDetailViewModel(
     val uiState: StateFlow<ReportedMissionDetailUiState> = _uiState.asStateFlow()
 
     fun load() {
-        _uiState.value = ReportedMissionDetailUiState.Loading
+        // Recargar tras una acción conserva el contenido: volver a "cargando" repetiría la recarga sin fin.
+        if (_uiState.value !is ReportedMissionDetailUiState.Success) _uiState.value = ReportedMissionDetailUiState.Loading
         viewModelScope.launch {
             getReportedMissionContext(report).fold(
                 onSuccess = { mission -> _uiState.value = ReportedMissionDetailUiState.Success(mission) },

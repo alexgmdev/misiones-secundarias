@@ -23,6 +23,9 @@ interface MissionRepository {
     /** Cambia a "En progreso" una misión propia publicada o asignada y devuelve el estado resultante. */
     suspend fun startMission(id: String): Mission
 
+    /** Cambia a "Cancelada" una misión propia publicada o asignada y devuelve el estado resultante (HU-038). */
+    suspend fun cancelMission(id: String): Mission
+
     /** Cambia a "Completada" una misión propia en progreso y devuelve el estado resultante. */
     suspend fun completeMission(id: String): Mission
 
