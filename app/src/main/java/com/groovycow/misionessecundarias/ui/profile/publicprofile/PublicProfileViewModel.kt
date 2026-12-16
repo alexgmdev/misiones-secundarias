@@ -11,6 +11,7 @@ import com.groovycow.misionessecundarias.domain.usecase.BlockUserUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProgressUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,7 +95,7 @@ class PublicProfileViewModel(
                         if (ownProfile) {
                             false
                         } else {
-                            userBlockRepository.getBlockedUserIds().getOrNull()?.contains(userId) == true
+                            isBlockedBy(userId)
                         }
                     val progress = getPublicProgress?.invoke(listOf(userId))?.getOrNull()?.get(userId)
 
@@ -177,5 +178,30 @@ class PublicProfileViewModel(
                 blockCompleted = false,
                 blockError = null,
             )
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private suspend fun isBlockedBy(userId: String): Boolean {
+        val blockedIds =
+            try {
+                userBlockRepository.getBlockedUserIds().getOrNull()
+            } catch (exception: RuntimeException) {
+                if (exception is CancellationException) throw exception
+                null
+            }
+
+        if (blockedIds != null) {
+            return blockedIds.contains(userId)
+        }
+
+        val direct =
+            try {
+                userBlockRepository.isUserBlocked(userId).getOrNull()
+            } catch (exception: RuntimeException) {
+                if (exception is CancellationException) throw exception
+                null
+            }
+
+        return direct == true
     }
 }
