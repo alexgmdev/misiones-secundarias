@@ -1,22 +1,26 @@
 ﻿package com.groovycow.misionessecundarias.ui.missions
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,12 +28,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.groovycow.misionessecundarias.domain.model.CreateForumProposal
 import com.groovycow.misionessecundarias.domain.model.MissionForumProposal
 import com.groovycow.misionessecundarias.domain.model.MissionForumQuestion
 import org.koin.androidx.compose.koinViewModel
+
+// Paleta de Colores Pixel Art
+private val PixelBg = Color(0xFF12172A)
+private val PixelCardBg = Color(0xFF1E2542)
+private val PixelBorder = Color(0xFF0B0D18)
+private val PixelGreen = Color(0xFF6FD45A)
+private val PixelGold = Color(0xFFF2B632)
+private val PixelBlue = Color(0xFF5BB3F0)
+private val PixelPurple = Color(0xFFB79CF5)
+private val PixelCoral = Color(0xFFE85D3F)
+private val PixelDisabledBg = Color(0xFF323B5C)
+private val PixelMutedText = Color(0xFFA0AABF)
+private val PixelGrass = Color(0xFF5FB544)
+private val PixelDirt = Color(0xFF6B4A2F)
 
 @Composable
 fun MissionForumScreen(
@@ -65,185 +88,289 @@ fun MissionForumScreen(
         proposalViewModel.loadProposals(missionId)
     }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+    Scaffold(containerColor = PixelBg) { paddingValues ->
+        LazyColumn(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextButton(onClick = onBack) {
-                Text("Volver")
-            }
-            Text(
-                text = "Foro de la misión",
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-
-        Text(
-            text = missionTitle,
-            style = MaterialTheme.typography.titleMedium,
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        MissionForumForms(
-            questionTitle = questionTitle,
-            questionContent = questionContent,
-            onQuestionTitleChange = { questionTitle = it },
-            onQuestionContentChange = { questionContent = it },
-            isCreatingQuestion = uiState.isCreating,
-            onPublishQuestion = {
-                viewModel.publishQuestion(missionId, questionTitle, questionContent)
-                questionTitle = ""
-                questionContent = ""
-            },
-            proposalTitle = proposalTitle,
-            proposalDescription = proposalDescription,
-            optionFor = optionFor,
-            optionAgainst = optionAgainst,
-            onProposalTitleChange = { proposalTitle = it },
-            onProposalDescriptionChange = { proposalDescription = it },
-            onOptionForChange = { optionFor = it },
-            onOptionAgainstChange = { optionAgainst = it },
-            isCreatingProposal = proposalState.isCreating,
-            onPublishProposal = {
-                proposalViewModel.publishProposal(
-                    CreateForumProposal(
-                        missionId = missionId,
-                        title = proposalTitle,
-                        description = proposalDescription,
-                        optionFor = optionFor,
-                        optionAgainst = optionAgainst,
-                    ),
+            item {
+                MissionForumHeader(
+                    missionTitle = missionTitle,
+                    onBack = onBack,
                 )
-                proposalTitle = ""
-                proposalDescription = ""
-                optionFor = "A favor"
-                optionAgainst = "En contra"
-            },
-        )
-
-        uiState.error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-
-        proposalState.error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-
-        proposalState.successMessage?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        when {
-            uiState.isLoading || proposalState.isLoading -> {
-                CircularProgressIndicator()
             }
 
-            else -> {
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            item {
+                MissionForumForms(
+                    questionTitle = questionTitle,
+                    questionContent = questionContent,
+                    onQuestionTitleChange = { questionTitle = it },
+                    onQuestionContentChange = { questionContent = it },
+                    isCreatingQuestion = uiState.isCreating,
+                    onPublishQuestion = {
+                        viewModel.publishQuestion(missionId, questionTitle, questionContent)
+                        questionTitle = ""
+                        questionContent = ""
+                    },
+                    proposalTitle = proposalTitle,
+                    proposalDescription = proposalDescription,
+                    optionFor = optionFor,
+                    optionAgainst = optionAgainst,
+                    onProposalTitleChange = { proposalTitle = it },
+                    onProposalDescriptionChange = { proposalDescription = it },
+                    onOptionForChange = { optionFor = it },
+                    onOptionAgainstChange = { optionAgainst = it },
+                    isCreatingProposal = proposalState.isCreating,
+                    onPublishProposal = {
+                        proposalViewModel.publishProposal(
+                            CreateForumProposal(
+                                missionId = missionId,
+                                title = proposalTitle,
+                                description = proposalDescription,
+                                optionFor = optionFor,
+                                optionAgainst = optionAgainst,
+                            ),
+                        )
+                        proposalTitle = ""
+                        proposalDescription = ""
+                        optionFor = "A favor"
+                        optionAgainst = "En contra"
+                    },
+                )
+            }
+
+            uiState.error?.let { errorText ->
+                item {
+                    Text(
+                        text = errorText,
+                        color = PixelCoral,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            proposalState.error?.let { errorText ->
+                item {
+                    Text(
+                        text = errorText,
+                        color = PixelCoral,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            proposalState.successMessage?.let { successText ->
+                item {
+                    Text(
+                        text = successText,
+                        color = PixelGreen,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            when {
+                uiState.isLoading || proposalState.isLoading -> {
                     item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = PixelGold)
+                        }
+                    }
+                }
+
+                else -> {
+                    item {
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Propuestas de votación",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "PROPUESTAS DE VOTACIÓN",
+                            color = PixelGold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
 
                     if (proposalState.proposals.isEmpty()) {
                         item {
-                            Text("Todavía no hay propuestas de votación.")
+                            PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Todavía no hay propuestas de votación.",
+                                    color = PixelMutedText,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    } else {
+                        items(
+                            items = proposalState.proposals,
+                            key = { "proposal_${it.id}" },
+                        ) { proposal ->
+                            MissionForumProposalCard(
+                                proposal = proposal,
+                                isVoting = proposalState.votingProposalId == proposal.id,
+                                onVote = { voteFor ->
+                                    proposalViewModel.vote(proposal.id, voteFor)
+                                },
+                            )
                         }
                     }
 
-                    items(
-                        items = proposalState.proposals,
-                        key = { "proposal_${it.id}" },
-                    ) { proposal ->
-                        MissionForumProposalCard(
-                            proposal = proposal,
-                            isVoting = proposalState.votingProposalId == proposal.id,
-                            onVote = { voteFor ->
-                                proposalViewModel.vote(proposal.id, voteFor)
-                            },
-                        )
-                    }
-
                     item {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Preguntas del foro",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "PREGUNTAS DEL FORO",
+                            color = PixelGold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
                         )
                     }
 
                     if (uiState.questions.isEmpty()) {
                         item {
-                            Text("Todavía no hay preguntas en este foro.")
-                        }
-                    }
-
-                    items(
-                        items = uiState.questions,
-                        key = { "question_${it.id}" },
-                    ) { question ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { selectedQuestion = question },
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                            ) {
+                            PixelArtCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = question.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(text = question.content)
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "Publicado por: ${
-                                        question.author?.nickname
-                                            ?: question.author?.fullName
-                                            ?: "Usuario"
-                                    }",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-
-                                Text(
-                                    text = "Ver conversación",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = "Todavía no hay preguntas en este foro.",
+                                    color = PixelMutedText,
+                                    fontSize = 13.sp,
                                 )
                             }
                         }
+                    } else {
+                        items(
+                            items = uiState.questions,
+                            key = { "question_${it.id}" },
+                        ) { question ->
+                            QuestionCardItem(
+                                question = question,
+                                onClick = { selectedQuestion = question },
+                            )
+                        }
                     }
                 }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                PixelGroundFooter()
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissionForumHeader(
+    missionTitle: String,
+    onBack: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PixelArtButton(
+                onClick = onBack,
+                backgroundColor = PixelBlue,
+                paddingHorizontal = 12.dp,
+                paddingVertical = 6.dp,
+                shadowOffset = 4.dp,
+            ) {
+                Text(
+                    text = "VOLVER",
+                    color = PixelBorder,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            Text(
+                text = "FORO DE LA MISIÓN",
+                color = PixelGold,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+
+        PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Text(
+                    text = "MISIÓN ACTUAL",
+                    color = PixelBlue,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = missionTitle,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuestionCardItem(
+    question: MissionForumQuestion,
+    onClick: () -> Unit,
+) {
+    PixelArtCard(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick),
+    ) {
+        Column {
+            Text(
+                text = question.title,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = question.content,
+                color = PixelMutedText,
+                fontSize = 13.sp,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Publicado por: ${
+                        question.author?.nickname
+                            ?: question.author?.fullName
+                            ?: "Usuario"
+                    }",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Text(
+                    text = "VER DEBATE >",
+                    color = PixelGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
             }
         }
     }
@@ -268,96 +395,158 @@ private fun MissionForumForms(
     isCreatingProposal: Boolean,
     onPublishProposal: () -> Unit,
 ) {
-    Text("Publicar una pregunta", style = MaterialTheme.typography.titleMedium)
-
-    OutlinedTextField(
-        value = questionTitle,
-        onValueChange = onQuestionTitleChange,
-        label = { Text("Título") },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-    )
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    OutlinedTextField(
-        value = questionContent,
-        onValueChange = onQuestionContentChange,
-        label = { Text("Escribe tu pregunta") },
-        modifier = Modifier.fillMaxWidth(),
-        minLines = 2,
-        maxLines = 3,
-    )
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    Button(
-        onClick = onPublishQuestion,
-        enabled =
-            !isCreatingQuestion &&
-                questionTitle.trim().length in 5..120 &&
-                questionContent.trim().length in 10..2000,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(if (isCreatingQuestion) "Publicando..." else "Publicar pregunta")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Text("Crear propuesta de votación", style = MaterialTheme.typography.titleMedium)
-
-    OutlinedTextField(
-        value = proposalTitle,
-        onValueChange = onProposalTitleChange,
-        label = { Text("Tema de la propuesta") },
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-    )
-
-    OutlinedTextField(
-        value = proposalDescription,
-        onValueChange = onProposalDescriptionChange,
-        label = { Text("Descripción") },
-        modifier = Modifier.fillMaxWidth(),
-        minLines = 2,
-        maxLines = 3,
-    )
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedTextField(
-            value = optionFor,
-            onValueChange = onOptionForChange,
-            label = { Text("Opción 1") },
-            modifier = Modifier.weight(1f),
-            singleLine = true,
+    val textFieldColors =
+        OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = PixelGold,
+            unfocusedBorderColor = PixelBorder,
+            focusedContainerColor = PixelBg,
+            unfocusedContainerColor = PixelBg,
+            focusedLabelColor = PixelGold,
+            unfocusedLabelColor = PixelMutedText,
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
         )
 
-        OutlinedTextField(
-            value = optionAgainst,
-            onValueChange = onOptionAgainstChange,
-            label = { Text("Opción 2") },
-            modifier = Modifier.weight(1f),
-            singleLine = true,
-        )
-    }
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Formulario Publicar Pregunta
+        PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Text(
+                    text = "PUBLICAR PREGUNTA",
+                    color = PixelGold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
 
-    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-    Button(
-        onClick = onPublishProposal,
-        enabled =
-            !isCreatingProposal &&
-                proposalTitle.trim().length in 5..120 &&
-                proposalDescription.trim().length in 10..1000 &&
-                optionFor.trim().length in 1..80 &&
-                optionAgainst.trim().length in 1..80 &&
-                !optionFor.trim().equals(optionAgainst.trim(), ignoreCase = true),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(if (isCreatingProposal) "Publicando propuesta..." else "Publicar propuesta")
+                OutlinedTextField(
+                    value = questionTitle,
+                    onValueChange = onQuestionTitleChange,
+                    label = { Text("Título de la duda") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    colors = textFieldColors,
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = questionContent,
+                    onValueChange = onQuestionContentChange,
+                    label = { Text("Detalla tu consulta") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 3,
+                    colors = textFieldColors,
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                val isQuestionValid =
+                    !isCreatingQuestion &&
+                        questionTitle.trim().length in 5..120 &&
+                        questionContent.trim().length in 10..2000
+
+                PixelArtButton(
+                    onClick = onPublishQuestion,
+                    enabled = isQuestionValid,
+                    backgroundColor = PixelGreen,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (isCreatingQuestion) "PUBLICANDO..." else "PUBLICAR PREGUNTA",
+                        color = PixelBorder,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+
+        // Formulario Crear Propuesta
+        PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                Text(
+                    text = "CREAR PROPUESTA DE VOTACIÓN",
+                    color = PixelPurple,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = proposalTitle,
+                    onValueChange = onProposalTitleChange,
+                    label = { Text("Tema de la propuesta") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    colors = textFieldColors,
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = proposalDescription,
+                    onValueChange = onProposalDescriptionChange,
+                    label = { Text("Descripción") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 3,
+                    colors = textFieldColors,
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = optionFor,
+                        onValueChange = onOptionForChange,
+                        label = { Text("Opción 1") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        colors = textFieldColors,
+                    )
+
+                    OutlinedTextField(
+                        value = optionAgainst,
+                        onValueChange = onOptionAgainstChange,
+                        label = { Text("Opción 2") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        colors = textFieldColors,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                val isProposalValid =
+                    !isCreatingProposal &&
+                        proposalTitle.trim().length in 5..120 &&
+                        proposalDescription.trim().length in 10..1000 &&
+                        optionFor.trim().length in 1..80 &&
+                        optionAgainst.trim().length in 1..80 &&
+                        !optionFor.trim().equals(optionAgainst.trim(), ignoreCase = true)
+
+                PixelArtButton(
+                    onClick = onPublishProposal,
+                    enabled = isProposalValid,
+                    backgroundColor = PixelPurple,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (isCreatingProposal) "PUBLICANDO..." else "PUBLICAR PROPUESTA",
+                        color = PixelBorder,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -383,49 +572,97 @@ private fun MissionForumProposalCard(
             (proposal.votesAgainst * 100) / totalVotes
         }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-        ) {
+    PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+        Column {
             Text(
                 text = proposal.title,
-                style = MaterialTheme.typography.titleMedium,
+                color = PixelGold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            Text(text = proposal.description)
+            Text(
+                text = proposal.description,
+                color = Color.White,
+                fontSize = 13.sp,
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = "${proposal.optionFor}: ${proposal.votesFor} votos ($forPercentage%)",
-            )
-
-            Text(
-                text = "${proposal.optionAgainst}: ${proposal.votesAgainst} votos ($againstPercentage%)",
-            )
-
-            Text(
-                text = "Total de votos: $totalVotes",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            // Barra de progreso Pixel Art para votación
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .background(PixelBg)
+                        .border(2.dp, PixelBorder)
+                        .padding(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                val filledBlocks = if (totalVotes == 0) 5 else (forPercentage / 10).coerceIn(0, 10)
+                for (block in 1..10) {
+                    val isFor = block <= filledBlocks
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .background(if (isFor) PixelGreen else PixelCoral)
+                                .border(1.dp, PixelBorder),
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "${proposal.optionFor}: ${proposal.votesFor} ($forPercentage%)",
+                    color = PixelGreen,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${proposal.optionAgainst}: ${proposal.votesAgainst} ($againstPercentage%)",
+                    color = PixelCoral,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            Text(
+                text = "Total de votos: $totalVotes",
+                color = PixelMutedText,
+                fontSize = 11.sp,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             when {
                 proposal.myVote != null -> {
-                    Text(
-                        text =
-                            if (proposal.myVote) {
-                                "Ya votaste: ${proposal.optionFor}"
-                            } else {
-                                "Ya votaste: ${proposal.optionAgainst}"
-                            },
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    PixelArtCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        backgroundColor = PixelBg,
+                        shadowOffset = 2.dp,
+                    ) {
+                        Text(
+                            text =
+                                if (proposal.myVote) {
+                                    "✓ Tu voto registrado: ${proposal.optionFor}"
+                                } else {
+                                    "✓ Tu voto registrado: ${proposal.optionAgainst}"
+                                },
+                            color = PixelGreen,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
 
                 else -> {
@@ -433,25 +670,45 @@ private fun MissionForumProposalCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Button(
+                        PixelArtButton(
                             onClick = { onVote(true) },
                             enabled = !isVoting,
+                            backgroundColor = PixelGreen,
                             modifier = Modifier.weight(1f),
+                            shadowOffset = 4.dp,
+                            paddingVertical = 8.dp,
                         ) {
-                            Text(proposal.optionFor)
+                            Text(
+                                text = proposal.optionFor.uppercase(),
+                                color = PixelBorder,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
                         }
 
-                        Button(
+                        PixelArtButton(
                             onClick = { onVote(false) },
                             enabled = !isVoting,
+                            backgroundColor = PixelCoral,
                             modifier = Modifier.weight(1f),
+                            shadowOffset = 4.dp,
+                            paddingVertical = 8.dp,
                         ) {
-                            Text(proposal.optionAgainst)
+                            Text(
+                                text = proposal.optionAgainst.uppercase(),
+                                color = PixelBorder,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
                         }
                     }
 
                     if (isVoting) {
-                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(6.dp))
+                        CircularProgressIndicator(
+                            color = PixelGold,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
                     }
                 }
             }
@@ -468,136 +725,340 @@ private fun MissionForumThreadScreen(
     val uiState by viewModel.uiState.collectAsState()
     var replyContent by remember { mutableStateOf("") }
 
+    val textFieldColors =
+        OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = PixelGold,
+            unfocusedBorderColor = PixelBorder,
+            focusedContainerColor = PixelBg,
+            unfocusedContainerColor = PixelBg,
+            focusedLabelColor = PixelGold,
+            unfocusedLabelColor = PixelMutedText,
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+        )
+
     LaunchedEffect(question.id) {
         viewModel.loadReplies(question.id)
     }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-    ) {
-        TextButton(onClick = onBack) {
-            Text("Volver al foro")
-        }
-
-        Text(
-            text = question.title,
-            style = MaterialTheme.typography.titleLarge,
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(text = question.content)
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Pregunta de: ${
-                question.author?.nickname
-                    ?: question.author?.fullName
-                    ?: "Usuario"
-            }",
-            style = MaterialTheme.typography.bodySmall,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "Respuestas",
-            style = MaterialTheme.typography.titleMedium,
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        when {
-            uiState.isLoading -> {
-                CircularProgressIndicator()
-            }
-
-            uiState.replies.isEmpty() -> {
-                Text("Todavía no hay respuestas. Sé el primero en participar.")
-            }
-
-            else -> {
-                LazyColumn(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+    Scaffold(containerColor = PixelBg) { paddingValues ->
+        LazyColumn(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    PixelArtButton(
+                        onClick = onBack,
+                        backgroundColor = PixelBlue,
+                        paddingHorizontal = 12.dp,
+                        paddingVertical = 6.dp,
+                        shadowOffset = 4.dp,
+                    ) {
+                        Text(
+                            text = "VOLVER AL FORO",
+                            color = PixelBorder,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    Text(
+                        text = "DEBATE",
+                        color = PixelGold,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+
+            item {
+                PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        Text(
+                            text = question.title,
+                            color = PixelGold,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = question.content,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = "Pregunta de: ${
+                                question.author?.nickname
+                                    ?: question.author?.fullName
+                                    ?: "Usuario"
+                            }",
+                            color = PixelMutedText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "RESPUESTAS Y DEBATE",
+                    color = PixelGold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            when {
+                uiState.isLoading -> {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = PixelGold)
+                        }
+                    }
+                }
+
+                uiState.replies.isEmpty() -> {
+                    item {
+                        PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Todavía no hay respuestas. Sé el primero en participar.",
+                                color = PixelMutedText,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+
+                else -> {
                     items(
                         items = uiState.replies,
                         key = { it.id },
                     ) { reply ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                            ) {
-                                Text(text = reply.content)
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
+                        PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+                            Column {
                                 Text(
-                                    text = "Respondió: ${
-                                        reply.author?.nickname
-                                            ?: reply.author?.fullName
-                                            ?: "Usuario"
-                                    }",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = reply.content,
+                                    color = Color.White,
+                                    fontSize = 13.sp,
                                 )
 
-                                Text(
-                                    text = reply.createdAt,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Respondió: ${
+                                            reply.author?.nickname
+                                                ?: reply.author?.fullName
+                                                ?: "Usuario"
+                                        }",
+                                        color = PixelBlue,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Text(
+                                        text = reply.createdAt,
+                                        color = PixelMutedText,
+                                        fontSize = 11.sp,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        uiState.error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
+            uiState.error?.let { errorText ->
+                item {
+                    Text(
+                        text = errorText,
+                        color = PixelCoral,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
 
-        uiState.successMessage?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
+            uiState.successMessage?.let { successText ->
+                item {
+                    Text(
+                        text = successText,
+                        color = PixelGreen,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
 
-        OutlinedTextField(
-            value = replyContent,
-            onValueChange = { replyContent = it },
-            label = { Text("Escribe tu respuesta") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 2,
-            maxLines = 4,
+            item {
+                PixelArtCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        Text(
+                            text = "RESPONDER EN ESTE HILO",
+                            color = PixelGold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        OutlinedTextField(
+                            value = replyContent,
+                            onValueChange = { replyContent = it },
+                            label = { Text("Escribe tu respuesta") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4,
+                            colors = textFieldColors,
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val isReplyValid = !uiState.isSending && replyContent.trim().length in 1..2000
+
+                        PixelArtButton(
+                            onClick = {
+                                viewModel.publishReply(question.id, replyContent)
+                                replyContent = ""
+                            },
+                            enabled = isReplyValid,
+                            backgroundColor = PixelGreen,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = if (uiState.isSending) "ENVIANDO..." else "PUBLICAR RESPUESTA",
+                                color = PixelBorder,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                PixelGroundFooter()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PixelArtCard(
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = PixelCardBg,
+    borderColor: Color = PixelBorder,
+    borderWidth: Dp = 4.dp,
+    shadowOffset: Dp = 6.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier = modifier) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .offset(x = shadowOffset, y = shadowOffset)
+                    .background(borderColor),
         )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(backgroundColor)
+                    .border(borderWidth, borderColor)
+                    .padding(14.dp),
+            content = content,
+        )
+    }
+}
 
-        Spacer(modifier = Modifier.height(8.dp))
+@Composable
+private fun PixelArtButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    backgroundColor: Color = PixelCardBg,
+    borderColor: Color = PixelBorder,
+    borderWidth: Dp = 4.dp,
+    shadowOffset: Dp = 6.dp,
+    paddingHorizontal: Dp = 14.dp,
+    paddingVertical: Dp = 12.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val bg = if (enabled) backgroundColor else PixelDisabledBg
+    val border = if (enabled) borderColor else PixelBorder
 
-        Button(
-            onClick = {
-                viewModel.publishReply(question.id, replyContent)
-                replyContent = ""
+    Box(
+        modifier =
+            if (enabled) {
+                modifier.clickable(onClick = onClick)
+            } else {
+                modifier
             },
-            enabled = !uiState.isSending && replyContent.trim().length in 1..2000,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (uiState.isSending) "Enviando..." else "Publicar respuesta")
-        }
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .offset(x = shadowOffset, y = shadowOffset)
+                    .background(border),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .background(bg)
+                    .border(borderWidth, border)
+                    .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun PixelGroundFooter(modifier: Modifier = Modifier) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(24.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(PixelGrass),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .background(PixelDirt),
+        )
     }
 }
