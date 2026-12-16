@@ -31,6 +31,7 @@ fun SettingsScreen(
     onOpenPrivacyPolicy: () -> Unit = {},
     onOpenMyReports: () -> Unit = {},
     onOpenCommunityRules: () -> Unit = {},
+    onOpenSupportInbox: () -> Unit = {},
     onAccountDeactivated: () -> Unit = {},
     viewModel: SettingsViewModel = koinViewModel(),
     deactivateViewModel: DeactivateAccountViewModel = koinViewModel(),
@@ -49,7 +50,14 @@ fun SettingsScreen(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SettingsInfoSections(onChangePassword, onOpenPrivacyPolicy, onOpenMyReports, onOpenCommunityRules, onOpenGuide)
+            SettingsInfoSections(
+                onChangePassword,
+                onOpenPrivacyPolicy,
+                onOpenMyReports,
+                onOpenCommunityRules,
+                onOpenGuide,
+                onOpenSupportInbox,
+            )
             SettingsAccountSection(
                 isSigningOut = state.isSigningOut,
                 onSignOut = viewModel::requestSignOut,

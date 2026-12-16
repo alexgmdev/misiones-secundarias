@@ -3,16 +3,19 @@
 import com.groovycow.misionessecundarias.domain.model.CreateForumQuestion
 import com.groovycow.misionessecundarias.domain.model.MissionForumQuestion
 import com.groovycow.misionessecundarias.domain.repository.MissionForumRepository
+import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
 
 class GetMissionForumQuestionsUseCase(
     private val repository: MissionForumRepository,
+    private val blocks: UserBlockRepository? = null,
 ) {
     suspend operator fun invoke(missionId: String): List<MissionForumQuestion> {
         require(missionId.isNotBlank()) {
             "La misión no es válida."
         }
 
-        return repository.getQuestions(missionId)
+        val hidden = blocks.hiddenUserIds()
+        return repository.getQuestions(missionId).filterNot { it.authorId in hidden }
     }
 }
 

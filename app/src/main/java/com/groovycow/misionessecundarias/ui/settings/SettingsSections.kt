@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
@@ -100,6 +101,7 @@ internal fun SettingsInfoSections(
     onOpenMyReports: () -> Unit,
     onOpenCommunityRules: () -> Unit,
     onOpenGuide: () -> Unit,
+    onOpenSupportInbox: () -> Unit,
 ) {
     SectionLabel("SEGURIDAD Y PRIVACIDAD")
     SettingsRow("CAMBIAR CONTRASEÑA", "Actualiza la contraseña de tu cuenta.", PixelColors.Diamond, onChangePassword) {
@@ -116,6 +118,9 @@ internal fun SettingsInfoSections(
         IconBlock(Icons.Default.Star, PixelColors.OnDiamond)
     }
     SectionLabel("AYUDA")
+    SettingsRow("BUZÓN DE QUEJAS Y RECLAMOS", "Consultas, fallas y sugerencias.", PixelColors.Gold, onOpenSupportInbox) {
+        IconBlock(Icons.Default.Email, PixelColors.OnGold)
+    }
     SettingsRow("VER GUÍA DE LA APP", "Misiones, postulaciones y convivencia.", Amethyst, onOpenGuide) {
         Text("?", style = PixelTitleStyle, color = OnAmethyst)
     }
