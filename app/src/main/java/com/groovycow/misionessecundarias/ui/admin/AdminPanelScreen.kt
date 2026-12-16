@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +56,7 @@ import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import org.koin.androidx.compose.koinViewModel
 
 /**
- * Pantalla principal del Panel Administrativo de Moderador (HU-088 a HU-093).
+ * Pantalla principal del Panel Administrativo de Moderador en estilo Pixel Art Retro (HU-088 a HU-093).
  */
 @Composable
 fun AdminPanelScreen(
@@ -95,7 +96,6 @@ fun AdminPanelScreen(
         }
     }
 
-    // Fuera del `when`: al cambiar un filtro el panel recarga y no debe volver arriba.
     val scrollState = rememberScrollState()
     Scaffold(containerColor = PixelColors.Night) { paddingValues ->
         Column(modifier = modifier.fillMaxSize().padding(paddingValues)) {
@@ -118,7 +118,6 @@ fun AdminPanelScreen(
                     )
                 is AdminPanelUiState.Error ->
                     Column(modifier = contentModifier.padding(horizontal = 16.dp)) {
-                        // Las apelaciones y las métricas agregadas no dependen de esta consulta.
                         PanelShortcuts(onOpenAppeals, onOpenPublicationMetrics, onOpenPermissions)
                         PixelStateMessage(
                             title = "Sin métricas",
@@ -144,6 +143,8 @@ fun AdminPanelScreen(
                         StatusDistributionSection(state.metrics)
                     }
             }
+
+            PixelGroundFooter(modifier = Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }
@@ -189,7 +190,9 @@ private fun PriorityReportsSection(
                 PixelChip(report.targetType, PixelColors.Diamond)
             }
             Text(report.reason, style = PixelTitleStyle, color = PixelColors.Text)
-            Text(formatAppealDate(report.createdAt), style = PixelMetaStyle, color = PixelColors.MutedText)
+            report.createdAt?.let { date ->
+                Text(formatAppealDate(date), style = PixelMetaStyle, color = PixelColors.MutedText)
+            }
             PixelActionButton("REVISAR", { onNavigateToReport(report) }, PixelColors.Gold, PixelColors.OnGold)
         }
     }
@@ -275,6 +278,31 @@ private fun StatusBar(
         Box(Modifier.fillMaxWidth().height(10.dp).background(PixelColors.Edge)) {
             Box(Modifier.fillMaxWidth(ratio).height(10.dp).background(color))
         }
+    }
+}
+
+@Composable
+private fun PixelGroundFooter(modifier: Modifier = Modifier) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(24.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(PixelColors.Grass),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .background(Color(0xFF6B4A2F)),
+        )
     }
 }
 
