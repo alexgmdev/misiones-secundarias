@@ -30,24 +30,26 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun SupportInboxScreen(
     onBack: () -> Unit,
-    viewModel: SupportInboxViewModel = koinViewModel()
+    viewModel: SupportInboxViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
-    val categories = listOf(
-        "Consulta",
-        "Problema tecnico",
-        "Queja",
-        "Reclamo",
-        "Sugerencia"
-    )
+    val categories =
+        listOf(
+            "Consulta",
+            "Problema tecnico",
+            "Queja",
+            "Reclamo",
+            "Sugerencia",
+        )
     var categoryMenuExpanded by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = onBack) {
             Text("Volver")
@@ -55,25 +57,25 @@ fun SupportInboxScreen(
 
         Text(
             text = "Buzón de Quejas y Reclamos",
-            style = MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.headlineSmall,
         )
 
         if (state.radicado != null) {
             Text(
                 text = "¡Solicitud enviada correctamente!",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
             Text("Tu número de radicado es:")
             Text(
                 text = state.radicado.orEmpty(),
-                style = MaterialTheme.typography.headlineMedium
+                style = MaterialTheme.typography.headlineMedium,
             )
             Text("Conserva este número para consultar tu solicitud.")
 
             Button(
                 onClick = viewModel::newTicket,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Enviar otra solicitud")
             }
@@ -83,14 +85,14 @@ fun SupportInboxScreen(
             Column {
                 Button(
                     onClick = { categoryMenuExpanded = true },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(state.category)
                 }
 
                 DropdownMenu(
                     expanded = categoryMenuExpanded,
-                    onDismissRequest = { categoryMenuExpanded = false }
+                    onDismissRequest = { categoryMenuExpanded = false },
                 ) {
                     categories.forEach { category ->
                         DropdownMenuItem(
@@ -98,7 +100,7 @@ fun SupportInboxScreen(
                             onClick = {
                                 viewModel.updateCategory(category)
                                 categoryMenuExpanded = false
-                            }
+                            },
                         )
                     }
                 }
@@ -110,7 +112,7 @@ fun SupportInboxScreen(
                 label = { Text("Asunto") },
                 supportingText = { Text("${state.subject.length}/120 (mínimo 5)") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
             )
 
             OutlinedTextField(
@@ -120,22 +122,23 @@ fun SupportInboxScreen(
                 supportingText = { Text("${state.message.length}/2000 (mínimo 10)") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 5,
-                maxLines = 8
+                maxLines = 8,
             )
 
             state.error?.let { error ->
                 Text(
                     text = error,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
 
             Button(
                 onClick = viewModel::submit,
-                enabled = !state.isSubmitting &&
-                    state.subject.trim().length in 5..120 &&
-                    state.message.trim().length in 10..2000,
-                modifier = Modifier.fillMaxWidth()
+                enabled =
+                    !state.isSubmitting &&
+                        state.subject.trim().length in 5..120 &&
+                        state.message.trim().length in 10..2000,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.isSubmitting) {
                     CircularProgressIndicator()

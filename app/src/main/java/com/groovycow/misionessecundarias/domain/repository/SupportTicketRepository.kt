@@ -4,6 +4,6 @@ interface SupportTicketRepository {
     suspend fun submitTicket(
         category: String,
         subject: String,
-        message: String
+        message: String,
     ): Result<String>
 }

@@ -14,13 +14,12 @@ data class SupportInboxUiState(
     val message: String = "",
     val isSubmitting: Boolean = false,
     val error: String? = null,
-    val radicado: String? = null
+    val radicado: String? = null,
 )
 
 class SupportInboxViewModel(
-    private val submitSupportTicket: SubmitSupportTicketUseCase
+    private val submitSupportTicket: SubmitSupportTicketUseCase,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(SupportInboxUiState())
     val uiState: StateFlow<SupportInboxUiState> = _uiState.asStateFlow()
 
@@ -29,17 +28,19 @@ class SupportInboxViewModel(
     }
 
     fun updateSubject(value: String) {
-        _uiState.value = _uiState.value.copy(
-            subject = value.take(120),
-            error = null
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                subject = value.take(120),
+                error = null,
+            )
     }
 
     fun updateMessage(value: String) {
-        _uiState.value = _uiState.value.copy(
-            message = value.take(2000),
-            error = null
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                message = value.take(2000),
+                error = null,
+            )
     }
 
     fun submit() {
@@ -52,17 +53,19 @@ class SupportInboxViewModel(
             submitSupportTicket(
                 current.category,
                 current.subject,
-                current.message
+                current.message,
             ).onSuccess { radicado ->
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    radicado = radicado
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isSubmitting = false,
+                        radicado = radicado,
+                    )
             }.onFailure { throwable ->
-                _uiState.value = _uiState.value.copy(
-                    isSubmitting = false,
-                    error = throwable.message ?: "No fue posible enviar la solicitud."
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isSubmitting = false,
+                        error = throwable.message ?: "No fue posible enviar la solicitud.",
+                    )
             }
         }
     }

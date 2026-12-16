@@ -4,8 +4,13 @@ import android.content.Context
 import com.groovycow.misionessecundarias.data.image.AndroidPhotoCompressor
 import com.groovycow.misionessecundarias.data.repository.ProfileErrorMapper
 import com.groovycow.misionessecundarias.data.repository.ProfileRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.SupportTicketRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.UserBlockRepositoryImpl
 import com.groovycow.misionessecundarias.domain.repository.PhotoCompressor
 import com.groovycow.misionessecundarias.domain.repository.ProfileRepository
+import com.groovycow.misionessecundarias.domain.repository.SupportTicketRepository
+import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
+import com.groovycow.misionessecundarias.domain.usecase.BlockUserUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompleteInitialProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CompressProfilePhotoUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
@@ -14,6 +19,7 @@ import com.groovycow.misionessecundarias.domain.usecase.GetMissionLogbookSection
 import com.groovycow.misionessecundarias.domain.usecase.GetMyProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.IsProfileCompleteUseCase
+import com.groovycow.misionessecundarias.domain.usecase.SubmitSupportTicketUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UploadProfilePhotoUseCase
 import com.groovycow.misionessecundarias.domain.validation.DescriptionValidator
@@ -25,6 +31,7 @@ import com.groovycow.misionessecundarias.ui.profile.history.MissionHistoryViewMo
 import com.groovycow.misionessecundarias.ui.profile.me.MyProfileViewModel
 import com.groovycow.misionessecundarias.ui.profile.publicprofile.PublicProfileViewModel
 import com.groovycow.misionessecundarias.ui.profile.setup.InitialProfileViewModel
+import com.groovycow.misionessecundarias.ui.support.SupportInboxViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
@@ -33,6 +40,8 @@ val profileModule =
     module {
         single { ProfileErrorMapper() }
         single<ProfileRepository> { ProfileRepositoryImpl(get(), get()) }
+        single<UserBlockRepository> { UserBlockRepositoryImpl(get()) }
+        single<SupportTicketRepository> { SupportTicketRepositoryImpl(get()) }
         single<PhotoCompressor> { AndroidPhotoCompressor(get<Context>()) }
 
         factory { NicknameValidator() }
@@ -42,6 +51,8 @@ val profileModule =
         factory { IsProfileCompleteUseCase(get()) }
         factory { GetMyProfileUseCase(get()) }
         factory { GetPublicProfileUseCase(get()) }
+        factory { BlockUserUseCase(get()) }
+        factory { SubmitSupportTicketUseCase(get()) }
         factory { GetCurrentUserIdUseCase(get()) }
         factory { CompressProfilePhotoUseCase(get()) }
         factory { UploadProfilePhotoUseCase(get()) }
@@ -55,6 +66,7 @@ val profileModule =
         viewModel { MyProfileViewModel(get()) }
         viewModel { EditProfileViewModel(get(), get(), get(), get()) }
         viewModel { ProfileSummaryViewModel(get()) }
-        viewModel { PublicProfileViewModel(get(), get()) }
+        viewModel { PublicProfileViewModel(get(), get(), get(), get()) }
         viewModel { MissionHistoryViewModel(get(), get()) }
+        viewModel { SupportInboxViewModel(get()) }
     }

@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
+import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
 import com.groovycow.misionessecundarias.domain.usecase.BlockUserUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
-import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,16 +22,15 @@ data class PublicProfileUiState(
     val isBlocking: Boolean = false,
     val isBlocked: Boolean = false,
     val blockError: String? = null,
-    val blockCompleted: Boolean = false
+    val blockCompleted: Boolean = false,
 )
 
 class PublicProfileViewModel(
     private val getPublicProfile: GetPublicProfileUseCase,
     private val getCurrentUserId: GetCurrentUserIdUseCase,
     private val blockUser: BlockUserUseCase,
-    private val userBlockRepository: UserBlockRepository
+    private val userBlockRepository: UserBlockRepository,
 ) : ViewModel() {
-
     private val _uiState = MutableStateFlow(PublicProfileUiState())
     val uiState: StateFlow<PublicProfileUiState> = _uiState.asStateFlow()
 
@@ -55,21 +54,24 @@ class PublicProfileViewModel(
 
             getPublicProfile(userId)
                 .onSuccess { profile ->
-                    val blocked = if (ownProfile) {
-                        false
-                    } else {
-                        userBlockRepository.isUserBlocked(userId).getOrDefault(false)
-                    }
+                    val blocked =
+                        if (ownProfile) {
+                            false
+                        } else {
+                            userBlockRepository.isUserBlocked(userId).getOrDefault(false)
+                        }
 
-                    _uiState.value = PublicProfileUiState(
-                        profile = profile,
-                        isOwnProfile = ownProfile,
-                        isBlocked = blocked
-                    )
+                    _uiState.value =
+                        PublicProfileUiState(
+                            profile = profile,
+                            isOwnProfile = ownProfile,
+                            isBlocked = blocked,
+                        )
                 }
                 .onFailure { throwable ->
-                    val error = (throwable as? ProfileException)?.error
-                        ?: ProfileError.ServerError
+                    val error =
+                        (throwable as? ProfileException)?.error
+                            ?: ProfileError.ServerError
                     _uiState.value = PublicProfileUiState(error = error)
                 }
         }
@@ -80,25 +82,28 @@ class PublicProfileViewModel(
         if (_uiState.value.isOwnProfile || _uiState.value.isBlocking) return
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isBlocking = true,
-                blockError = null,
-                blockCompleted = false
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isBlocking = true,
+                    blockError = null,
+                    blockCompleted = false,
+                )
 
             blockUser(userId)
                 .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        isBlocking = false,
-                        isBlocked = true,
-                        blockCompleted = true
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isBlocking = false,
+                            isBlocked = true,
+                            blockCompleted = true,
+                        )
                 }
                 .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isBlocking = false,
-                        blockError = error.message ?: "No se pudo bloquear al usuario."
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isBlocking = false,
+                            blockError = error.message ?: "No se pudo bloquear al usuario.",
+                        )
                 }
         }
     }
@@ -109,24 +114,27 @@ class PublicProfileViewModel(
         viewModelScope.launch {
             userBlockRepository.unblockUser(userId)
                 .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        isBlocked = false,
-                        blockCompleted = false,
-                        blockError = null
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isBlocked = false,
+                            blockCompleted = false,
+                            blockError = null,
+                        )
                 }
                 .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        blockError = error.message ?: "No se pudo desbloquear al usuario."
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            blockError = error.message ?: "No se pudo desbloquear al usuario.",
+                        )
                 }
         }
     }
 
     fun clearBlockResult() {
-        _uiState.value = _uiState.value.copy(
-            blockCompleted = false,
-            blockError = null
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                blockCompleted = false,
+                blockError = null,
+            )
     }
 }
