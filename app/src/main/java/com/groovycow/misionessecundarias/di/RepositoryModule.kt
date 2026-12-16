@@ -272,8 +272,8 @@ val repositoryModule =
         viewModel { MyApplicationsViewModel(get(), get(), get(), get()) }
         viewModel { MyStrikesViewModel(get(), get()) }
         viewModel { MissionCompletionVerificationViewModel(get()) }
-        viewModel { ApplicantsViewModel(get(), get(), get(), get()) }
-        viewModel { PublicProfileViewModel(get()) }
+        viewModel { ApplicantsViewModel(get(), get(), get(), get(), get()) }
+        viewModel { PublicProfileViewModel(get(), get()) }
         viewModel { LivePanelViewModel(get()) }
         viewModel { ChecklistViewModel(get(), get(), get(), get()) }
         viewModel { PausesViewModel(get(), get()) }

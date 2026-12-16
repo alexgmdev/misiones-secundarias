@@ -25,8 +25,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.groovycow.misionessecundarias.domain.model.CollectibleFrame
+import com.groovycow.misionessecundarias.domain.model.PlayerProgress
 import com.groovycow.misionessecundarias.domain.model.Profile
 import com.groovycow.misionessecundarias.domain.model.ProfileError
+import com.groovycow.misionessecundarias.ui.components.FramedAvatar
+import com.groovycow.misionessecundarias.ui.components.PixelXpBar
+import com.groovycow.misionessecundarias.ui.components.XpDisplay
+import com.groovycow.misionessecundarias.ui.components.framedContentSize
 import com.groovycow.misionessecundarias.ui.profile.ProfileMessages
 import com.groovycow.misionessecundarias.ui.profile.components.PixelAvatarBlock
 import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
@@ -39,6 +45,7 @@ import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 /** Morado del kit para el acceso al histórico (el kit aún no define amatista). */
 private val Amethyst = Color(0xFFB07CF0)
 private val OnAmethyst = Color(0xFF1B0B33)
+private val AvatarSize = 112.dp
 
 @Composable
 internal fun MyProfileHeader(onBack: () -> Unit) {
@@ -57,20 +64,25 @@ internal fun MyProfileHeader(onBack: () -> Unit) {
 @Composable
 internal fun ProfileBody(
     profile: Profile,
+    progress: PlayerProgress,
     onEditProfile: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenBackpack: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ProfileIdentity(profile)
+        ProfileIdentity(profile, XpDisplay.from(progress.xpTotal), progress.equippedFrame)
         profile.gender?.let { InfoPanel(title = "GÉNERO", body = ProfileMessages.genderLabel(it)) }
         InfoPanel(title = "DESCRIPCIÓN", body = profile.description?.takeIf { it.isNotBlank() })
         PixelButton(onClick = onEditProfile, modifier = Modifier.fillMaxWidth(), color = PixelColors.Gold) {
             Icon(Icons.Default.Edit, contentDescription = null, tint = PixelColors.OnGold)
             Spacer(Modifier.width(8.dp))
             Text("EDITAR PERFIL", style = PixelTitleStyle, color = PixelColors.OnGold)
+        }
+        PixelButton(onClick = onOpenBackpack, modifier = Modifier.fillMaxWidth(), color = PixelColors.Grass) {
+            Text("MOCHILA", style = PixelTitleStyle, color = PixelColors.OnGrass)
         }
         PixelButton(onClick = onOpenHistory, modifier = Modifier.fillMaxWidth(), color = Amethyst) {
             Icon(Icons.Default.DateRange, contentDescription = null, tint = OnAmethyst)
@@ -81,13 +93,19 @@ internal fun ProfileBody(
 }
 
 @Composable
-private fun ProfileIdentity(profile: Profile) {
+private fun ProfileIdentity(
+    profile: Profile,
+    xp: XpDisplay,
+    frame: CollectibleFrame?,
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PixelAvatarBlock(photoUrl = profile.photoUrl, avatar = profile.avatarId, size = 112.dp)
+        FramedAvatar(frame = frame, size = AvatarSize) {
+            PixelAvatarBlock(photoUrl = profile.photoUrl, avatar = profile.avatarId, size = framedContentSize(frame, AvatarSize))
+        }
         Text(
             text = profile.nickname.orEmpty(),
             style = PixelTitleStyle.copy(fontSize = 15.sp),
@@ -95,11 +113,12 @@ private fun ProfileIdentity(profile: Profile) {
             textAlign = TextAlign.Center,
         )
         Text(
-            text = MyProfileUiState.LEVEL_LABEL.uppercase(),
+            text = xp.fullLabel.uppercase(),
             style = PixelBodyStyle,
             color = PixelColors.OnGold,
             modifier = Modifier.background(PixelColors.Gold).padding(horizontal = 10.dp, vertical = 6.dp),
         )
+        PixelXpBar(filledBlocks = xp.filledBlocks)
     }
 }
 

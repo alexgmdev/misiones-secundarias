@@ -29,7 +29,6 @@ data class ApplicantProfile(
     val avatarUrl: String? = null,
     val gender: String? = null,
     val description: String? = null,
-    val level: String? = null,
 )
 
 /**

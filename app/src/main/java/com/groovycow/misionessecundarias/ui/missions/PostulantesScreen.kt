@@ -256,6 +256,7 @@ private fun ApplicantsContent(
                         onReject = { onDecide(applicant, ApplicationDecision.REJECT) },
                         onOpenProfile = { onOpenProfile(applicant.solverId) },
                         extraContent = { if (tab == ApplicantTab.TEAM) acceptedContent(applicant) },
+                        frame = uiState.progress[applicant.solverId]?.equippedFrame,
                     )
                 }
             }

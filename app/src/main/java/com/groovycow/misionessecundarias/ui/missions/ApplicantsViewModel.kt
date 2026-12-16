@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.ApplicationDecision
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.domain.model.MissionStrikeCandidate
+import com.groovycow.misionessecundarias.domain.model.PublicProgress
 import com.groovycow.misionessecundarias.domain.usecase.AssignMissionLatenessStrikeUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionApplicantsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionStrikeCandidatesUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPublicProgressUseCase
 import com.groovycow.misionessecundarias.domain.usecase.UpdateApplicationStatusUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ data class ApplicantsUiState(
     val updatingApplicationId: String? = null,
     val actionMessage: String? = null,
     val isActionError: Boolean = false,
+    val progress: Map<String, PublicProgress> = emptyMap(),
 )
 
 data class MissionStrikeUiState(
@@ -41,6 +44,7 @@ class ApplicantsViewModel(
     private val updateApplicationStatus: UpdateApplicationStatusUseCase,
     private val getStrikeCandidates: GetMissionStrikeCandidatesUseCase,
     private val assignMissionStrike: AssignMissionLatenessStrikeUseCase,
+    private val getPublicProgress: GetPublicProgressUseCase? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ApplicantsUiState())
     val uiState: StateFlow<ApplicantsUiState> = _uiState.asStateFlow()
@@ -111,7 +115,9 @@ class ApplicantsViewModel(
             _uiState.value = ApplicantsUiState(isLoading = true)
             getMissionApplicants(missionId).fold(
                 onSuccess = { applicants ->
-                    _uiState.value = ApplicantsUiState(applicants = applicants)
+                    val progress =
+                        getPublicProgress?.invoke(applicants.map { it.solverId }.distinct())?.getOrNull().orEmpty()
+                    _uiState.value = ApplicantsUiState(applicants = applicants, progress = progress)
                 },
                 onFailure = { exception ->
                     _uiState.value =

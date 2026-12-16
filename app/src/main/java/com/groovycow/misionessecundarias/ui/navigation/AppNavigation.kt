@@ -35,6 +35,8 @@ import com.groovycow.misionessecundarias.ui.auth.login.LoginScreen
 import com.groovycow.misionessecundarias.ui.auth.recovery.RequestCodeScreen
 import com.groovycow.misionessecundarias.ui.auth.recovery.ResetPasswordScreen
 import com.groovycow.misionessecundarias.ui.auth.register.RegisterScreen
+import com.groovycow.misionessecundarias.ui.components.FramedAvatar
+import com.groovycow.misionessecundarias.ui.components.framedContentSize
 import com.groovycow.misionessecundarias.ui.missions.MissionDetailRoute
 import com.groovycow.misionessecundarias.ui.missions.MissionForumScreen
 import com.groovycow.misionessecundarias.ui.missions.MissionListScreen
@@ -381,6 +383,10 @@ private fun AppNavigationDestinationHost(
                 onBack = { destination = AppDestination.MainMenu },
                 onEditProfile = { destination = ProfileFlowDestination.EditProfile },
                 onOpenHistory = { destination = ProfileFlowDestination.MissionHistory },
+                onOpenBackpack = { destination = ProfileFlowDestination.Backpack(fromProfile = true) },
+                onBackpackBack = { fromProfile ->
+                    destination = if (fromProfile) ProfileFlowDestination.MyProfile else AppDestination.MainMenu
+                },
                 onProfileEdited = { destination = ProfileFlowDestination.MyProfile },
                 onHistoryBack = { destination = ProfileFlowDestination.MyProfile },
                 onOnboardingFinished = { fromSettings ->
@@ -711,9 +717,15 @@ private fun MainMenuDestinationScreen(
                 ?: 0,
         username = summary.nickname,
         showAdminPanel = canShowAdminPanel,
+        progress = summary.progress,
+        onXpAnimationFinished = profileSummaryViewModel::markXpSeen,
         avatar =
             summary.avatarId?.let { avatarId ->
-                { ProfileAvatar(avatar = avatarId, size = 148.dp) }
+                {
+                    FramedAvatar(frame = summary.progress.equippedFrame, size = 148.dp) {
+                        ProfileAvatar(avatar = avatarId, size = framedContentSize(summary.progress.equippedFrame, 148.dp))
+                    }
+                }
             },
     )
 }
@@ -769,6 +781,7 @@ private fun MainMenuDestination.toAppDestination(): AppDestination =
         MainMenuDestination.PROFILE -> ProfileFlowDestination.MyProfile
         MainMenuDestination.AVATAR -> ProfileFlowDestination.EditProfile
         MainMenuDestination.HISTORY -> ProfileFlowDestination.MissionHistory
+        MainMenuDestination.COLLECTIONS -> ProfileFlowDestination.Backpack(fromProfile = false)
         MainMenuDestination.ADMIN_PANEL -> AppDestination.AdminPanel
         else -> AppDestination.Placeholder(this)
     }

@@ -37,11 +37,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
+import com.groovycow.misionessecundarias.domain.model.PublicProgress
 import com.groovycow.misionessecundarias.domain.model.ReportTarget
+import com.groovycow.misionessecundarias.ui.components.FramedAvatar
+import com.groovycow.misionessecundarias.ui.components.XpDisplay
+import com.groovycow.misionessecundarias.ui.components.framedContentSize
 import com.groovycow.misionessecundarias.ui.profile.ProfileMessages
 import com.groovycow.misionessecundarias.ui.profile.components.ProfileAvatar
 import com.groovycow.misionessecundarias.ui.profile.components.ProfilePhoto
-import com.groovycow.misionessecundarias.ui.profile.me.MyProfileUiState
 import com.groovycow.misionessecundarias.ui.reports.ReportSheet
 import com.groovycow.misionessecundarias.ui.theme.NaturePalette
 import org.koin.androidx.compose.koinViewModel
@@ -93,7 +96,13 @@ fun PublicProfileSheet(
         ) {
             val profile = state.profile
             when {
-                profile != null -> PublicProfileBody(profile, showReportAction = !state.isOwnProfile, onReport = { showReport = true })
+                profile != null ->
+                    PublicProfileBody(
+                        profile,
+                        state.progress,
+                        showReportAction = !state.isOwnProfile,
+                        onReport = { showReport = true },
+                    )
                 state.error != null -> SheetError(error = state.error!!, onRetry = viewModel::retry)
                 else -> CircularProgressIndicator(color = NaturePalette.RiverTeal)
             }
@@ -104,6 +113,7 @@ fun PublicProfileSheet(
 @Composable
 private fun PublicProfileBody(
     profile: PublicProfile,
+    progress: PublicProgress?,
     showReportAction: Boolean,
     onReport: () -> Unit,
 ) {
@@ -117,7 +127,9 @@ private fun PublicProfileBody(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfilePhoto(photoUrl = profile.photoUrl, size = 96.dp)
+            FramedAvatar(frame = progress?.equippedFrame, size = 96.dp) {
+                ProfilePhoto(photoUrl = profile.photoUrl, size = framedContentSize(progress?.equippedFrame, 96.dp))
+            }
             profile.avatarId?.let { ProfileAvatar(avatar = it, size = 96.dp) }
         }
         Text(
@@ -128,7 +140,7 @@ private fun PublicProfileBody(
             textAlign = TextAlign.Center,
         )
         Text(
-            text = MyProfileUiState.LEVEL_LABEL,
+            text = XpDisplay.from(progress?.xpTotal ?: 0).levelTitle,
             color = NaturePalette.CreamSurface,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.background(NaturePalette.EarthOrange, CircleShape).padding(horizontal = 14.dp, vertical = 5.dp),

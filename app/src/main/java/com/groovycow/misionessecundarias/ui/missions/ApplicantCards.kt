@@ -23,9 +23,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.groovycow.misionessecundarias.domain.model.CollectibleFrame
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
+import com.groovycow.misionessecundarias.ui.components.FramedAvatar
+import com.groovycow.misionessecundarias.ui.components.framedContentSize
 import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
 import com.groovycow.misionessecundarias.ui.theme.PixelButton
 import com.groovycow.misionessecundarias.ui.theme.PixelColors
@@ -106,11 +110,12 @@ internal fun ApplicantCard(
     onReject: () -> Unit,
     onOpenProfile: () -> Unit,
     extraContent: @Composable () -> Unit = {},
+    frame: CollectibleFrame? = null,
 ) {
     val nickname = applicant.profile.nickname?.takeIf { it.isNotBlank() }
     PixelPanel {
         Row(verticalAlignment = Alignment.Top) {
-            ApplicantAvatar(applicant)
+            ApplicantAvatar(applicant, frame)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(nickname ?: applicant.profile.fullName, style = PixelTitleStyle, color = PixelColors.Text)
@@ -190,9 +195,22 @@ private fun DisabledSlot(
 }
 
 @Composable
-private fun ApplicantAvatar(applicant: MissionApplicant) {
+private fun ApplicantAvatar(
+    applicant: MissionApplicant,
+    collectible: CollectibleFrame?,
+) {
+    FramedAvatar(frame = collectible, size = 48.dp) {
+        ApplicantAvatarContent(applicant, framedContentSize(collectible, 48.dp))
+    }
+}
+
+@Composable
+private fun ApplicantAvatarContent(
+    applicant: MissionApplicant,
+    side: Dp,
+) {
     val name = applicant.profile.nickname ?: applicant.profile.fullName
-    val frame = Modifier.size(48.dp).background(PixelColors.Diamond).border(4.dp, PixelColors.Edge)
+    val frame = Modifier.size(side).background(PixelColors.Diamond).border(4.dp, PixelColors.Edge)
     if (!applicant.profile.avatarUrl.isNullOrBlank()) {
         AsyncImage(
             model = applicant.profile.avatarUrl,

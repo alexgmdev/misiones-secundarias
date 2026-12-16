@@ -1,13 +1,16 @@
 package com.groovycow.misionessecundarias.ui.profile.publicprofile
 
 import com.groovycow.misionessecundarias.domain.model.AvatarId
+import com.groovycow.misionessecundarias.domain.model.CollectibleFrame
 import com.groovycow.misionessecundarias.domain.model.Gender
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
+import com.groovycow.misionessecundarias.domain.model.PublicProgress
 import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
 import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
+import com.groovycow.misionessecundarias.domain.usecase.GetPublicProgressUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -158,5 +161,46 @@ class PublicProfileViewModelTest {
         vm.load("u2")
 
         assertFalse(vm.uiState.value.isOwnProfile)
+    }
+
+    @Test
+    fun loadExposesPublicProgressOfTheUser() {
+        val getProgress = mockk<GetPublicProgressUseCase>()
+        val progress = PublicProgress("u2", 350, CollectibleFrame.WOOD)
+        coEvery { getPublicProfile("u2") } returns Result.success(profile())
+        coEvery { getProgress(listOf("u2")) } returns Result.success(mapOf("u2" to progress))
+        val vm =
+            PublicProfileViewModel(
+                getPublicProfile,
+                getCurrentUserId,
+                io.mockk.mockk(relaxed = true),
+                userBlockRepository,
+                getProgress,
+            )
+
+        vm.load("u2")
+
+        assertEquals(progress, vm.uiState.value.progress)
+    }
+
+    @Test
+    fun progressFailureKeepsProfileWithoutProgress() {
+        val getProgress = mockk<GetPublicProgressUseCase>()
+        coEvery { getPublicProfile("u2") } returns Result.success(profile())
+        coEvery { getProgress(listOf("u2")) } returns Result.failure(IllegalStateException("sin sql"))
+        val vm =
+            PublicProfileViewModel(
+                getPublicProfile,
+                getCurrentUserId,
+                io.mockk.mockk(relaxed = true),
+                userBlockRepository,
+                getProgress,
+            )
+
+        vm.load("u2")
+
+        assertNull(vm.uiState.value.progress)
+        assertNull(vm.uiState.value.error)
+        assertEquals("CarlosM", vm.uiState.value.profile?.nickname)
     }
 }

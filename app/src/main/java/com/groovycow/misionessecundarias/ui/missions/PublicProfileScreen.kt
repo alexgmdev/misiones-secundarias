@@ -27,6 +27,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.groovycow.misionessecundarias.ui.components.FramedAvatar
+import com.groovycow.misionessecundarias.ui.components.XpDisplay
+import com.groovycow.misionessecundarias.ui.components.framedContentSize
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -77,26 +80,30 @@ fun PublicProfileScreen(
                     profile.photoUrl?.takeIf { it.isNotBlank() }
                         ?: profile.avatarUrl?.takeIf { it.isNotBlank() }
 
-                if (imageUrl != null) {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = "Fotografía de perfil",
-                        modifier =
-                            Modifier
-                                .size(120.dp)
-                                .clip(CircleShape),
-                        contentScale = ContentScale.Crop,
-                    )
-                } else {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(120.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Sin foto")
+                val frame = uiState.progress?.equippedFrame
+                FramedAvatar(frame = frame, size = 120.dp) {
+                    val side = framedContentSize(frame, 120.dp)
+                    if (imageUrl != null) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = "Fotografía de perfil",
+                            modifier =
+                                Modifier
+                                    .size(side)
+                                    .clip(CircleShape),
+                            contentScale = ContentScale.Crop,
+                        )
+                    } else {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(side)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Sin foto")
+                        }
                     }
                 }
 
@@ -132,7 +139,7 @@ fun PublicProfileScreen(
 
                         ProfileDataRow(
                             label = "Nivel",
-                            value = profile.level,
+                            value = XpDisplay.from(uiState.progress?.xpTotal ?: 0).levelTitle,
                         )
 
                         Column {
