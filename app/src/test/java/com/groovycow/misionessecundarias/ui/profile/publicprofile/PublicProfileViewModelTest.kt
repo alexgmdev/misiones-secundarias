@@ -8,6 +8,7 @@ import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
 import com.groovycow.misionessecundarias.domain.model.PublicProgress
 import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
+import com.groovycow.misionessecundarias.domain.usecase.BlockUserUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProgressUseCase
@@ -31,7 +32,7 @@ class PublicProfileViewModelTest {
     private val getCurrentUserId = mockk<GetCurrentUserIdUseCase>().also { every { it() } returns "me" }
     private val userBlockRepository =
         mockk<UserBlockRepository> {
-            coEvery { isUserBlocked(any()) } returns Result.success(false)
+            coEvery { getBlockedUserIds() } returns Result.success(emptySet())
             coEvery { blockUser(any()) } returns Result.success(Unit)
             coEvery { unblockUser(any()) } returns Result.success(Unit)
         }
@@ -202,5 +203,28 @@ class PublicProfileViewModelTest {
         assertNull(vm.uiState.value.progress)
         assertNull(vm.uiState.value.error)
         assertEquals("CarlosM", vm.uiState.value.profile?.nickname)
+    }
+
+    @Test
+    fun blockingMarksTheProfileAsBlocked() {
+        coEvery { getPublicProfile("u2") } returns Result.success(profile())
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, BlockUserUseCase(userBlockRepository), userBlockRepository)
+        vm.load("u2")
+
+        vm.blockCurrentUser()
+
+        assertTrue(vm.uiState.value.isBlocked)
+        coVerify(exactly = 1) { userBlockRepository.blockUser("u2") }
+    }
+
+    @Test
+    fun onlyMyOwnBlocksMarkTheProfileAsBlocked() {
+        coEvery { getPublicProfile("u2") } returns Result.success(profile())
+        coEvery { userBlockRepository.getBlockedUserIds() } returns Result.success(setOf("u2"))
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, BlockUserUseCase(userBlockRepository), userBlockRepository)
+
+        vm.load("u2")
+
+        assertTrue(vm.uiState.value.isBlocked)
     }
 }

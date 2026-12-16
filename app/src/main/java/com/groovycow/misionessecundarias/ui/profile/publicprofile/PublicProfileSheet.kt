@@ -102,6 +102,7 @@ fun PublicProfileSheet(
                         state.progress,
                         showReportAction = !state.isOwnProfile,
                         onReport = { showReport = true },
+                        blockAction = { BlockUserAction(state, viewModel::blockCurrentUser, viewModel::unblockCurrentUser) },
                     )
                 state.error != null -> SheetError(error = state.error!!, onRetry = viewModel::retry)
                 else -> CircularProgressIndicator(color = NaturePalette.RiverTeal)
@@ -116,6 +117,7 @@ private fun PublicProfileBody(
     progress: PublicProgress?,
     showReportAction: Boolean,
     onReport: () -> Unit,
+    blockAction: @Composable () -> Unit,
 ) {
     if (profile.nickname.isNullOrBlank()) {
         Text(UNAVAILABLE_MESSAGE, color = NaturePalette.BarkBrown, fontWeight = FontWeight.Bold)
@@ -155,8 +157,33 @@ private fun PublicProfileBody(
             TextButton(onClick = onReport) {
                 Text("Reportar usuario", color = NaturePalette.AlertCoral, fontWeight = FontWeight.ExtraBold)
             }
+            blockAction()
         }
     }
+}
+
+/** Bloquear o desbloquear al usuario de la ficha (HU-100). */
+@Composable
+private fun BlockUserAction(
+    state: PublicProfileUiState,
+    onBlock: () -> Unit,
+    onUnblock: () -> Unit,
+) {
+    if (state.isBlocked) {
+        Text(
+            "Usuario bloqueado: ya no verás sus publicaciones ni sus mensajes.",
+            color = NaturePalette.BarkBrown,
+            textAlign = TextAlign.Center,
+        )
+    }
+    TextButton(onClick = if (state.isBlocked) onUnblock else onBlock, enabled = !state.isBlocking) {
+        Text(
+            if (state.isBlocked) "Desbloquear" else "Bloquear",
+            color = NaturePalette.AlertCoral,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+    state.blockError?.let { Text(it, color = NaturePalette.AlertCoral, textAlign = TextAlign.Center) }
 }
 
 @Composable

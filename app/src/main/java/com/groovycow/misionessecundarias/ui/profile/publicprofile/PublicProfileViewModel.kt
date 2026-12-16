@@ -94,7 +94,7 @@ class PublicProfileViewModel(
                         if (ownProfile) {
                             false
                         } else {
-                            userBlockRepository.isUserBlocked(userId).getOrDefault(false)
+                            userBlockRepository.getBlockedUserIds().getOrNull()?.contains(userId) == true
                         }
                     val progress = getPublicProgress?.invoke(listOf(userId))?.getOrNull()?.get(userId)
 
