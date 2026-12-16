@@ -60,6 +60,7 @@ import com.groovycow.misionessecundarias.ui.reports.MyReportsScreen
 import com.groovycow.misionessecundarias.ui.settings.ChangePasswordScreen
 import com.groovycow.misionessecundarias.ui.settings.CommunityRulesScreen
 import com.groovycow.misionessecundarias.ui.settings.SettingsScreen
+import com.groovycow.misionessecundarias.ui.support.SupportInboxScreen
 import org.koin.androidx.compose.koinViewModel
 
 /** Destinos de la navegación manual de la aplicación. */
@@ -135,6 +136,8 @@ sealed interface AppDestination {
 
     /** Permisos del rol de moderador (HU-120). */
     data object ModeratorPermissions : AppDestination
+
+    data object SupportInbox : AppDestination
 
     /** Seguimiento de los reportes enviados por el usuario (HU-103). */
     data object MyReports : AppDestination
@@ -239,6 +242,9 @@ fun AppNavigation() {
         destination = AppDestination.Welcome
     }
     BackHandler(enabled = currentDestination == AppDestination.ChangePassword || currentDestination == AppDestination.MyReports) {
+        destination = AppDestination.Settings
+    }
+    BackHandler(enabled = currentDestination == AppDestination.SupportInbox) {
         destination = AppDestination.Settings
     }
     BackHandler(
@@ -510,6 +516,7 @@ private fun AppNavigationDestinationHost(
                 onChangePassword = { destination = AppDestination.ChangePassword },
                 onOpenCommunityRules = { destination = AppDestination.CommunityRules },
                 onOpenMyReports = { destination = AppDestination.MyReports },
+                onOpenSupportInbox = { destination = AppDestination.SupportInbox },
                 onOpenGuide = { destination = ProfileFlowDestination.Onboarding(fromSettings = true) },
                 onSignedOut = {
                     sessionViewModel.updateLoginState(false)
@@ -522,6 +529,10 @@ private fun AppNavigationDestinationHost(
                     destination = AppDestination.Welcome
                 },
             )
+        }
+
+        AppDestination.SupportInbox -> {
+            SupportInboxScreen(onBack = { destination = AppDestination.Settings })
         }
 
         AppDestination.MyReports -> {

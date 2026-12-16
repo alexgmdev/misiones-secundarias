@@ -20,6 +20,9 @@ FOR SELECT
 TO authenticated
 USING (blocker_id = auth.uid());
 
+-- La app lee la lista de bloqueados propia; la politica RLS limita las filas.
+GRANT SELECT ON public.user_blocks TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.block_user(p_blocked_user_id UUID)
 RETURNS VOID
 LANGUAGE plpgsql

@@ -179,7 +179,7 @@ val repositoryModule =
         single<UserNotificationRepository> { UserNotificationRepositoryImpl(get()) }
 
         // Casos de Uso
-        factory { GetMissionsUseCase(get()) }
+        factory { GetMissionsUseCase(get(), get()) }
         factory { CreateMissionUseCase(get()) }
         factory { GetMyMissionsUseCase(get()) }
         factory { GetMyDraftsUseCase(get()) }
@@ -247,9 +247,9 @@ val repositoryModule =
         factory { ProposeMissionDateChangeUseCase(get(), get(), get(), Clock.system(ZoneId.of("America/Bogota"))) }
         factory { RatePublisherUseCase(get(), get(), get()) }
         factory { GetPublisherReputationUseCase(get()) }
-        factory { GetMissionForumQuestionsUseCase(get()) }
+        factory { GetMissionForumQuestionsUseCase(get(), get()) }
         factory { CreateMissionForumQuestionUseCase(get()) }
-        factory { GetMissionForumRepliesUseCase(get()) }
+        factory { GetMissionForumRepliesUseCase(get(), get()) }
         factory { CreateMissionForumReplyUseCase(get()) }
 
         // ViewModels
