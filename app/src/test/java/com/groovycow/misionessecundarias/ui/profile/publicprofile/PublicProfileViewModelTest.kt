@@ -5,6 +5,7 @@ import com.groovycow.misionessecundarias.domain.model.Gender
 import com.groovycow.misionessecundarias.domain.model.ProfileError
 import com.groovycow.misionessecundarias.domain.model.ProfileException
 import com.groovycow.misionessecundarias.domain.model.PublicProfile
+import com.groovycow.misionessecundarias.domain.repository.UserBlockRepository
 import com.groovycow.misionessecundarias.domain.usecase.GetCurrentUserIdUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetPublicProfileUseCase
 import com.groovycow.misionessecundarias.testutil.MainDispatcherRule
@@ -25,6 +26,12 @@ class PublicProfileViewModelTest {
 
     private val getPublicProfile = mockk<GetPublicProfileUseCase>()
     private val getCurrentUserId = mockk<GetCurrentUserIdUseCase>().also { every { it() } returns "me" }
+    private val userBlockRepository =
+        mockk<UserBlockRepository> {
+            coEvery { isUserBlocked(any()) } returns Result.success(false)
+            coEvery { blockUser(any()) } returns Result.success(Unit)
+            coEvery { unblockUser(any()) } returns Result.success(Unit)
+        }
 
     private fun profile(photoUrl: String? = "https://x/foto.jpg") =
         PublicProfile(
@@ -39,7 +46,7 @@ class PublicProfileViewModelTest {
     @Test
     fun loadShowsPublicProfile() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
 
@@ -54,7 +61,7 @@ class PublicProfileViewModelTest {
     @Test
     fun profileWithoutPhotoLoadsWithoutFailing() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile(photoUrl = null))
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
 
@@ -65,7 +72,7 @@ class PublicProfileViewModelTest {
     @Test
     fun loadFailureShowsErrorAndRetryRecovers() {
         coEvery { getPublicProfile("u2") } returns Result.failure(ProfileException(ProfileError.ServerError))
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
         assertEquals(ProfileError.ServerError, vm.uiState.value.error)
@@ -82,7 +89,7 @@ class PublicProfileViewModelTest {
     @Test
     fun noConnectionIsReported() {
         coEvery { getPublicProfile("u2") } returns Result.failure(ProfileException(ProfileError.NoConnection))
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
 
@@ -92,7 +99,7 @@ class PublicProfileViewModelTest {
     @Test
     fun unknownFailureMapsToServerError() {
         coEvery { getPublicProfile("u2") } returns Result.failure(IllegalStateException("boom"))
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
 
@@ -103,7 +110,7 @@ class PublicProfileViewModelTest {
     fun loadingAnotherUserReplacesPreviousProfile() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
         coEvery { getPublicProfile("u3") } returns Result.success(profile().copy(id = "u3", nickname = "LauraP"))
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
         vm.load("u2")
 
         vm.load("u3")
@@ -114,7 +121,7 @@ class PublicProfileViewModelTest {
     @Test
     fun loadingSameUserTwiceDoesNotRefetch() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
         vm.load("u2")
@@ -125,7 +132,7 @@ class PublicProfileViewModelTest {
     @Test
     fun otherMemberProfileIsNotOwn() {
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
 
@@ -135,7 +142,7 @@ class PublicProfileViewModelTest {
     @Test
     fun sessionUserProfileIsOwn() {
         coEvery { getPublicProfile("me") } returns Result.success(profile().copy(id = "me"))
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("me")
 
@@ -146,7 +153,7 @@ class PublicProfileViewModelTest {
     fun withoutSessionProfileIsNotOwn() {
         every { getCurrentUserId() } returns null
         coEvery { getPublicProfile("u2") } returns Result.success(profile())
-        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId)
+        val vm = PublicProfileViewModel(getPublicProfile, getCurrentUserId, io.mockk.mockk(relaxed = true), userBlockRepository)
 
         vm.load("u2")
 
