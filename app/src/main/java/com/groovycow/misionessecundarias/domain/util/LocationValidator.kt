@@ -1,4 +1,3 @@
-
 package com.groovycow.misionessecundarias.domain.util
 
 object LocationValidator {
@@ -10,19 +9,17 @@ object LocationValidator {
         missionWkt: String?,
         maxDistanceMeters: Double = MAX_DISTANCE_METERS,
     ): Boolean {
-        return missionWkt?.let { wkt ->
-            GeoUtils.parseWktPoint(wkt)?.let { missionPoint ->
+        val missionPoint = GeoUtils.parseWktPoint(missionWkt) ?: return false
+        return isWithinRange(userLat, userLon, missionPoint, maxDistanceMeters)
+    }
 
-                val distanceKm =
-                    GeoUtils.calculateDistanceInKm(
-                        userLat,
-                        userLon,
-                        missionPoint.latitude,
-                        missionPoint.longitude,
-                    )
-
-                (distanceKm * 1000.0) <= maxDistanceMeters
-            }
-        } ?: false
+    fun isWithinRange(
+        userLat: Double,
+        userLon: Double,
+        missionPoint: GeoPoint,
+        maxDistanceMeters: Double = MAX_DISTANCE_METERS,
+    ): Boolean {
+        val distanceKm = GeoUtils.calculateDistanceInKm(userLat, userLon, missionPoint.latitude, missionPoint.longitude)
+        return distanceKm * 1000.0 <= maxDistanceMeters
     }
 }

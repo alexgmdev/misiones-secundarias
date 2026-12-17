@@ -51,7 +51,7 @@ class ApplicationLifecycleTest {
         assertFalse(vm.uiState.value.isAccepted)
         assertTrue(vm.uiState.value.wasSubmitted)
         vm.loadMission("p", "c")
-        assertEquals(ApplicationUiState(isCheckingOwnership = false), vm.uiState.value)
+        assertEquals(ApplicationUiState(isCheckingOwnership = false, missionId = "c"), vm.uiState.value)
         vm.loadMission("owner", "d")
         assertTrue(vm.uiState.value.isPublisher)
         coVerify(exactly = 0) { repo.getMyApplicationStatus("d") }

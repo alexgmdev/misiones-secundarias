@@ -3,11 +3,16 @@ package com.groovycow.misionessecundarias.ui.applications
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
+import com.groovycow.misionessecundarias.domain.repository.ExactMissionLocationRepository
 import com.groovycow.misionessecundarias.domain.usecase.ApplyToMissionUseCase
 import com.groovycow.misionessecundarias.domain.usecase.CheckMissionOwnershipUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkArrivedUseCase
 import com.groovycow.misionessecundarias.domain.usecase.MarkOnWayUseCase
 import com.groovycow.misionessecundarias.ui.userMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +30,7 @@ data class ApplicationUiState(
     val isOnWay: Boolean = false,
     val hasArrived: Boolean = false,
     val isUpdatingStatus: Boolean = false,
+    val missionId: String? = null,
 )
 
 class ApplicationViewModel(
@@ -33,40 +39,71 @@ class ApplicationViewModel(
     private val markOnWayUseCase: MarkOnWayUseCase,
     private val markArrivedUseCase: MarkArrivedUseCase,
     private val applicationRepository: ApplicationRepository,
+    private val exactLocationRepository: ExactMissionLocationRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ApplicationUiState())
     val uiState: StateFlow<ApplicationUiState> = _uiState.asStateFlow()
+    private var loadJob: Job? = null
 
     fun loadMission(
         publisherId: String,
         missionId: String,
     ) {
-        _uiState.value = ApplicationUiState(isCheckingOwnership = true)
-        viewModelScope.launch {
-            checkMissionOwnershipUseCase(publisherId).fold(
-                onSuccess = { isPublisher ->
-                    if (isPublisher) {
-                        _uiState.value = _uiState.value.copy(isCheckingOwnership = false, isPublisher = true)
-                    } else {
-                        // Es un usuario normal, consultamos si está aceptado
-                        val status = applicationRepository.getMyApplicationStatus(missionId)
-                        _uiState.value =
-                            _uiState.value.copy(
-                                isCheckingOwnership = false,
-                                isPublisher = false,
-                                isAccepted = status?.status == "Aceptado",
-                                isOnWay = status?.isOnWay ?: false,
-                                hasArrived = status?.arrivedAt != null,
-                                wasSubmitted = status != null,
-                            )
-                    }
-                },
-                onFailure = {
-                    _uiState.value = _uiState.value.copy(isCheckingOwnership = false)
-                },
-            )
+        loadJob?.cancel()
+        _uiState.value = ApplicationUiState(missionId = missionId)
+        loadJob =
+            viewModelScope.launch {
+                val ownership = checkMissionOwnershipUseCase(publisherId)
+                ensureActive()
+                ownership.fold(
+                    onSuccess = { isPublisher ->
+                        if (isPublisher) {
+                            _uiState.value = _uiState.value.copy(isCheckingOwnership = false, isPublisher = true)
+                        } else {
+                            loadApplicationStatus(missionId)
+                        }
+                    },
+                    onFailure = {
+                        _uiState.value = _uiState.value.copy(isCheckingOwnership = false)
+                    },
+                )
+            }
+    }
+
+    private suspend fun loadApplicationStatus(missionId: String) {
+        try {
+            val status = applicationRepository.getMyApplicationStatus(missionId)
+            currentCoroutineContext().ensureActive()
+            if (_uiState.value.missionId == missionId) {
+                _uiState.value =
+                    _uiState.value.copy(
+                        isCheckingOwnership = false,
+                        isAccepted = status?.status == "Aceptado",
+                        isOnWay = status?.isOnWay == true,
+                        hasArrived = status?.arrivedAt != null,
+                        wasSubmitted = status != null,
+                    )
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            if (_uiState.value.missionId == missionId) {
+                _uiState.value =
+                    _uiState.value.copy(
+                        isCheckingOwnership = false,
+                        message = error.userMessage("No fue posible consultar tu postulación."),
+                        isError = true,
+                    )
+            }
         }
     }
+
+    internal suspend fun getExactLocation(missionId: String) =
+        if (_uiState.value.missionId == missionId && _uiState.value.isAccepted) {
+            exactLocationRepository?.getExactLocation(missionId) ?: Result.success(null)
+        } else {
+            Result.success(null)
+        }
 
     fun applyToMission(missionId: String) {
         if (_uiState.value.isSubmitting || _uiState.value.wasSubmitted) return

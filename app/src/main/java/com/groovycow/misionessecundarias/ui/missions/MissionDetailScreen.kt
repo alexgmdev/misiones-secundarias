@@ -1,10 +1,6 @@
 package com.groovycow.misionessecundarias.ui.missions
 
-import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,22 +38,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
 import com.groovycow.misionessecundarias.domain.model.CapacityPolicy
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionError
 import com.groovycow.misionessecundarias.domain.model.PublisherReputation
 import com.groovycow.misionessecundarias.domain.model.ReportTarget
-import com.groovycow.misionessecundarias.domain.util.LocationValidator
 import com.groovycow.misionessecundarias.ui.applications.ApplicationUiState
 import com.groovycow.misionessecundarias.ui.applications.ApplicationViewModel
 import com.groovycow.misionessecundarias.ui.missions.publish.PublishMissionViewModel
@@ -71,6 +62,7 @@ import com.groovycow.misionessecundarias.ui.theme.PixelGround
 import com.groovycow.misionessecundarias.ui.theme.PixelPanel
 import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -79,7 +71,6 @@ import org.koin.androidx.compose.koinViewModel
 fun MissionDetailRoute(
     missionId: String,
     publisherId: String,
-    missionLocationWkt: String?,
     missionTitle: String,
     missionDescription: String,
     missionDateTime: String?,
@@ -104,7 +95,11 @@ fun MissionDetailRoute(
     arrivalConfirmationViewModel: ArrivalConfirmationViewModel = koinViewModel(),
     publishViewModel: PublishMissionViewModel = koinViewModel(),
 ) {
-    val applicationState by applicationViewModel.uiState.collectAsState()
+    val loadedState by applicationViewModel.uiState.collectAsState()
+    val applicationState = loadedState.takeIf { it.missionId == missionId } ?: ApplicationUiState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val canReadExactLocation = applicationState.isAccepted && modality.equals("campo", ignoreCase = true)
+    val (exactLocation, retryExactLocation) = rememberExactMissionLocation(missionId, canReadExactLocation, applicationViewModel)
     val reputationState by reputationViewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -114,10 +109,12 @@ fun MissionDetailRoute(
     // El botón atrás del sistema vuelve a la pantalla anterior en lugar de cerrar la app.
     BackHandler(onBack = onBack)
 
-    LaunchedEffect(missionId) {
-        applicationViewModel.loadMission(publisherId, missionId)
-        publishViewModel.reset()
+    LaunchedEffect(missionId, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            applicationViewModel.loadMission(publisherId, missionId)
+        }
     }
+    LaunchedEffect(missionId) { publishViewModel.reset() }
     LaunchedEffect(publisherId) {
         reputationViewModel.load(publisherId)
     }
@@ -129,7 +126,6 @@ fun MissionDetailRoute(
     }
 
     MissionDetailScreen(
-        missionLocationWkt = missionLocationWkt,
         missionTitle = missionTitle,
         missionDescription = missionDescription,
         missionDateTime = missionDateTime,
@@ -164,6 +160,8 @@ fun MissionDetailRoute(
         onArrived = { lat, lon -> applicationViewModel.markArrived(missionId, lat, lon) },
         onDismissApplicationMessage = applicationViewModel::dismissMessage,
         applicationState = applicationState,
+        exactLocationState = exactLocation,
+        onRetryExactLocation = retryExactLocation,
         arrivalConfirmationContent = {
             if (applicationState.isPublisher) {
                 ArrivalConfirmationContent(missionId, arrivalConfirmationViewModel)
@@ -181,6 +179,40 @@ fun MissionDetailRoute(
             },
         )
     }
+}
+
+@Composable
+private fun rememberExactMissionLocation(
+    missionId: String,
+    enabled: Boolean,
+    viewModel: ApplicationViewModel,
+): Pair<ExactMissionLocationState, () -> Unit> {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var attempt by remember(missionId, enabled) { mutableStateOf(0) }
+    var state by remember(missionId, enabled) {
+        mutableStateOf<ExactMissionLocationState>(
+            if (enabled) ExactMissionLocationState.Loading else ExactMissionLocationState.Unavailable,
+        )
+    }
+    LaunchedEffect(missionId, enabled, attempt, lifecycleOwner, viewModel) {
+        if (!enabled) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            state = ExactMissionLocationState.Loading
+            try {
+                state =
+                    viewModel.getExactLocation(missionId).fold(
+                        onSuccess = { location ->
+                            if (location == null) ExactMissionLocationState.Unavailable else ExactMissionLocationState.Available(location)
+                        },
+                        onFailure = { ExactMissionLocationState.Error },
+                    )
+                awaitCancellation()
+            } finally {
+                state = ExactMissionLocationState.Loading
+            }
+        }
+    }
+    return state to { attempt++ }
 }
 
 @Composable
@@ -253,7 +285,6 @@ private const val ARRIVAL_REFRESH_INTERVAL_MILLIS = 10_000L
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MissionDetailScreen(
-    missionLocationWkt: String?,
     missionTitle: String,
     missionDescription: String,
     missionDateTime: String?,
@@ -284,62 +315,16 @@ fun MissionDetailScreen(
     onDismissApplicationMessage: () -> Unit = {},
     applicationState: ApplicationUiState = ApplicationUiState(),
     arrivalConfirmationContent: @Composable () -> Unit = {},
+    exactLocationState: ExactMissionLocationState = ExactMissionLocationState.Unavailable,
+    onRetryExactLocation: () -> Unit = {},
 ) {
     val formattedDate = formatMissionDateTime(missionDateTime)
-    val context = LocalContext.current
-    val locationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
-    var distanceError by remember { mutableStateOf<String?>(null) }
-
-    val validateLocation: () -> Unit = {
-        locationClient.getCurrentLocation(
-            Priority.PRIORITY_HIGH_ACCURACY,
-            null,
-        ).addOnSuccessListener { location ->
-            if (location != null) {
-                val isValid =
-                    LocationValidator.isWithinRange(
-                        userLat = location.latitude,
-                        userLon = location.longitude,
-                        missionWkt = missionLocationWkt,
-                    )
-
-                if (isValid) {
-                    onArrived(location.latitude, location.longitude)
-                } else {
-                    distanceError = "Estás muy lejos. Debes estar a menos de 50 metros."
-                }
-            } else {
-                distanceError = "No fue posible obtener tu ubicación GPS."
-            }
-        }
-        Unit
-    }
-
-    val locationPermissionLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-        ) { isGranted ->
-            if (isGranted) {
-                validateLocation()
-            } else {
-                distanceError = "Debes conceder el permiso de ubicación para validar tu llegada."
-            }
-        }
-
-    val onValidateArrivalClick: () -> Unit = {
-        if (
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            locationPermissionLauncher.launch(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-            )
-        } else {
-            validateLocation()
-        }
-    }
+    val exactPoint =
+        (exactLocationState as? ExactMissionLocationState.Available)?.location?.point
+            ?.takeIf { applicationState.isAccepted && modality.equals("campo", ignoreCase = true) }
+    var distanceError by remember(applicationState.missionId) { mutableStateOf<String?>(null) }
+    val onValidateArrivalClick =
+        rememberArrivalLocationAction(applicationState.missionId, exactPoint, onArrived) { distanceError = it }
 
     val mode = missionDetailMode(applicationState, missionStatus)
     val isRemote = modality.equals("remota", ignoreCase = true)
@@ -360,7 +345,7 @@ fun MissionDetailScreen(
                 )
                 DetailSection("DESCRIPCIÓN", missionDescription)
                 DetailSection("VAS A NECESITAR", requirements?.takeIf { it.isNotBlank() } ?: "No hay requerimientos específicos.")
-                MissionLocationSection(isRemote, approximateZone, meetingPoint, mode)
+                MissionLocationSection(isRemote, approximateZone, meetingPoint, mode, exactLocationState, onRetryExactLocation)
                 RewardPanel(missionReward)
                 arrivalConfirmationContent()
                 Spacer(modifier = Modifier.height(8.dp))
@@ -376,6 +361,7 @@ fun MissionDetailScreen(
                         onApply = onApply,
                         onMarkOnWay = onMarkOnWay,
                         onValidateArrival = onValidateArrivalClick,
+                        canValidateArrival = exactPoint != null,
                         onManageApplicants = onManageApplicants,
                         onEditMission = onEditMission,
                         onPublishMission = onPublishMission,
