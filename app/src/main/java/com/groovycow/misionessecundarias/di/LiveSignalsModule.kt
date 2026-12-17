@@ -2,10 +2,12 @@ package com.groovycow.misionessecundarias.di
 
 import com.groovycow.misionessecundarias.data.location.FusedLocationProvider
 import com.groovycow.misionessecundarias.data.repository.EmergencyRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.LivePanelUpdatesRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MoodRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ProgressSignalRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.SurrenderRepositoryImpl
 import com.groovycow.misionessecundarias.domain.repository.EmergencyRepository
+import com.groovycow.misionessecundarias.domain.repository.LivePanelUpdatesRepository
 import com.groovycow.misionessecundarias.domain.repository.LocationProvider
 import com.groovycow.misionessecundarias.domain.repository.MoodRepository
 import com.groovycow.misionessecundarias.domain.repository.ProgressSignalRepository
@@ -36,6 +38,7 @@ import org.koin.dsl.module
 /** Dependencias de las señales que se intercambian durante la ejecución de una misión. */
 val liveSignalsModule =
     module {
+        single<LivePanelUpdatesRepository> { LivePanelUpdatesRepositoryImpl(get()) }
         single<MoodRepository> { MoodRepositoryImpl(get()) }
         factory { GetMissionMoodsUseCase(get()) }
         factory { GetMyMoodUseCase(get()) }

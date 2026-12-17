@@ -85,6 +85,7 @@ dependencies {
     implementation(libs.supabase.kt)
     implementation(libs.supabase.gotrue)
     implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.realtime)
     implementation(libs.supabase.functions)
     implementation(libs.supabase.storage)
     implementation(libs.kotlinx.serialization.json)
@@ -94,6 +95,8 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.work.runtime.ktx)
 
     // Coil
     implementation(libs.coil.compose)

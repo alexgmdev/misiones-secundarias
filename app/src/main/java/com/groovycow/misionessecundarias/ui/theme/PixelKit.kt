@@ -11,11 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +63,8 @@ val PixelTitleStyle = TextStyle(fontFamily = PressStartFontFamily, fontSize = 11
 /** Fuente de lectura: la misma que usa el resto de la aplicación. */
 val PixelBodyStyle = TextStyle(fontFamily = PressStartFontFamily, fontSize = 10.sp, lineHeight = 17.sp)
 
+internal val MinimumTouchTarget = 49.dp
+
 private val BorderWidth = 4.dp
 private val ShadowDepth = 5.dp
 
@@ -91,6 +93,7 @@ fun PixelButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     color: Color = PixelColors.Stone,
+    role: Role = Role.Button,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -101,8 +104,8 @@ fun PixelButton(
                 .padding(bottom = ShadowDepth)
                 .offset(y = if (pressed) ShadowDepth else 0.dp)
                 .pixelBlock(color, depth = if (pressed) 0.dp else ShadowDepth)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clickable(interactionSource = interaction, indication = null, role = role, onClick = onClick)
+                .sizeIn(minWidth = MinimumTouchTarget, minHeight = MinimumTouchTarget)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -118,8 +121,9 @@ fun PixelTextButton(
     modifier: Modifier = Modifier,
     color: Color = PixelColors.Stone,
     textColor: Color = PixelColors.Edge,
+    role: Role = Role.Button,
 ) {
-    PixelButton(onClick = onClick, modifier = modifier, color = color) {
+    PixelButton(onClick = onClick, modifier = modifier, color = color, role = role) {
         Text(text = text, style = PixelTitleStyle, color = textColor, textAlign = TextAlign.Center)
     }
 }

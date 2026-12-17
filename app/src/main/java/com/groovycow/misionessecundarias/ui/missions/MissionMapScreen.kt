@@ -1,23 +1,40 @@
 package com.groovycow.misionessecundarias.ui.missions
 
+import android.graphics.Color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.groovycow.misionessecundarias.domain.model.Mission
-import org.maplibre.android.annotations.Marker
-import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory.circleColor
+import org.maplibre.android.style.layers.PropertyFactory.circleRadius
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
+import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textSize
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonOptions
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Point
 
 @Composable
 fun MissionMapScreen(
@@ -29,11 +46,12 @@ fun MissionMapScreen(
     val caliLon = -76.5320
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // 1. Crear el MapView una sola vez y recordarlo
+    val selectedMissionCallback = rememberUpdatedState(onMissionClick)
+    val missionsById = rememberUpdatedState(remember(missions) { missions.associateBy(Mission::id) })
+
     val mapView = remember { mutableStateOf<MapView?>(null) }
     val mapLibreMap = remember { mutableStateOf<MapLibreMap?>(null) }
 
-    // 2. Ciclo de vida COMPLETO, incluyendo onDestroy
     DisposableEffect(lifecycleOwner) {
         val observer =
             LifecycleEventObserver { _, event ->
@@ -43,7 +61,7 @@ fun MissionMapScreen(
                     Lifecycle.Event.ON_PAUSE -> mapView.value?.onPause()
                     Lifecycle.Event.ON_STOP -> mapView.value?.onStop()
                     Lifecycle.Event.ON_DESTROY -> {
-                        mapView.value?.onDestroy() // 🔥 CRÍTICO: libera el GLThread
+                        mapView.value?.onDestroy()
                         mapView.value = null
                         mapLibreMap.value = null
                     }
@@ -53,48 +71,28 @@ fun MissionMapScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            // Asegurar la destrucción si el composable sale sin ON_DESTROY
-            mapView.value?.onDestroy()
-            mapView.value = null
-            mapLibreMap.value = null
         }
     }
 
-    // 3. Actualizar pines cuando cambian las misiones
     LaunchedEffect(missions, mapLibreMap.value) {
-        val map = mapLibreMap.value ?: return@LaunchedEffect
-        map.clear()
-
-        val markerMissionMap = mutableMapOf<Marker, Mission>()
-        missions.forEach { mission ->
-            val point = parseWktPoint(mission.location)
-            if (point != null) {
-                val marker =
-                    map.addMarker(
-                        MarkerOptions()
-                            .position(LatLng(point.latitude, point.longitude))
-                            .title(mission.title),
-                    )
-                markerMissionMap[marker] = mission
-            }
-        }
-
-        map.setOnMarkerClickListener { clickedMarker ->
-            markerMissionMap[clickedMarker]?.let {
-                onMissionClick(it)
-                true
-            } ?: false
-        }
+        mapLibreMap.value?.style?.getSourceAs<GeoJsonSource>(MISSION_SOURCE)?.setGeoJson(missionMapFeatures(missions))
     }
 
-    // 4. AndroidView con factory que crea el MapView
     AndroidView<MapView>(
         factory = { context ->
             MapView(context).apply {
                 mapView.value = this
                 onCreate(null) // Inicializa el renderizador nativo
                 getMapAsync { map ->
-                    map.setStyle("https://tiles.openfreemap.org/styles/liberty") {
+                    if (mapView.value !== this) return@getMapAsync
+                    map.setStyle("https://tiles.openfreemap.org/styles/liberty") { style ->
+                        if (mapView.value !== this) return@setStyle
+                        style.addMissionLayers()
+                        map.addOnMapClickListener { location ->
+                            map.onMissionMapClick(location) { id ->
+                                missionsById.value[id]?.let { selectedMissionCallback.value(it) }
+                            }
+                        }
                         map.cameraPosition =
                             CameraPosition.Builder()
                                 .target(LatLng(caliLat, caliLon))
@@ -106,16 +104,86 @@ fun MissionMapScreen(
             }
         },
         modifier = modifier.fillMaxSize(),
-        // 5. onRelease se llama cuando el AndroidView se elimina
         onRelease = { view ->
-            view.onDestroy()
-            mapView.value = null
-            mapLibreMap.value = null
+            if (mapView.value === view) {
+                val lifecycleState = lifecycleOwner.lifecycle.currentState
+                if (lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) view.onPause()
+                if (lifecycleState.isAtLeast(Lifecycle.State.STARTED)) view.onStop()
+                view.onDestroy()
+                mapView.value = null
+                mapLibreMap.value = null
+            }
         },
     )
 }
 
-private fun parseWktPoint(wkt: String?): LatLng? {
+private const val MISSION_SOURCE = "mission-points"
+private const val MISSION_POINT_LAYER = "individual-missions"
+private const val MISSION_CLUSTER_LAYER = "mission-clusters"
+private const val MISSION_CLUSTER_COUNT = "mission-cluster-count"
+private const val MISSION_ID_PROPERTY = "mission_id"
+private const val POINT_COUNT_PROPERTY = "point_count"
+private const val CLUSTER_MAX_ZOOM = 17
+
+private fun Style.addMissionLayers() {
+    val options = GeoJsonOptions().withCluster(true).withClusterRadius(44).withClusterMaxZoom(CLUSTER_MAX_ZOOM)
+    addSource(GeoJsonSource(MISSION_SOURCE, FeatureCollection.fromFeatures(emptyList<Feature>()), options))
+    val clustered = Expression.has(POINT_COUNT_PROPERTY)
+    addLayer(
+        CircleLayer(MISSION_CLUSTER_LAYER, MISSION_SOURCE)
+            .withFilter(clustered)
+            .withProperties(
+                circleRadius(18f),
+                circleColor(Color.rgb(34, 89, 116)),
+                circleStrokeWidth(2f),
+                circleStrokeColor(Color.WHITE),
+            ),
+    )
+    addLayer(
+        SymbolLayer(MISSION_CLUSTER_COUNT, MISSION_SOURCE)
+            .withFilter(clustered)
+            .withProperties(
+                textField(Expression.toString(Expression.get(POINT_COUNT_PROPERTY))),
+                textSize(12f),
+                textColor(Color.WHITE),
+            ),
+    )
+    addLayer(
+        CircleLayer(MISSION_POINT_LAYER, MISSION_SOURCE)
+            .withFilter(Expression.not(clustered))
+            .withProperties(circleRadius(8f), circleColor(Color.rgb(224, 69, 63)), circleStrokeWidth(2f), circleStrokeColor(Color.WHITE)),
+    )
+}
+
+private fun MapLibreMap.onMissionMapClick(
+    location: LatLng,
+    onMissionClick: (String) -> Unit,
+): Boolean {
+    val screenPoint = projection.toScreenLocation(location)
+    val cluster = queryRenderedFeatures(screenPoint, MISSION_CLUSTER_LAYER).firstOrNull()
+    val center = cluster?.geometry() as? Point
+    if (center != null) {
+        val zoom = (cameraPosition.zoom + 2).coerceAtMost(maxZoomLevel)
+        animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center.latitude(), center.longitude()), zoom))
+        return true
+    }
+
+    val mission = queryRenderedFeatures(screenPoint, MISSION_POINT_LAYER).firstOrNull()
+    mission?.let { onMissionClick(it.getStringProperty(MISSION_ID_PROPERTY)) }
+    return mission != null
+}
+
+internal fun missionMapFeatures(missions: List<Mission>): FeatureCollection =
+    FeatureCollection.fromFeatures(
+        missions.mapNotNull { mission ->
+            val point = parseWktPoint(mission.location) ?: return@mapNotNull null
+            Feature.fromGeometry(point).apply {
+                addStringProperty(MISSION_ID_PROPERTY, mission.id)
+            }
+        },
+    )
+
+private fun parseWktPoint(wkt: String?): Point? {
     val regex =
         Regex(
             """POINT\s*(?:ZM|Z|M)?\s*\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)(?:\s+-?\d+(?:\.\d+)?)?\s*\)""",
@@ -135,7 +203,7 @@ private fun parseWktPoint(wkt: String?): LatLng? {
                         longitude
                             ?.takeIf { it in -180.0..180.0 }
                             ?.let { validLongitude ->
-                                LatLng(validLatitude, validLongitude)
+                                Point.fromLngLat(validLongitude, validLatitude)
                             }
                     }
             }

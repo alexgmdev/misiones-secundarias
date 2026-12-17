@@ -1,0 +1,13 @@
+# Matriz de pruebas · HU-128 — Agrupamiento de marcadores
+
+- **Versión evaluada** · cambios locales sobre `497b02d` en `dev/alex-garzon`.
+- **Fuente** · ficha HU-128 de la matriz de costo por punto compartida en la conversación.
+- **Alcance evaluado** · Mapa de misiones con MapLibre.
+
+| ID del caso | ID de la HU | Criterio | Caso | Tipo | Prioridad | Precondiciones | Datos | Pasos | Resultado esperado | Resultado obtenido | Estado | Evidencia | Observaciones |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CP-HU128-001 | HU-128 | CA-01 | Conservar coordenadas e identidad | Unitaria | Alta | Suite JVM disponible | WKT de puntos válidos, incluidos coincidentes y con dimensión Z | Convertir los puntos a GeoJSON | Cada punto conserva su ID y las coordenadas longitud y latitud | Resultado esperado confirmado | Aprobado | `MissionMapFeaturesTest.featuresPreserveMissionIdentityAndLongitudeLatitudeOrder` | Ejecutada con testDebugUnitTest. |
+| CP-HU128-002 | HU-128 | CA-01 | Excluir ubicaciones inválidas | Unitaria | Alta | Suite JVM disponible | Ubicación nula, texto inválido y latitud fuera de rango | Construir la fuente de puntos | Las entradas inválidas no producen puntos | Resultado esperado confirmado | Aprobado | `MissionMapFeaturesTest.missionsWithoutUsableCoordinatesAreOmitted` | Ejecutada con testDebugUnitTest. |
+| CP-HU128-003 | HU-128 | CA-02 | Agrupar y abrir una misión | Manual | Alta | Android en dispositivo de prueba | Dos misiones cercanas y una distante | Alejar zoom, pulsar un grupo, acercarse y tocar un punto individual | El grupo muestra el conteo, tocarlo acerca la cámara y un punto abre la misión correcta | Sin ejecución registrada | Pendiente de ejecución | Por adjuntar | Registrar versión, dispositivo y evidencia. |
+| CP-HU128-004 | HU-128 | CA-03 | Actualizar tras filtros y volver al mapa | Manual | Alta | Android en dispositivo de prueba | Mapa abierto y misiones en varias categorías | Filtrar y limpiar filtros. Abrir detalle y volver al mapa varias veces | La fuente refleja los resultados actuales y el mapa vuelve a responder sin puntos duplicados | Sin ejecución registrada | Pendiente de ejecución | Por adjuntar | Registrar versión, dispositivo y evidencia. |
+| CP-HU128-005 | HU-128 | CA-03 | Liberar recursos al cerrar el mapa | Manual | Alta | Android en dispositivo de prueba | Dispositivo con Android Studio Profiler | Repetir entrada, salida y segundo plano con el mismo conjunto de datos | La memoria se estabiliza y no se acumulan vistas ni renderizadores activos | Sin ejecución registrada | Pendiente de ejecución | Por adjuntar | Registrar versión, dispositivo y evidencia. |

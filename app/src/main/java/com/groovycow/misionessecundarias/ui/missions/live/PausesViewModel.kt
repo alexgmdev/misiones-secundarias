@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.PauseKind
 import com.groovycow.misionessecundarias.domain.usecase.GetActivePausesUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetMissionPauseUseCase
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,19 +27,18 @@ class PausesViewModel(
     val uiState: StateFlow<PausesUiState> = _uiState.asStateFlow()
 
     /** Carga las pausas activas; si falla, conserva lo visible y muestra el error solo en la primera carga. */
-    fun load(missionId: String) {
+    fun load(missionId: String) =
         viewModelScope.launch {
-            if (_uiState.value.isBusy) return@launch
-            getActivePauses(listOf(missionId)).fold(
-                onSuccess = { byMission ->
-                    if (!_uiState.value.isBusy) {
-                        _uiState.value = PausesUiState(active = byMission[missionId].orEmpty())
-                    }
-                },
-                onFailure = { _uiState.value = _uiState.value.copy(error = LOAD_ERROR) },
+            val previous = _uiState.value
+            if (previous.isBusy) return@launch
+            val result = getActivePauses(listOf(missionId))
+            ensureActive()
+            if (_uiState.value !== previous) return@launch
+            result.fold(
+                onSuccess = { byMission -> _uiState.value = PausesUiState(active = byMission[missionId].orEmpty()) },
+                onFailure = { _uiState.value = previous.copy(error = LOAD_ERROR) },
             )
         }
-    }
 
     /** Activa [kind] si estaba apagada y la apaga si estaba activa. */
     fun toggle(

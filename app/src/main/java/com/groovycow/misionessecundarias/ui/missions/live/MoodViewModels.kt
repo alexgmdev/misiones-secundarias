@@ -6,6 +6,8 @@ import com.groovycow.misionessecundarias.domain.model.SolverMood
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionMoodsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMoodUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetMyMoodUseCase
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,13 +79,15 @@ class MoodAlertsViewModel(
     private var loadedMissionId: String? = null
 
     /** Actualiza los ánimos; si la consulta falla, conserva los que ya se mostraban de la misma misión. */
-    fun load(missionId: String) {
+    fun load(missionId: String): Job {
         if (missionId != loadedMissionId) {
             loadedMissionId = missionId
             _moods.value = null
         }
-        viewModelScope.launch {
-            getMissionMoods(missionId).onSuccess {
+        return viewModelScope.launch {
+            val result = getMissionMoods(missionId)
+            ensureActive()
+            result.onSuccess {
                 if (missionId == loadedMissionId) _moods.value = it
             }
         }

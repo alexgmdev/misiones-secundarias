@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionFilters
+import com.groovycow.misionessecundarias.domain.repository.OfflineMissionCatalog
+import com.groovycow.misionessecundarias.domain.repository.isCatalogNetworkFailure
 import com.groovycow.misionessecundarias.domain.usecase.FilterMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMissionsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetMyMissionsUseCase
@@ -35,6 +37,7 @@ data class MissionUiState(
     val userLocation: GeoPoint? = null,
     val results: List<MissionResult> = emptyList(),
     val categories: List<String> = emptyList(),
+    val cachedAtMillis: Long? = null,
 )
 
 class MissionViewModel(
@@ -42,6 +45,7 @@ class MissionViewModel(
     private val getMyMissionsUseCase: GetMyMissionsUseCase,
     private val filterMissionsUseCase: FilterMissionsUseCase = FilterMissionsUseCase(),
     private val today: () -> LocalDate = { LocalDate.now(FilterMissionsUseCase.CALI_ZONE) },
+    private val offlineCatalog: OfflineMissionCatalog? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MissionUiState())
     val uiState: StateFlow<MissionUiState> = _uiState.asStateFlow()
@@ -53,7 +57,7 @@ class MissionViewModel(
     }
 
     /** Carga las misiones disponibles. */
-    fun loadMissions() = load(onlyMine = false, getMissionsUseCase::invoke)
+    fun loadMissions() = load(onlyMine = false) { offlineCatalog?.refresh() ?: getMissionsUseCase() }
 
     /** Carga solo las misiones creadas por el usuario actual (pestaña "Mis misiones"). */
     fun loadMyMissions() = load(onlyMine = true, getMyMissionsUseCase::invoke)
@@ -72,8 +76,8 @@ class MissionViewModel(
         loadJob?.cancel()
         publish {
             // Al cambiar de pestaña no se muestran las misiones de la otra mientras carga.
-            val kept = if (it.showOnlyMine == onlyMine) it.missions else emptyList()
-            it.copy(isLoading = true, error = null, showOnlyMine = onlyMine, missions = kept)
+            val kept = if (it.showOnlyMine == onlyMine && it.cachedAtMillis == null) it.missions else emptyList()
+            it.copy(isLoading = true, error = null, showOnlyMine = onlyMine, missions = kept, cachedAtMillis = null)
         }
         loadJob =
             viewModelScope.launch {
@@ -83,11 +87,32 @@ class MissionViewModel(
                 result.fold(
                     onSuccess = { missions -> publish { it.copy(isLoading = false, missions = missions) } },
                     onFailure = { exception ->
-                        val message = exception.userMessage("No fue posible cargar las misiones. Intenta de nuevo.")
-                        publish { it.copy(isLoading = false, missions = emptyList(), error = message) }
+                        showLoadFailure(exception, offlineCatalog.takeUnless { onlyMine })
                     },
                 )
             }
+    }
+
+    private suspend fun showLoadFailure(
+        exception: Throwable,
+        catalog: OfflineMissionCatalog?,
+    ) {
+        val message = exception.userMessage("No fue posible cargar las misiones. Intenta de nuevo.")
+        if (catalog == null || !exception.isCatalogNetworkFailure()) {
+            publish { it.copy(isLoading = false, missions = emptyList(), error = message) }
+            return
+        }
+
+        catalog.observe().collect { snapshot ->
+            publish {
+                it.copy(
+                    isLoading = false,
+                    missions = snapshot?.missions.orEmpty(),
+                    error = message.takeIf { snapshot == null },
+                    cachedAtMillis = snapshot?.updatedAtMillis,
+                )
+            }
+        }
     }
 
     /** Aplica un cambio y recalcula los resultados y las categorías. */

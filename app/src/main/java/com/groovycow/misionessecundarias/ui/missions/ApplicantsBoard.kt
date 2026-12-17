@@ -35,7 +35,9 @@ data class ApplicantsBoard(
     val maxParticipants: Int,
     val missionStatus: String,
 ) {
-    val acceptedCount: Int = applicants.count { it.status == "Aceptado" }
+    private val applicantsByTab = applicants.groupBy { ApplicantTab.of(it.status) }
+
+    val acceptedCount: Int = inTab(ApplicantTab.TEAM).size
 
     val isFull: Boolean = acceptedCount >= maxParticipants
 
@@ -45,7 +47,7 @@ data class ApplicantsBoard(
     /** Aceptar exige que la misión siga publicada y quede cupo; rechazar basta con [showsDecisions]. */
     val canAccept: Boolean = missionStatus == "Publicada" && !isFull
 
-    fun inTab(tab: ApplicantTab): List<MissionApplicant> = applicants.filter { ApplicantTab.of(it.status) == tab }
+    fun inTab(tab: ApplicantTab): List<MissionApplicant> = applicantsByTab[tab].orEmpty()
 }
 
 private val APPLIED_AT_FORMAT = DateTimeFormatter.ofPattern("d 'de' MMMM 'a las' HH:mm", Locale("es", "CO"))

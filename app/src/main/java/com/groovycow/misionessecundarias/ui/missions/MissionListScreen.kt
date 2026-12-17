@@ -3,6 +3,7 @@ package com.groovycow.misionessecundarias.ui.missions
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,10 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,7 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +63,7 @@ import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionFilters
 import com.groovycow.misionessecundarias.domain.usecase.MissionResult
 import com.groovycow.misionessecundarias.domain.util.GeoPoint
+import com.groovycow.misionessecundarias.ui.theme.MinimumTouchTarget
 import com.groovycow.misionessecundarias.ui.theme.PixelBodyStyle
 import com.groovycow.misionessecundarias.ui.theme.PixelButton
 import com.groovycow.misionessecundarias.ui.theme.PixelColors
@@ -65,6 +73,9 @@ import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import com.groovycow.misionessecundarias.ui.theme.pixelBlock
 import org.koin.androidx.compose.koinViewModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
@@ -78,6 +89,8 @@ fun MissionListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = !filtersOpen, onBack = onBack)
 
     LaunchedEffect(startWithMyMissions) {
         if (startWithMyMissions) viewModel.loadMyMissions() else viewModel.loadMissions()
@@ -104,15 +117,20 @@ fun MissionListScreen(
                     onOpenFilters = { filtersOpen = true },
                 )
                 ActiveFilterChips(filters = effective, onChange = viewModel::onFiltersChange)
-                MissionMapScreen(
-                    missions = uiState.results.map { it.mission },
-                    onMissionClick = onMissionClick,
-                    modifier = Modifier.fillMaxWidth().height(180.dp).border(4.dp, PixelColors.Edge).padding(4.dp),
-                )
+                val cachedAt = uiState.cachedAtMillis
+                if (cachedAt == null) {
+                    MissionMapScreen(
+                        missions = uiState.results.map { it.mission },
+                        onMissionClick = onMissionClick,
+                        modifier = Modifier.fillMaxWidth().height(180.dp).border(4.dp, PixelColors.Edge).padding(4.dp),
+                    )
+                } else {
+                    CachedMissionNotice(cachedAt, viewModel::reload)
+                }
                 ListHeading(uiState = uiState, onSortClick = { filtersOpen = true })
                 MissionListContent(
                     uiState = uiState,
-                    onMissionClick = onMissionClick,
+                    onMissionClick = onMissionClick.takeIf { cachedAt == null },
                     onRetry = viewModel::reload,
                     onClearFilters = { viewModel.onFiltersChange(MissionFilters()) },
                     onPublishClick = onPublishClick,
@@ -170,7 +188,12 @@ private fun MissionHeader(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = PixelColors.Edge)
         }
         Spacer(Modifier.width(12.dp))
-        Text("MISIONES", style = PixelTitleStyle, color = PixelColors.Text, modifier = Modifier.weight(1f))
+        Text(
+            "MISIONES",
+            style = PixelTitleStyle,
+            color = PixelColors.Text,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
         PixelTextButton(
             text = "ESTADO",
             onClick = onMyApplicationsClick,
@@ -181,23 +204,25 @@ private fun MissionHeader(
 }
 
 @Composable
-private fun MissionTabs(
+internal fun MissionTabs(
     showOnlyMine: Boolean,
     onAvailable: () -> Unit,
     onMine: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PixelTextButton(
             text = "DISPONIBLES",
             onClick = onAvailable,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { selected = !showOnlyMine },
+            role = Role.Tab,
             color = if (showOnlyMine) PixelColors.Panel else PixelColors.Grass,
             textColor = if (showOnlyMine) PixelColors.Text else PixelColors.OnGrass,
         )
         PixelTextButton(
             text = "MIS MISIONES",
             onClick = onMine,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { selected = showOnlyMine },
+            role = Role.Tab,
             color = if (showOnlyMine) PixelColors.Diamond else PixelColors.Panel,
             textColor = if (showOnlyMine) PixelColors.OnDiamond else PixelColors.Text,
         )
@@ -289,15 +314,37 @@ private fun ListHeading(
             text = uiState.filters.effectiveFor(uiState.showOnlyMine).sort.label,
             style = PixelBodyStyle,
             color = PixelColors.MutedText,
-            modifier = Modifier.clickable(onClickLabel = "Cambiar el orden", onClick = onSortClick).padding(vertical = 12.dp),
+            modifier =
+                Modifier
+                    .clickable(onClickLabel = "Cambiar el orden", role = Role.Button, onClick = onSortClick)
+                    .sizeIn(minWidth = MinimumTouchTarget, minHeight = MinimumTouchTarget)
+                    .wrapContentHeight(),
         )
+    }
+}
+
+private val catalogDateFormat =
+    DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.of("America/Bogota"))
+
+@Composable
+private fun CachedMissionNotice(
+    updatedAtMillis: Long,
+    onRetry: () -> Unit,
+) {
+    val date = catalogDateFormat.format(Instant.ofEpochMilli(updatedAtMillis))
+    PixelPanel {
+        Text("Copia guardada · $date (Cali)", style = PixelTitleStyle, color = PixelColors.Text)
+        Spacer(Modifier.height(8.dp))
+        Text("Actualiza con conexión para abrir una misión.", style = PixelBodyStyle, color = PixelColors.Text)
+        Spacer(Modifier.height(8.dp))
+        PixelTextButton("ACTUALIZAR", onRetry)
     }
 }
 
 @Composable
 private fun MissionListContent(
     uiState: MissionUiState,
-    onMissionClick: (Mission) -> Unit,
+    onMissionClick: ((Mission) -> Unit)?,
     onRetry: () -> Unit,
     onClearFilters: () -> Unit,
     onPublishClick: () -> Unit,
@@ -346,13 +393,13 @@ private fun MissionListContent(
 @Composable
 private fun MissionResults(
     uiState: MissionUiState,
-    onMissionClick: (Mission) -> Unit,
+    onMissionClick: ((Mission) -> Unit)?,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(uiState.results, key = { it.mission.id }) { result: MissionResult ->
             MissionCard(
                 mission = result.mission,
-                onClick = { onMissionClick(result.mission) },
+                onClick = onMissionClick?.let { select -> { select(result.mission) } },
                 distance = result.distanceKm,
                 showStatus = uiState.showOnlyMine,
             )
@@ -384,12 +431,13 @@ private fun MissionListMessage(
 @Composable
 fun MissionCard(
     mission: Mission,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     distance: Double? = null,
     showStatus: Boolean = false,
 ) {
     val isRemote = mission.modality.equals("remota", ignoreCase = true)
-    PixelPanel(modifier = Modifier.clickable(onClick = onClick)) {
+    val cardModifier = onClick?.let { Modifier.clickable(onClickLabel = "Ver detalle", role = Role.Button, onClick = it) } ?: Modifier
+    PixelPanel(modifier = cardModifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PixelTag(
                 text = if (isRemote) "Remota" else "Campo",

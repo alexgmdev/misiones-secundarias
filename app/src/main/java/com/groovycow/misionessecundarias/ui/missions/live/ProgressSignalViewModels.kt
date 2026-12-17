@@ -6,6 +6,8 @@ import com.groovycow.misionessecundarias.domain.model.ProgressSignal
 import com.groovycow.misionessecundarias.domain.model.ProgressSignalKind
 import com.groovycow.misionessecundarias.domain.usecase.GetProgressSignalsUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SendProgressSignalUseCase
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,13 +71,15 @@ class ProgressSignalsViewModel(
     private var loadedMissionId: String? = null
 
     /** Actualiza las señales; si la consulta falla, conserva las que ya se mostraban de la misma misión. */
-    fun load(missionId: String) {
+    fun load(missionId: String): Job {
         if (missionId != loadedMissionId) {
             loadedMissionId = missionId
             _signals.value = null
         }
-        viewModelScope.launch {
-            getSignals(missionId).onSuccess {
+        return viewModelScope.launch {
+            val result = getSignals(missionId)
+            ensureActive()
+            result.onSuccess {
                 if (missionId == loadedMissionId) _signals.value = it
             }
         }
