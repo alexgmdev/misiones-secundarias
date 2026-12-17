@@ -6,6 +6,7 @@ import com.groovycow.misionessecundarias.data.repository.AppealRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ApplicationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ArrivalConfirmationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ChecklistRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.ExactMissionLocationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.LogbookRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionCompletionVerificationRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionForumProposalRepositoryImpl
@@ -26,6 +27,7 @@ import com.groovycow.misionessecundarias.domain.repository.AppealRepository
 import com.groovycow.misionessecundarias.domain.repository.ApplicationRepository
 import com.groovycow.misionessecundarias.domain.repository.ArrivalConfirmationRepository
 import com.groovycow.misionessecundarias.domain.repository.ChecklistRepository
+import com.groovycow.misionessecundarias.domain.repository.ExactMissionLocationRepository
 import com.groovycow.misionessecundarias.domain.repository.LogbookRepository
 import com.groovycow.misionessecundarias.domain.repository.MissionCompletionVerificationRepository
 import com.groovycow.misionessecundarias.domain.repository.MissionForumProposalRepository
@@ -270,7 +272,8 @@ val repositoryModule =
         viewModel { EditMissionViewModel(get(), get()) }
         viewModel { RatePublisherViewModel(get()) }
         viewModel { PublisherReputationViewModel(get()) }
-        viewModel { ApplicationViewModel(get(), get(), get(), get(), get()) }
+        single<ExactMissionLocationRepository> { ExactMissionLocationRepositoryImpl(get()) }
+        viewModel { ApplicationViewModel(get(), get(), get(), get(), get(), get()) }
         viewModel { ArrivalConfirmationViewModel(get(), get()) }
         viewModel { MyApplicationsViewModel(get(), get(), get(), get()) }
         viewModel { MyStrikesViewModel(get(), get()) }

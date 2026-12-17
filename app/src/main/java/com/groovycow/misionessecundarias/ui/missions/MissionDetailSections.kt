@@ -45,6 +45,7 @@ import com.groovycow.misionessecundarias.ui.theme.PixelPanel
 import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import com.groovycow.misionessecundarias.ui.theme.pixelBlock
+import java.util.Locale
 
 /** Etiqueta de color con borde de bloque. */
 @Composable
@@ -140,6 +141,8 @@ internal fun MissionLocationSection(
     approximateZone: String,
     meetingPoint: String?,
     mode: MissionDetailMode,
+    exactLocationState: ExactMissionLocationState,
+    onRetryExactLocation: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("UBICACIÓN", style = PixelTitleStyle, color = PixelColors.Gold)
@@ -147,6 +150,8 @@ internal fun MissionLocationSection(
             PixelPanel {
                 Text("Esta misión es remota y no requiere una ubicación física.", style = PixelBodyStyle, color = PixelColors.Text)
             }
+        } else if (mode == MissionDetailMode.ACCEPTED) {
+            ExactMeetingPoint(exactLocationState, onRetryExactLocation)
         } else {
             PixelZoneMap()
             if (mode.revealsMeetingPoint) {
@@ -168,6 +173,56 @@ internal fun MissionLocationSection(
                         color = PixelColors.MutedText,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExactMeetingPoint(
+    state: ExactMissionLocationState,
+    onRetry: () -> Unit,
+) {
+    when (state) {
+        ExactMissionLocationState.Loading -> BusyIndicator()
+        ExactMissionLocationState.Unavailable, ExactMissionLocationState.Error ->
+            PixelPanel {
+                val message =
+                    if (state == ExactMissionLocationState.Error) {
+                        "No pudimos consultar la ubicación exacta."
+                    } else {
+                        "La ubicación exacta no está disponible."
+                    }
+                Text(message, style = PixelBodyStyle, color = PixelColors.Text)
+                Spacer(Modifier.height(8.dp))
+                PixelTextButton("REINTENTAR", onRetry)
+            }
+        is ExactMissionLocationState.Available -> {
+            val position = state.location.point
+            MeetingPointMap(
+                point = position,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .border(4.dp, PixelColors.Edge)
+                        .padding(4.dp)
+                        .semantics { contentDescription = "Mapa del punto de encuentro exacto" },
+            )
+            PixelPanel {
+                Text("PUNTO DE ENCUENTRO", style = PixelTitleStyle, color = PixelColors.Grass)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    state.location.meetingPoint?.takeIf { it.isNotBlank() } ?: "Dirección por definir.",
+                    style = PixelBodyStyle,
+                    color = PixelColors.Text,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    String.format(Locale.ROOT, "Latitud %.6f · Longitud %.6f", position.latitude, position.longitude),
+                    style = PixelBodyStyle,
+                    color = PixelColors.Text,
+                )
             }
         }
     }
@@ -214,6 +269,7 @@ internal data class MissionDetailActions(
     val onApply: () -> Unit,
     val onMarkOnWay: () -> Unit,
     val onValidateArrival: () -> Unit,
+    val canValidateArrival: Boolean,
     val onManageApplicants: () -> Unit,
     val onEditMission: () -> Unit,
     val onPublishMission: () -> Unit,
@@ -273,7 +329,7 @@ private fun AttendanceSteps(
     when {
         state.isUpdatingStatus -> BusyIndicator()
         state.hasArrived -> StatusSlot("✓ ¡LLEGADA REGISTRADA!", PixelColors.Grass)
-        state.isOnWay ->
+        state.isOnWay && actions.canValidateArrival ->
             PrimaryButton("2. MARCAR LLEGADA (GPS < 50 m)", PixelColors.Grass, PixelColors.OnGrass, actions.onValidateArrival)
         else -> StatusSlot("2. MARCAR LLEGADA (GPS < 50 m)", PixelColors.MutedText)
     }
