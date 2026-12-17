@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -49,6 +54,7 @@ import com.groovycow.misionessecundarias.domain.model.PlayerProgress
 import com.groovycow.misionessecundarias.ui.components.PixelXpBar
 import com.groovycow.misionessecundarias.ui.components.XpAnimationPlan
 import com.groovycow.misionessecundarias.ui.components.XpDisplay
+import com.groovycow.misionessecundarias.ui.theme.MinimumTouchTarget
 
 enum class MainMenuDestination(
     val title: String,
@@ -120,7 +126,7 @@ fun MainMenuScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_compass),
-                                contentDescription = "Ver Misiones",
+                                contentDescription = null,
                                 tint = Color.Unspecified,
                                 modifier = Modifier.size(36.dp),
                             )
@@ -155,7 +161,7 @@ fun MainMenuScreen(
                         Column {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Publicar Misión",
+                                contentDescription = null,
                                 tint = PixelBorder,
                                 modifier = Modifier.size(28.dp),
                             )
@@ -178,7 +184,7 @@ fun MainMenuScreen(
                         Column {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = "Mis Misiones",
+                                contentDescription = null,
                                 tint = PixelBorder,
                                 modifier = Modifier.size(28.dp),
                             )
@@ -263,7 +269,8 @@ private fun HeaderSection(
             modifier =
                 Modifier
                     .weight(1f)
-                    .clickable { onNavigate(MainMenuDestination.PROFILE) },
+                    .clickable(role = Role.Button) { onNavigate(MainMenuDestination.PROFILE) }
+                    .sizeIn(minHeight = MinimumTouchTarget),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -279,7 +286,7 @@ private fun HeaderSection(
                     } else {
                         Icon(
                             painter = painterResource(R.drawable.ic_profile),
-                            contentDescription = "Perfil",
+                            contentDescription = null,
                             tint = PixelBorder,
                             modifier = Modifier.size(28.dp),
                         )
@@ -330,7 +337,10 @@ private fun HeaderSection(
             PixelArtButton(
                 onClick = onOpenNotifications,
                 backgroundColor = PixelCardBg,
-                modifier = Modifier.size(52.dp),
+                modifier =
+                    Modifier.size(52.dp).semantics {
+                        if (unreadNotifications > 0) stateDescription = "$unreadNotifications sin leer"
+                    },
                 shadowOffset = 4.dp,
                 paddingHorizontal = 10.dp,
                 paddingVertical = 10.dp,
@@ -347,6 +357,7 @@ private fun HeaderSection(
                     modifier =
                         Modifier
                             .size(18.dp)
+                            .clearAndSetSemantics { }
                             .offset(x = 36.dp, y = (-2).dp)
                             .background(Color(0xFFE85D3F))
                             .border(2.dp, PixelBorder),
@@ -492,7 +503,9 @@ private fun PixelArtButton(
 ) {
     Box(
         modifier =
-            modifier.clickable(onClick = onClick),
+            modifier
+                .clickable(role = Role.Button, onClick = onClick)
+                .sizeIn(minWidth = MinimumTouchTarget, minHeight = MinimumTouchTarget),
     ) {
         Box(
             modifier =

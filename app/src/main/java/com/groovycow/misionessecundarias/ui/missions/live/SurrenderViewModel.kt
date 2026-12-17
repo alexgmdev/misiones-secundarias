@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.groovycow.misionessecundarias.domain.model.SurrenderRequest
 import com.groovycow.misionessecundarias.domain.usecase.GetSurrenderRequestUseCase
 import com.groovycow.misionessecundarias.domain.usecase.RequestSurrenderUseCase
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,12 +34,14 @@ class SurrenderViewModel(
     private var loadedMissionId: String? = null
 
     /** Actualiza la solicitud; si la consulta falla, conserva lo que ya se mostraba de la misma misión. */
-    fun load(missionId: String) {
+    fun load(missionId: String): Job {
         if (missionId != loadedMissionId) {
             loadedMissionId = missionId
             _uiState.value = SurrenderUiState()
         }
-        viewModelScope.launch { refresh(missionId) }
+        return viewModelScope.launch {
+            if (!_uiState.value.isSending) refresh(missionId)
+        }
     }
 
     /** Abre la votación; se ignora mientras haya un envío en curso. */
@@ -51,7 +56,9 @@ class SurrenderViewModel(
     }
 
     private suspend fun refresh(missionId: String) {
-        getRequest(missionId).onSuccess { request ->
+        val result = getRequest(missionId)
+        currentCoroutineContext().ensureActive()
+        result.onSuccess { request ->
             if (missionId == loadedMissionId) _uiState.update { it.copy(isLoaded = true, request = request) }
         }
     }

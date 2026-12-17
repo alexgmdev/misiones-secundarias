@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -424,7 +426,12 @@ private fun DetailHeader(
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = PixelColors.Edge)
         }
         Spacer(Modifier.width(12.dp))
-        Text("MISIÓN", style = PixelTitleStyle, color = PixelColors.Text, modifier = Modifier.weight(1f))
+        Text(
+            "MISIÓN",
+            style = PixelTitleStyle,
+            color = PixelColors.Text,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
         PixelTextButton(text = "FORO", onClick = onOpenForum)
         ReportMissionMenu(onReportMission)
     }

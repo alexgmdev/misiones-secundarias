@@ -50,14 +50,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.groovycow.misionessecundarias.domain.model.Mission
 import com.groovycow.misionessecundarias.domain.model.MissionApplicant
 import com.groovycow.misionessecundarias.ui.safety.PanicButton
-import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
-
-/** Intervalo con el que el panel consulta incorporaciones o retiros de participantes. */
-private const val REFRESH_INTERVAL_MILLIS = 10_000L
 
 /** Panel de ejecución en vivo con los avatares animados de los solucionadores (HU-051). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,21 +81,32 @@ fun LiveMissionPanelScreen(
     val signals by signalsViewModel.signals.collectAsState()
     val surrenderState by surrenderViewModel.uiState.collectAsState()
 
-    LaunchedEffect(missionId) {
-        viewModel.load(missionId)
-        checklistViewModel.load(missionId)
-        pausesViewModel.load(missionId)
-        moodAlertsViewModel.load(missionId)
-        signalsViewModel.load(missionId)
-        surrenderViewModel.load(missionId)
-        while (true) {
-            delay(REFRESH_INTERVAL_MILLIS)
-            viewModel.refresh(missionId)
-            checklistViewModel.refresh(missionId)
-            pausesViewModel.load(missionId)
-            moodAlertsViewModel.load(missionId)
-            signalsViewModel.load(missionId)
-            surrenderViewModel.load(missionId)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(missionId, lifecycleOwner, viewModel) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            runLivePanelRefreshes(
+                changes = viewModel.observeUpdates(missionId),
+                initial = {
+                    listOf(
+                        viewModel.load(missionId),
+                        checklistViewModel.load(missionId),
+                        pausesViewModel.load(missionId),
+                        moodAlertsViewModel.load(missionId),
+                        signalsViewModel.load(missionId),
+                        surrenderViewModel.load(missionId),
+                    )
+                },
+                refresh = {
+                    listOf(
+                        viewModel.refresh(missionId),
+                        checklistViewModel.refresh(missionId),
+                        pausesViewModel.load(missionId),
+                        moodAlertsViewModel.load(missionId),
+                        signalsViewModel.load(missionId),
+                        surrenderViewModel.load(missionId),
+                    )
+                },
+            )
         }
     }
 

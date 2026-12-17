@@ -1,5 +1,8 @@
 package com.groovycow.misionessecundarias.ui.applications
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +17,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -28,6 +33,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.groovycow.misionessecundarias.domain.model.MyApplication
@@ -41,6 +50,10 @@ import com.groovycow.misionessecundarias.ui.theme.PixelPanel
 import com.groovycow.misionessecundarias.ui.theme.PixelTextButton
 import com.groovycow.misionessecundarias.ui.theme.PixelTitleStyle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
 
 /** Cada cuánto el postulante consulta si el publicador puso la misión en pausa. */
@@ -59,7 +72,8 @@ fun MyApplicationsScreen(
     verificationViewModel: MissionCompletionVerificationViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val rateState by rateViewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    ApplicationActionFeedback(viewModel, snackbarHostState)
     val verificationState by verificationViewModel.uiState.collectAsState()
     var verifiedMissionIds by remember { mutableStateOf(emptySet<String>()) }
     var applicationToCancel by remember { mutableStateOf<MyApplication?>(null) }
@@ -84,7 +98,14 @@ fun MyApplicationsScreen(
     val grouped = uiState.applications.groupByMyMissionsTab()
     val showEmpty = !uiState.isLoading && uiState.error == null && uiState.applications.isEmpty()
 
-    Scaffold(containerColor = PixelColors.Night) { padding ->
+    Scaffold(
+        containerColor = PixelColors.Night,
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                Snackbar(data, containerColor = PixelColors.Panel, contentColor = PixelColors.Text)
+            }
+        },
+    ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             MyMissionsHeader(onBack = onBack, onStrikes = { showMyStrikes = true })
             Column(
@@ -93,14 +114,7 @@ fun MyApplicationsScreen(
             ) {
                 when {
                     uiState.isLoading -> LoadingPanel()
-                    uiState.error != null ->
-                        PixelPanel {
-                            Text(
-                                uiState.error.orEmpty(),
-                                style = PixelBodyStyle,
-                                color = PixelColors.Redstone,
-                            )
-                        }
+                    uiState.error != null -> ApplicationsLoadError(uiState.error.orEmpty(), viewModel::loadApplications)
                     showEmpty -> EmptyApplicationsState(onExploreMissions)
                     else -> {
                         MissionGuideBubble(tab.guide)
@@ -149,7 +163,6 @@ private fun MyMissionsDialogs(
     showMyStrikes: Boolean,
     onClearStrikes: () -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
     val rateState by rateViewModel.uiState.collectAsState()
 
     applicationToCancel?.let { application ->
@@ -173,9 +186,27 @@ private fun MyMissionsDialogs(
     if (rateState.missionId != null) {
         RatePublisherDialog(rateState, rateViewModel::selectStars, rateViewModel::submit, rateViewModel::dismiss)
     }
-    val noticeMessage = uiState.actionMessage ?: uiState.error
-    noticeMessage?.let { message ->
-        OperationNoticeDialog(message, uiState.error != null || uiState.isActionError, viewModel::dismissNotice)
+}
+
+@Composable
+private fun ApplicationActionFeedback(
+    viewModel: MyApplicationsViewModel,
+    snackbarHostState: SnackbarHostState,
+) {
+    val view = LocalView.current
+    LaunchedEffect(viewModel, snackbarHostState, view) {
+        viewModel.uiState
+            .map { state -> state.actionMessage?.let { it to state.isActionError } }
+            .distinctUntilChanged()
+            .filterNotNull()
+            .collectLatest { (message, isError) ->
+                viewModel.dismissNotice()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val feedback = if (isError) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.CONFIRM
+                    view.performHapticFeedback(feedback)
+                }
+                snackbarHostState.showSnackbar(message, withDismissAction = true)
+            }
     }
 }
 
@@ -269,10 +300,31 @@ private fun MyMissionsList(
 
 @Composable
 private fun LoadingPanel() {
-    PixelPanel {
+    PixelPanel(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Text("Estoy buscando tus misiones...", style = PixelBodyStyle, color = PixelColors.Text)
+        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.fillMaxWidth(0.60f).height(14.dp).background(PixelColors.Slot))
         Spacer(Modifier.height(10.dp))
-        LinearProgressIndicator(Modifier.fillMaxWidth().height(12.dp), color = PixelColors.Grass, trackColor = PixelColors.Slot)
+        Spacer(Modifier.fillMaxWidth(0.85f).height(10.dp).background(PixelColors.Slot))
+        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.fillMaxWidth(0.45f).height(10.dp).background(PixelColors.Slot))
+    }
+}
+
+@Composable
+private fun ApplicationsLoadError(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    PixelPanel {
+        Text(
+            message,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = PixelBodyStyle,
+            color = PixelColors.Text,
+        )
+        Spacer(Modifier.height(12.dp))
+        PixelTextButton("REINTENTAR", onRetry, color = PixelColors.Redstone, textColor = PixelColors.OnRedstone)
     }
 }
 

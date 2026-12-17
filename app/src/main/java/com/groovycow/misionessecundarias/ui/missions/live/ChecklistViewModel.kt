@@ -9,6 +9,7 @@ import com.groovycow.misionessecundarias.domain.usecase.ChecklistValidationExcep
 import com.groovycow.misionessecundarias.domain.usecase.DeleteChecklistItemUseCase
 import com.groovycow.misionessecundarias.domain.usecase.GetChecklistUseCase
 import com.groovycow.misionessecundarias.domain.usecase.SetChecklistItemDoneUseCase
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,25 +38,28 @@ class ChecklistViewModel(
     val uiState: StateFlow<ChecklistUiState> = _uiState.asStateFlow()
 
     /** Primera carga con indicador de progreso. */
-    fun load(missionId: String) {
+    fun load(missionId: String) =
         viewModelScope.launch {
             _uiState.value = ChecklistUiState(isLoading = true)
-            getChecklist(missionId).fold(
+            val result = getChecklist(missionId)
+            ensureActive()
+            result.fold(
                 onSuccess = { _uiState.value = ChecklistUiState(items = it) },
                 onFailure = { _uiState.value = ChecklistUiState(error = LOAD_ERROR) },
             )
         }
-    }
 
     /** Actualización silenciosa; conserva lo visible si falla o si hay una acción en curso. */
-    fun refresh(missionId: String) {
+    fun refresh(missionId: String) =
         viewModelScope.launch {
-            if (_uiState.value.isBusy) return@launch
-            getChecklist(missionId).onSuccess { items ->
-                if (!_uiState.value.isBusy) _uiState.value = _uiState.value.copy(items = items, error = null)
+            val previous = _uiState.value
+            if (previous.isBusy) return@launch
+            val result = getChecklist(missionId)
+            ensureActive()
+            result.onSuccess { items ->
+                if (_uiState.value === previous) _uiState.value = previous.copy(items = items, error = null)
             }
         }
-    }
 
     /** Agrega una tarea; [onAdded] se llama solo si se guardó. */
     fun add(

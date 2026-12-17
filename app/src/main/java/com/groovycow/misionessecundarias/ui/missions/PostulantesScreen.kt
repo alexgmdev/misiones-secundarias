@@ -104,8 +104,11 @@ fun PostulantesScreen(
         }
     }
 
-    val board = ApplicantsBoard(uiState.applicants, maxParticipants, missionStatus)
-    val acceptedCount = uiState.applicants.count { it.status == ApplicationDecision.ACCEPT.databaseValue }
+    val board =
+        remember(uiState.applicants, maxParticipants, missionStatus) {
+            ApplicantsBoard(uiState.applicants, maxParticipants, missionStatus)
+        }
+    val acceptedCount = board.acceptedCount
 
     Scaffold(containerColor = PixelColors.Night) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {

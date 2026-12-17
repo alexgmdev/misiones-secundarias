@@ -14,6 +14,7 @@ import com.groovycow.misionessecundarias.data.repository.MissionForumRepositoryI
 import com.groovycow.misionessecundarias.data.repository.MissionRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.MissionStrikeRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.ModerationRepositoryImpl
+import com.groovycow.misionessecundarias.data.repository.OfflineMissionCatalogImpl
 import com.groovycow.misionessecundarias.data.repository.PauseRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.RatingRepositoryImpl
 import com.groovycow.misionessecundarias.data.repository.UserNotificationRepositoryImpl
@@ -153,6 +154,7 @@ import com.groovycow.misionessecundarias.ui.moderation.ReportedUserSuspensionVie
 import com.groovycow.misionessecundarias.ui.notifications.NotificationsViewModel
 import com.groovycow.misionessecundarias.ui.reports.MyReportsViewModel
 import com.groovycow.misionessecundarias.ui.reports.ReportViewModel
+import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 import java.time.Clock
@@ -253,7 +255,8 @@ val repositoryModule =
         factory { CreateMissionForumReplyUseCase(get()) }
 
         // ViewModels
-        viewModel { MissionViewModel(get(), get()) }
+        single { OfflineMissionCatalogImpl(androidContext(), get(), get(), get()) }
+        viewModel { MissionViewModel(get(), get(), offlineCatalog = get<OfflineMissionCatalogImpl>()) }
         viewModel { CreateMissionViewModel(get(), get(), get(), get(), get()) }
         viewModel { PublishMissionViewModel(get(), get()) }
         viewModel { MissionForumViewModel(get(), get()) }
@@ -274,7 +277,7 @@ val repositoryModule =
         viewModel { MissionCompletionVerificationViewModel(get()) }
         viewModel { ApplicantsViewModel(get(), get(), get(), get(), get()) }
         viewModel { PublicProfileViewModel(get(), get()) }
-        viewModel { LivePanelViewModel(get()) }
+        viewModel { LivePanelViewModel(get(), get()) }
         viewModel { ChecklistViewModel(get(), get(), get(), get()) }
         viewModel { PausesViewModel(get(), get()) }
         viewModel { StartMissionViewModel(get()) }
